@@ -9,6 +9,7 @@ import { guardarFotoTratada, apagarArquivosDaMidia } from "../services/fotos-imo
 import { sugestaoDeCapa } from "../services/fotos.js";
 import { caminhoDoImovel } from "../services/site.js";
 import { unidadesDo, salvarUnidades, resumoDasUnidades, MOEDAS } from "../services/unidades.js";
+import { lerBackup, previa, importar } from "../services/importar-tokko.js";
 import { PAGAMENTOS, GARANTIAS, CARACTERISTICAS, DETALHES, IPTU_PERIODOS, ROTULO_PAGAMENTO_CURTO } from "../services/ficha-imovel.js";
 
 /* O TIPO DE CADASTRO (CETRO 12.2, 13/11/2026). `categoria` é o que a tela
@@ -321,6 +322,25 @@ function validar(b) {
   if (b.comissao_pct != null && b.comissao_pct !== "" && !(numero(b.comissao_pct) >= 0 && numero(b.comissao_pct) <= 100)) return "Comissão: use uma porcentagem de 0 a 100.";
   return null;
 }
+
+/* IMPORTAR DO TOKKO BROKER (01/12/2026, services/importar-tokko.js). Só o
+   gestor: são centenas de imóveis entrando de uma vez no catálogo da casa.
+   O corpo é o XML cru (o navegador já manda só os blocos disponíveis, para
+   não subir 60 MB); `?previa=1` só conta, sem gravar nada. */
+r.post("/importar/tokko", roles("adm"), express.raw({ limit: "120mb", type: () => true }), async (req, res) => {
+  try {
+    const texto = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : String(req.body || "");
+    if (!texto.includes("<property>")) return res.status(400).json({ error: "Este arquivo não parece o backup de imóveis do Tokko (o que termina em _properties.xml)." });
+    const lidos = await lerBackup(texto);
+    if (req.query.previa) return res.json(previa(req.user.org_id, lidos));
+    const r2 = importar(req.user.org_id, req.user, lidos);
+    console.log(`[importar-tokko] conta ${req.user.org_id}: ${r2.criados} imóveis, ${r2.fotos} fotos na fila de tratamento`);
+    res.json(r2);
+  } catch (e) {
+    console.error("[importar-tokko]", e.message);
+    res.status(500).json({ error: "Não consegui ler o arquivo: " + e.message });
+  }
+});
 
 // Cadastro. Corretor entra como aguardando aprovação; gestor e atendente já
 // publicam direto — foi a regra que a operação pediu.

@@ -1298,6 +1298,7 @@ const ICO={
   olho:<React.Fragment><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></React.Fragment>,
   olhoFechado:<React.Fragment><path d="M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.4 3.3M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.4 9.4 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><line x1="2" y1="2" x2="22" y2="22"/></React.Fragment>,
   download:<React.Fragment><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></React.Fragment>,
+  upload:<React.Fragment><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></React.Fragment>,
   // O par do `check`: mesmo círculo, para "veio" e "não veio" se lerem juntos.
   xcirc:<React.Fragment><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></React.Fragment>,
 };
@@ -2234,6 +2235,20 @@ function ConCRM(){
       };
       xhr.onerror=()=>falhou(new Error("Sem conexão com o servidor. Confira sua internet e tente de novo."));
       xhr.send(file);
+    }),
+    // Backup do Tokko (XML cru). `previa` só conta, sem gravar.
+    importarTokko:(xml,previa,aoProgredir)=>new Promise((ok,falhou)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open("POST",`${API}/produtos/importar/tokko${previa?"?previa=1":""}`);
+      if(TOKEN) xhr.setRequestHeader("Authorization","Bearer "+TOKEN);
+      xhr.setRequestHeader("Content-Type","text/xml");
+      xhr.upload.onprogress=(e)=>{ if(aoProgredir&&e.lengthComputable) aoProgredir(Math.round(e.loaded/e.total*100)); };
+      xhr.onload=()=>{
+        let dados={}; try{ dados=JSON.parse(xhr.responseText||"{}"); }catch(e){}
+        if(xhr.status>=200&&xhr.status<300) ok(dados); else falhou(new Error(dados.error||`Erro ${xhr.status} ao enviar o arquivo.`));
+      };
+      xhr.onerror=()=>falhou(new Error("Sem conexão com o servidor. Confira sua internet e tente de novo."));
+      xhr.send(xml);
     }),
     apagarMidia:(id,midiaId)=>api(`/produtos/${id}/midias/${midiaId}`,{method:"DELETE"}),
     // A foto vai para o primeiro lugar — é a capa no site e a que leva a legenda no WhatsApp.
@@ -20317,6 +20332,7 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   const [recarga,setRecarga]=useState(0);
   const [filtrosAbertos,setFiltrosAbertos]=usarEscolha("imoveis.gaveta",false);
   const [portais,setPortais]=useState(false);
+  const [importando,setImportando]=useState(false);
   const gestor=podeGerir(session);
   // A busca não conta: ela fica sempre à vista, fora do bloco recolhível.
   const filtrosAtivos=[f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel].filter(Boolean).length;
@@ -20366,9 +20382,11 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
           <a key={texto} href={url} target="_blank" rel="noreferrer" title={dica+" — abre em outra aba"}
             style={{...BOTAO_SECUNDARIO,textDecoration:"none",color:C.greenDeep}}><Icon n={icone} size={13}/>{texto}</a>)}
         {gestor&&<button onClick={()=>setPortais(true)} style={BOTAO_SECUNDARIO}><Icon n="link" size={14}/>Portais</button>}
+        {gestor&&<button onClick={()=>setImportando(true)} style={BOTAO_SECUNDARIO} title="Trazer o catálogo do backup do Tokko Broker"><Icon n="upload" size={14}/>Importar</button>}
         <button onClick={()=>setEditando("novo")} style={BOTAO_PRIMARIO}><Icon n="plus" size={14}/>Cadastrar imóvel</button>
       </>}/>
       {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:12,clear:"both"}}>{erro}</div>}
+      {importando&&<ImportarTokko acoes={acoes} isMobile={isMobile} aoFechar={(mudou)=>{setImportando(false);if(mudou)atualizar();}}/>}
 
       <div style={{display:"flex",gap:9,alignItems:"center",flexWrap:"wrap",marginBottom:filtrosAbertos?10:18}}>
         <div style={{flex:1,minWidth:isMobile?"100%":220,height:36,display:"flex",alignItems:"center",gap:8,border:"1px solid #dce4db",background:"#fff",borderRadius:10,padding:"0 11px"}}>
@@ -20502,6 +20520,94 @@ function CopiarEndereco({url,rotulo:rot}){
     <div style={{display:"flex",gap:6,alignItems:"stretch"}}>
       <input readOnly value={url} onFocus={e=>e.target.select()} style={{flex:1,minWidth:0,fontFamily:MONO,fontSize:11.5,color:C.ink,background:C.surface,border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 10px",outline:"none"}}/>
       <button onClick={copiar} style={{flexShrink:0,border:"none",borderRadius:10,background:ok?C.greenDeep:C.green,color:"#fff",fontSize:12.5,fontWeight:600,padding:"0 13px",cursor:"pointer",minHeight:36}}>{ok?"Copiado":"Copiar"}</button>
+    </div>
+  </div>;
+}
+
+/* IMPORTAR DO TOKKO (01/12/2026). O backup tem 60 MB, quase todo de imóveis
+   indisponíveis: o navegador separa só os blocos disponíveis e reservados antes
+   de subir — quem lê e decide o que entra continua sendo o servidor. Primeiro a
+   prévia (nada é gravado), depois o botão com o número de verdade. */
+function ImportarTokko({acoes,isMobile,aoFechar}){
+  const [xml,setXml]=useState(null);
+  const [nome,setNome]=useState("");
+  const [previa,setPrevia]=useState(null);
+  const [feito,setFeito]=useState(null);
+  const [andando,setAndando]=useState("");
+  const [erro,setErro]=useState("");
+  const escolher=async(f)=>{
+    if(!f) return;
+    setErro("");setPrevia(null);setFeito(null);setNome(f.name);
+    try{
+      setAndando("Lendo o arquivo…");
+      const texto=await f.text();
+      const blocos=[], fora={indisponivel:0,em_avaliacao:0}; let i=0;
+      for(;;){ const a=texto.indexOf("<property>",i); if(a<0)break; const b=texto.indexOf("</property>",a); if(b<0)break;
+        const bloco=texto.slice(a,b+11), st=(bloco.match(/<status>(\d)<\/status>/)||[])[1];
+        if(st==="2"||st==="3") blocos.push(bloco); else if(st==="1") fora.em_avaliacao++; else fora.indisponivel++;
+        i=b+11; }
+      if(!texto.includes("<property>")) throw new Error("Este arquivo não parece o backup de imóveis do Tokko (o que termina em _properties.xml).");
+      const corpo="<properties>"+blocos.join("")+"</properties>";
+      setXml(corpo);
+      const r=await acoes.importarTokko(corpo,true,p=>setAndando(`Conferindo… ${p}%`));
+      // O navegador separou só os disponíveis; o total do arquivo vem dele.
+      const total=(texto.match(/<total_count>(\d+)<\/total_count>/)||[])[1];
+      setPrevia({...r,no_arquivo:total?Number(total):r.no_arquivo,
+        fora:{...r.fora,indisponivel:(r.fora?.indisponivel||0)+fora.indisponivel,em_avaliacao:(r.fora?.em_avaliacao||0)+fora.em_avaliacao}});
+    }catch(e){ setErro(e.message); }
+    setAndando("");
+  };
+  const confirmar=async()=>{
+    setErro("");
+    try{ const r=await acoes.importarTokko(xml,false,p=>setAndando(`Importando… ${p}%`)); setFeito(r); }
+    catch(e){ setErro(e.message); }
+    setAndando("");
+  };
+  const linha=(t,v,cor)=><div style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,padding:"5px 0",borderBottom:`1px solid ${C.line}`}}>
+    <span style={{color:C.sub}}>{t}</span><b style={{color:cor||C.ink}}>{v}</b></div>;
+  const NOME_CAT={apartamento:"Apartamento",casa:"Casa",terreno:"Terreno",comercial:"Comercial",rural:"Rural"};
+  return <div className="tela-cheia" style={{position:"fixed",inset:0,background:"rgba(10,45,36,.45)",zIndex:300,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}
+    onClick={e=>{if(e.target===e.currentTarget&&!andando)aoFechar(!!feito);}}>
+    <div style={{background:"#fff",width:"100%",maxWidth:560,maxHeight:isMobile?"92dvh":"88vh",overflowY:"auto",borderRadius:isMobile?"16px 16px 0 0":16,padding:isMobile?16:22,boxShadow:SOMBRA}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:6}}>
+        <div style={{fontFamily:DISPLAY,fontWeight:800,fontSize:18,color:C.ink,flex:1}}>Importar do Tokko</div>
+        <button onClick={()=>aoFechar(!!feito)} disabled={!!andando} aria-label="Fechar" style={{border:`1px solid ${C.line}`,background:"#fff",borderRadius:10,width:34,height:34,cursor:"pointer"}}><Icon n="x" size={14}/></button>
+      </div>
+      {!feito&&<>
+        <div style={{fontSize:13,color:C.sub,lineHeight:1.5,marginBottom:12}}>Escolha o arquivo <b>…_properties.xml</b> do backup. Entram só os imóveis disponíveis (e reservados). Nada é gravado antes de você confirmar.</div>
+        <label style={{...BOTAO_SECUNDARIO,display:"inline-flex",cursor:andando?"default":"pointer"}}>
+          <Icon n="upload" size={14}/>{nome?"Escolher outro arquivo":"Escolher o arquivo"}
+          <input type="file" accept=".xml,text/xml,application/xml" disabled={!!andando} style={{display:"none"}} onChange={e=>{escolher(e.target.files[0]);e.target.value="";}}/>
+        </label>
+        {nome&&<div style={{fontSize:12,color:C.faint,marginTop:6}}>{nome}</div>}
+      </>}
+      {andando&&<div style={{marginTop:12,fontSize:13,color:C.green,fontWeight:700}}>{andando}</div>}
+      {erro&&<div style={{marginTop:12,background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px"}}>{erro}</div>}
+      {previa&&!feito&&<div style={{marginTop:14}}>
+        {linha("Imóveis no arquivo",previa.no_arquivo)}
+        {linha("Vão entrar",previa.entram,C.green)}
+        {previa.reservados>0&&linha("…dos quais reservados",previa.reservados)}
+        {previa.ja_importados>0&&linha("Já importados antes (ficam como estão)",previa.ja_importados)}
+        {linha("Ficam de fora: indisponíveis",previa.fora?.indisponivel||0)}
+        {(previa.fora?.em_avaliacao||0)>0&&linha("Ficam de fora: em avaliação",previa.fora.em_avaliacao)}
+        {linha("Fotos",`${previa.fotos}${previa.sem_foto?` · ${previa.sem_foto} imóvel(is) sem foto`:""}`)}
+        {previa.por_tipo?.length>0&&<div style={{fontSize:12.5,color:C.sub,marginTop:10}}>{previa.por_tipo.map(([k,n])=>`${NOME_CAT[k]||k} ${n}`).join(" · ")}</div>}
+        {previa.por_cidade?.length>0&&<div style={{fontSize:12.5,color:C.sub,marginTop:4}}>{previa.por_cidade.map(([k,n])=>`${k} ${n}`).join(" · ")}</div>}
+        {previa.captadores?.length>0&&<div style={{marginTop:12}}>
+          <div style={{fontSize:12,fontWeight:700,color:C.ink,marginBottom:4}}>Captador de cada imóvel</div>
+          {previa.captadores.map(c=><div key={c.nome} style={{fontSize:12.5,color:C.sub,padding:"2px 0"}}>
+            {c.nome} · {c.imoveis} {c.na_equipe?<span style={{color:C.green}}>→ {c.na_equipe}</span>:<span style={{color:C.faint}}>(não está na equipe: fica só o nome)</span>}</div>)}
+        </div>}
+        <div style={{fontSize:12,color:C.faint,marginTop:12,lineHeight:1.5}}>As fotos são copiadas do Tokko para o CETRO aos poucos, depois de importar. Os imóveis não vão para os portais sozinhos; no site, aparecem os disponíveis.</div>
+        {previa.entram>0
+          ?<button onClick={confirmar} disabled={!!andando} style={{...BOTAO_PRIMARIO,marginTop:14,width:"100%",justifyContent:"center"}}>Importar {previa.entram} imóve{previa.entram===1?"l":"is"}</button>
+          :<div style={{marginTop:14,fontSize:13,color:C.sub}}>Nada novo para importar.</div>}
+      </div>}
+      {feito&&<div style={{marginTop:10}}>
+        <div style={{fontSize:15,fontWeight:700,color:C.green,marginBottom:8}}>Pronto: {feito.criados} imóve{feito.criados===1?"l":"is"} no catálogo.</div>
+        <div style={{fontSize:13,color:C.sub,lineHeight:1.5}}>{feito.fotos} fotos estão sendo copiadas do Tokko em segundo plano — leva algumas horas, e enquanto isso os imóveis já aparecem com as fotos de lá.</div>
+        <button onClick={()=>aoFechar(true)} style={{...BOTAO_PRIMARIO,marginTop:14}}>Ver o catálogo</button>
+      </div>}
     </div>
   </div>;
 }
