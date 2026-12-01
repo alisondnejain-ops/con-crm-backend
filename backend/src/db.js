@@ -3087,7 +3087,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_acesso_alvo ON acesso_regras(org_id, alvo_
   // Venda e locação no mesmo imóvel (27/11/2026): imóvel de VENDA com valor de
   // aluguel também é oferecido para alugar. Nulo = só venda, como sempre.
   if (!p.includes("valor_aluguel")) db.exec("ALTER TABLE produtos ADD COLUMN valor_aluguel REAL");
-  const m = db.prepare("PRAGMA table_info(produto_midias)").all().map(c => c.name);
+  // De onde o imóvel veio numa importação (01/12/2026, "tokko:<id>"): subir o
+  // mesmo backup de novo pula o que já entrou. Nulo = cadastrado aqui.
+  if (!p.includes("importado_de")) db.exec("ALTER TABLE produtos ADD COLUMN importado_de TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_produtos_importado ON produtos(org_id, importado_de)");
+  const m =db.prepare("PRAGMA table_info(produto_midias)").all().map(c => c.name);
   if (!m.includes("legenda")) db.exec("ALTER TABLE produto_midias ADD COLUMN legenda TEXT");
   if (!m.includes("planta")) db.exec("ALTER TABLE produto_midias ADD COLUMN planta INTEGER");
 }
