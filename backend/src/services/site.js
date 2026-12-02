@@ -433,7 +433,8 @@ export function imgFoto(url, { alt = "", sizes = "100vw", lazy = true, cls = "" 
   if (info?.largura && info?.altura) attrs.push(`width="${info.largura}" height="${info.altura}"`);
   if (info?.foco_x != null && (info.foco_x !== 50 || info.foco_y !== 50))
     attrs.push(`style="object-position:${info.foco_x}% ${info.foco_y}%"`);
-  if (lazy) attrs.push('loading="lazy"');
+  // A foto que aparece primeiro (lazy desligado) vai na frente da fila do navegador (02/12/2026).
+  if (lazy) attrs.push('loading="lazy"'); else attrs.push('fetchpriority="high"');
   attrs.push('decoding="async"');
   return `<img ${attrs.join(" ")}>`;
 }
@@ -564,10 +565,36 @@ const FAIXAS = {
   aluguel: [1000, 1500, 2000, 3000, 5000, 8000],
 };
 
+/* TIPO DO IMÓVEL NO SITE (02/12/2026, pedido do Ali com o site da Chiabai):
+   o filtro só tinha "Casa" e "Terreno" e olhava a coluna antiga `tipo`, em
+   que apartamento, sala comercial e área rural também são "casa" — no CETRO
+   dava para escolher Comercial, no site não, e escolher Casa trazia tudo
+   junto. Agora o filtro é pela CATEGORIA (a mesma do catálogo do CETRO), e o
+   site só oferece os tipos que existem no catálogo daquela imobiliária.
+   Cadastro antigo sem categoria segue a regra de `categoriaDe`
+   (produtos.routes.js): terreno pelo tipo, empreendimento pelo formato, o
+   resto é casa. `?tipo=casa` e `?tipo=terreno` dos links antigos continuam valendo. */
+export const TIPOS_SITE = { apartamento: "Apartamento", casa: "Casa", terreno: "Terreno", comercial: "Comercial",
+  rural: "Rural", empreendimento: "Lançamento", loteamento: "Loteamento", pronto: "Imóvel pronto" };
+const CATEGORIA_SQL = "COALESCE(categoria, CASE WHEN tipo = 'terreno' THEN 'terreno' WHEN formato = 'empreendimento' THEN 'empreendimento' ELSE 'casa' END)";
+function tiposDoCatalogo(orgId) {
+  const n = {};
+  for (const r of db.prepare(`SELECT ${CATEGORIA_SQL} AS c, COUNT(*) AS n FROM produtos
+      WHERE org_id = ? AND status = 'ativo' AND COALESCE(publicar_site,1) = 1 GROUP BY c`).all(orgId)) n[r.c] = r.n;
+  return Object.keys(TIPOS_SITE).filter(k => n[k]).map(k => ({ v: k, t: TIPOS_SITE[k], n: n[k] }));
+}
+/* As opções do seletor de tipo, para qualquer modelo. O tipo escolhido
+   continua na lista mesmo sem imóvel (senão o seletor mostraria "Todos"). */
+export function opcoesDeTipo(tipos, atual, vazio = "Todos") {
+  const lista = [...(tipos || [])];
+  if (atual && !lista.some(x => x.v === atual) && TIPOS_SITE[atual]) lista.push({ v: atual, t: TIPOS_SITE[atual] });
+  return `<option value="">${esc(vazio)}</option>` + lista.map(x => `<option value="${esc(x.v)}"${x.v === atual ? " selected" : ""}>${esc(x.t)}</option>`).join("");
+}
+
 export function filtrosDe(q = {}) {
   const f = {
     finalidade: ["venda", "aluguel"].includes(q.finalidade) ? q.finalidade : "",
-    tipo: ["casa", "terreno"].includes(q.tipo) ? q.tipo : "",
+    tipo: TIPOS_SITE[q.tipo] ? q.tipo : "",
     cidade: String(q.cidade || "").slice(0, 80),
     bairro: String(q.bairro || "").slice(0, 80),
     quartos: [1, 2, 3, 4].includes(Number(q.quartos)) ? Number(q.quartos) : 0,
@@ -588,7 +615,7 @@ export function catalogo(orgId, f) {
   const where = ["org_id = ?", "status = 'ativo'", "COALESCE(publicar_site,1) = 1"], args = [orgId];
   if (f.finalidade === "aluguel") where.push("(finalidade = 'aluguel' OR COALESCE(valor_aluguel,0) > 0)");
   else if (f.finalidade) { where.push("COALESCE(finalidade,'venda') = ?"); args.push(f.finalidade); }
-  if (f.tipo) { where.push("tipo = ?"); args.push(f.tipo); }
+  if (f.tipo) { where.push(`${CATEGORIA_SQL} = ?`); args.push(f.tipo); }
   if (f.cidade) { where.push("cidade = ?"); args.push(f.cidade); }
   if (f.bairro) { where.push("bairro = ?"); args.push(f.bairro); }
   if (f.quartos) { where.push("COALESCE(quartos,0) >= ?"); args.push(f.quartos); }
@@ -602,7 +629,7 @@ export function catalogo(orgId, f) {
     .all(...args, POR_PAGINA, (f.p - 1) * POR_PAGINA);
   const cidades = db.prepare("SELECT DISTINCT cidade FROM produtos WHERE org_id = ? AND status = 'ativo' AND COALESCE(publicar_site,1) = 1 AND cidade IS NOT NULL AND cidade <> '' ORDER BY cidade").all(orgId).map(r => r.cidade);
   const disponiveis = db.prepare("SELECT COUNT(*) n FROM produtos WHERE org_id = ? AND status = 'ativo' AND COALESCE(publicar_site,1) = 1").get(orgId).n;
-  return { total, itens: linhas.map(publico), cidades, disponiveis, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) };
+  return { total, itens: linhas.map(publico), cidades, disponiveis, tipos: tiposDoCatalogo(orgId), paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) };
 }
 
 export function imovelDoSite(orgId, id) {
@@ -1071,7 +1098,7 @@ export function paginaPortal(ctx, query) {
     <nav class="abas" aria-label="Tipo de negócio">${aba("", "Todos")}${aba("venda", "Comprar")}${aba("aluguel", "Alugar")}</nav>
     ${f.finalidade ? `<input type="hidden" name="finalidade" value="${esc(f.finalidade)}">` : ""}
     <div class="campos${faixas ? "" : " c3"}">
-      <select name="tipo" aria-label="Tipo de imóvel">${opt("", "Tipo", f.tipo)}${opt("casa", "Casas", f.tipo)}${opt("terreno", "Terrenos", f.tipo)}</select>
+      <select name="tipo" aria-label="Tipo de imóvel">${opcoesDeTipo(c.tipos, f.tipo, "Tipo")}</select>
       <select name="cidade" aria-label="Cidade">${opt("", "Cidade", f.cidade)}${c.cidades.map(x => opt(x, x, f.cidade)).join("")}</select>
       <select name="quartos" aria-label="Quartos">${opt("", "Quartos", f.quartos || "")}${[1, 2, 3, 4].map(n => opt(n, `${n}+ quartos`, f.quartos || "")).join("")}</select>
       ${faixas
@@ -1219,7 +1246,7 @@ export function paginaPausada(ctx) {
    daqui, um lugar só. Um modelo que reescrevesse o Pixel ou o caminho do
    imóvel divergiria do Clássico no primeiro conserto. */
 export const pecas = { caracteristicasHtml, imgFoto, altDaFoto, tituloDoImovel, verificacaoGoogle, dadosDaImobiliaria, dadosDoImovel, resumoDoImovel, pixelDoImovel, esc, abs, inicio, caminho, hrefImovel, jsonLd, gtmHead, gtmBody, pixel, moeda, numero, precoTexto,
-  telefoneLegivel, wa, caracteristicas, ICO, FAIXAS, secaoUnidades };
+  telefoneLegivel, wa, caracteristicas, ICO, FAIXAS, secaoUnidades, opcoesDeTipo };
 
 /* ===== SITEMAP E ROBOTS (04/10/2026) =====
    O mapa que o Google lê para achar cada imóvel: a página inicial e todo

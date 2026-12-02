@@ -9,9 +9,11 @@
    alugar, Todos); Destaques de venda; os três cartões de serviço (Imóvel sob
    encomenda, Financiamento, Cadastre seu imóvel); Imóveis recentes; Sobre nós,
    depoimentos e equipe; e "Imóveis por região" com um link por bairro. A
-   página do imóvel tem galeria, ficha, descrição e os TRÊS pedidos do site
-   deles — Quero visitar, Fazer uma proposta, Quero mais informações —, cada
-   um abrindo o WhatsApp com a mensagem certa.
+   página do imóvel tem galeria, ficha, descrição e UM botão de contato
+   ("Tenho interesse"), que abre o WhatsApp com o imóvel na mensagem. O site
+   deles tinha três (Quero visitar, Fazer uma proposta, Quero mais
+   informações) levando ao mesmo lugar; o Ali pediu um só (02/12/2026) —
+   três caminhos para a mesma porta faziam a pessoa parar para escolher.
 
    O QUE MUDOU para ficar melhor:
      - no celular, a busca vira um botão que abre uma folha por cima (em vez de
@@ -507,7 +509,7 @@ ${SCRIPT}
 }
 
 /* A busca: o mesmo formulário na capa, na folha do celular e na lista. */
-function formBusca(ctx, f, cidades, bairros, sufixo = "") {
+function formBusca(ctx, f, cidades, bairros, sufixo = "", tipos = []) {
   const opc = (lista, sel, vazio) => `<option value="">${vazio}</option>` + lista.map(v => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
   const fin = f.finalidade || "venda";
   const id = (n) => `b${sufixo}-${n}`;
@@ -516,8 +518,7 @@ function formBusca(ctx, f, cidades, bairros, sufixo = "") {
     <div class="topo-busca"><div class="abas" role="radiogroup" aria-label="Quero">
       <label><input type="radio" name="finalidade" value="venda"${fin === "venda" ? " checked" : ""}><span>Comprar</span></label>
       <label><input type="radio" name="finalidade" value="aluguel"${fin === "aluguel" ? " checked" : ""}><span>Alugar</span></label></div></div>
-    <div class="campo"><label for="${id("tipo")}">Tipo</label><select id="${id("tipo")}" name="tipo">
-      <option value="">Todos</option><option value="casa"${f.tipo === "casa" ? " selected" : ""}>Casa e apartamento</option><option value="terreno"${f.tipo === "terreno" ? " selected" : ""}>Terreno</option></select></div>
+    <div class="campo"><label for="${id("tipo")}">Tipo</label><select id="${id("tipo")}" name="tipo">${pecas.opcoesDeTipo(tipos, f.tipo)}</select></div>
     <div class="campo"><label for="${id("cidade")}">Cidade</label><select id="${id("cidade")}" name="cidade">${opc(cidades, f.cidade, "Todas")}</select></div>
     <div class="campo"><label for="${id("bairro")}">Bairro</label><select id="${id("bairro")}" name="bairro">${opc(bairros, f.bairro, "Todos")}</select></div>
     <div class="campo"><label for="${id("quartos")}">Quartos</label><select id="${id("quartos")}" name="quartos">
@@ -571,7 +572,7 @@ export function paginaPortal(ctx, query) {
     <span class="kick">${IC.pin}${r.total} ${r.total === 1 ? "imóvel disponível" : "imóveis disponíveis"}</span>
     <h1 class="serif">${esc(cfg.frase || "Encontre o imóvel perfeito dos seus sonhos")}</h1>
     <p class="sub2">Invista com confiança, segurança e a orientação de uma equipe de corretores especializada.</p>
-    <div class="busca-desk" id="buscar">${formBusca(ctx, f, todos.cidades, bairros, "c")}<div class="linha-cod">${formCodigo(ctx)}</div></div>
+    <div class="busca-desk" id="buscar">${formBusca(ctx, f, todos.cidades, bairros, "c", todos.tipos)}<div class="linha-cod">${formCodigo(ctx)}</div></div>
     <button class="abrir-busca" type="button" data-abre-busca>${IC.lupa}<span>Cidade, bairro, quartos…</span><i>${ICO.seta}</i></button>
   </div>
 </section>
@@ -607,7 +608,7 @@ export function paginaPortal(ctx, query) {
       `<a href="${esc(link({ busca: "1", bairro: b.bairro }))}">${esc(b.bairro)}<span>${b.total}</span></a>`).join("")}</div>`).join("")}</div></section>` : ""}
 </main>`;
   const folhaBusca = `<dialog class="folha-busca" aria-label="Buscar imóveis"><div class="cab"><b>Buscar imóveis</b><button class="fechar" type="button" data-fecha-busca aria-label="Fechar">${ICO.fechar}</button></div>
-    ${formBusca(ctx, f, todos.cidades, bairros, "f")}<div class="linha-cod" style="padding:0 16px calc(18px + env(safe-area-inset-bottom))">${formCodigo(ctx)}</div></dialog>`;
+    ${formBusca(ctx, f, todos.cidades, bairros, "f", todos.tipos)}<div class="linha-cod" style="padding:0 16px calc(18px + env(safe-area-inset-bottom))">${formCodigo(ctx)}</div></dialog>`;
   return moldura(ctx, {
     titulo: cfg.seo_titulo || `${org.name} — Imóveis à venda e para alugar`,
     descricao: cfg.seo_descricao || `${r.total} imóveis à venda e para alugar. Fale com a ${org.name} pelo WhatsApp.`,
@@ -629,7 +630,7 @@ function paginaLista(ctx, query, f, conteudo, bairros) {
     return inicio(ctx) + "?" + s.toString();
   };
   const titulo = f.codigo ? `Código ${f.codigo}` : f.lancamentos ? "Lançamentos" : f.bairro ? `Imóveis em ${f.bairro}` : f.finalidade === "aluguel" ? "Imóveis para alugar" : f.finalidade === "venda" ? "Imóveis à venda" : "Imóveis";
-  const corpo = `<div class="wrap lista-capa" id="buscar">${formBusca(ctx, f, c.cidades, bairros, "l")}</div>
+  const corpo = `<div class="wrap lista-capa" id="buscar">${formBusca(ctx, f, c.cidades, bairros, "l", c.tipos)}</div>
 <main class="wrap">
   <div class="lista-topo"><h1 class="serif">${esc(titulo)}</h1><span>${c.total} ${c.total === 1 ? "imóvel encontrado" : "imóveis encontrados"}</span></div>
   ${c.itens.length ? `<div class="grade">${c.itens.map(i => cartao(ctx, i)).join("")}</div>`
@@ -649,20 +650,14 @@ export function paginaImovel(ctx, i) {
   const conteudo = F.conteudoPublico(org.id);
   const url = base + hrefImovel(ctx, i);
   const sobre = `"${i.titulo}" (cód. ${i.codigo})`;
-  const P = {
-    visitar: zap(ctx, `Olá! Quero visitar o imóvel ${sobre} que vi no site: ${url}`),
-    proposta: zap(ctx, `Olá! Quero fazer uma proposta para o imóvel ${sobre} que vi no site: ${url}`),
-    info: zap(ctx, `Olá! Quero mais informações sobre o imóvel ${sobre} que vi no site: ${url}`),
-  };
+  const contato = zap(ctx, `Olá! Tenho interesse no imóvel ${sobre} que vi no site: ${url}`);
   const specs = caracteristicas(i, false).map(([ic, v, r]) => `<div>${ICO[ic]}<span><b>${esc(v)}</b><span>${esc(r || "área")}</span></span></div>`).join("");
   const custos = [i.valor_aluguel ? `Aluguel: <b>${moeda(i.valor_aluguel)}/mês</b>` : "", i.condominio ? `Condomínio: <b>${moeda(i.condominio)}/mês</b>` : "", i.iptu ? `IPTU: <b>${moeda(i.iptu)}/ano</b>` : ""].filter(Boolean);
   const fotos = i.fotos;
   const outros = F.catalogo(org.id, F.filtrosDe({ finalidade: i.finalidade })).itens.filter(x => x.id !== i.id).slice(0, 8);
   const mosaico = fotos.slice(0, 5);
   const pedidos = (cls = "") => `<div class="pedidos ${cls}">
-      <a class="btn btn-marca" data-contato data-nome="${esc(i.titulo)}" href="${esc(P.visitar)}" target="_blank" rel="noopener">${IC.cal}Quero visitar</a>
-      <a class="btn btn-escuro" data-contato data-nome="${esc(i.titulo)}" href="${esc(P.proposta)}" target="_blank" rel="noopener">${IC.prop}Fazer uma proposta</a>
-      <a class="btn btn-linha" data-contato data-nome="${esc(i.titulo)}" href="${esc(P.info)}" target="_blank" rel="noopener">${IC.info}Quero mais informações</a></div>`;
+      <a class="btn btn-marca" data-contato data-nome="${esc(i.titulo)}" href="${esc(contato)}" target="_blank" rel="noopener">${ICO.wpp}Tenho interesse neste imóvel</a></div>`;
   const corpo = `<main class="wrap imovel-pg">
   <a class="volta" href="${esc(comPrevia(ctx, inicio(ctx)))}">${ICO.voltar}Todos os imóveis</a>
   ${mosaico.length ? `<div class="mosaico${mosaico.length === 1 ? " um" : mosaico.length === 2 ? " dois" : ""}">${mosaico.map((u, n) =>
@@ -693,8 +688,7 @@ export function paginaImovel(ctx, i) {
   ${outros.length ? `<section class="secao">${secaoTopo("Você também pode gostar", i.finalidade === "aluguel" ? "Outros para alugar" : "Outros imóveis à venda", comPrevia(ctx, inicio(ctx) + `?busca=1&finalidade=${i.finalidade}`))}${carrossel(outros, x => cartao(ctx, x))}</section>` : ""}
 </main>
 <div class="barra-cel"><div class="preco"><small>${i.finalidade === "aluguel" ? "Aluguel" : "Valor"}</small>${precoDe(i)}</div>
-  <a class="btn btn-marca" data-contato data-nome="${esc(i.titulo)}" href="${esc(P.visitar)}" target="_blank" rel="noopener">${IC.cal}Visitar</a>
-  <a class="btn btn-zap" data-contato data-nome="${esc(i.titulo)}" href="${esc(P.info)}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">${ICO.wpp}</a></div>`;
+  <a class="btn btn-marca" data-contato data-nome="${esc(i.titulo)}" href="${esc(contato)}" target="_blank" rel="noopener">${ICO.wpp}Tenho interesse</a></div>`;
   const luz = fotos.length ? `<div class="luz" role="dialog" aria-label="Fotos do imóvel"><div class="cab"><span>${esc(i.titulo)}</span><button class="fechar" type="button" aria-label="Fechar">${ICO.fechar}</button></div>
     ${carrossel(fotos, (u, n) => `<div>${imgFoto(u, { alt: altDaFoto(i, n, fotos.length), sizes: "100vw", lazy: true })}</div>`)}</div>` : "";
   return moldura(ctx, {
