@@ -1881,6 +1881,9 @@ function ConCRM(){
 
   const acao=(fn)=>async(...a)=>{ try{ await fn(...a); await recarregar(); if(selRef.current) await abrir(selRef.current,true); }
                                   catch(e){ setErro(e.message); } };
+  // Campos da ficha editados direto (01/12/2026): o erro volta ao campo que
+  // está sendo preenchido, em vez da faixa do topo.
+  const salvaNoCampo=(fn)=>async(...a)=>{ const r=await fn(...a); await recarregar(); if(selRef.current) await abrir(selRef.current,true); return r; };
 
   /* Repasse: igual ao `acao()`, mas olhando a resposta.
 
@@ -1953,7 +1956,7 @@ function ConCRM(){
         return {erro:e.message};
       }
     },
-    renomearLead:acao((leadId,nome)=>api(`/leads/${leadId}/nome`,{method:"PATCH",body:{nome}})),
+    renomearLead:salvaNoCampo((leadId,nome)=>api(`/leads/${leadId}/nome`,{method:"PATCH",body:{nome}})),
     // E-mail e imóvel de interesse (25/11/2026): o erro volta ao campo aberto.
     salvarEmail:async(leadId,email)=>{
       const r=await api(`/leads/${leadId}/email`,{method:"PATCH",body:{email}});
@@ -2053,9 +2056,9 @@ function ConCRM(){
     gravarSimulacaoCalculada:(leadId,dados)=>api(`/leads/${leadId}/simulacao`,{method:"POST",body:dados}),
     enviarSimulacao:acao((leadId,simId)=>api(`/leads/${leadId}/simulacao/${simId}/enviar`,{method:"POST"})),
     apagarSimulacao:acao((leadId,simId)=>api(`/leads/${leadId}/simulacao/${simId}`,{method:"DELETE"})),
-    salvarQualificacao:acao((leadId,campos)=>api(`/leads/${leadId}/qualificacao`,{method:"PATCH",body:campos})),
-    salvarNegociacao:acao((leadId,valor)=>api(`/leads/${leadId}/negociacao`,{method:"PATCH",body:{valor}})),
-    salvarCampos:acao((leadId,campos)=>api(`/leads/${leadId}/campos`,{method:"PATCH",body:campos})),
+    salvarQualificacao:salvaNoCampo((leadId,campos)=>api(`/leads/${leadId}/qualificacao`,{method:"PATCH",body:campos})),
+    salvarNegociacao:salvaNoCampo((leadId,valor)=>api(`/leads/${leadId}/negociacao`,{method:"PATCH",body:{valor}})),
+    salvarCampos:salvaNoCampo((leadId,campos)=>api(`/leads/${leadId}/campos`,{method:"PATCH",body:campos})),
     /* O CSV precisa do cabeçalho de autenticação, então não dá para usar um
        link simples: baixamos com o token e entregamos o arquivo ao navegador. */
     baixarLeads:async()=>{
@@ -12247,9 +12250,9 @@ function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,s
 
     {aba==="dados"&&<React.Fragment>
       <div style={grade}>
-        <div style={{marginBottom:12}}><label style={rot}>Nome completo</label><div style={{...campo,padding:"6px 11px"}}><NomeDoLead lead={l} acoes={acoes}/></div></div>
-        <div style={{marginBottom:12}}><label style={rot}>Telefone</label><div style={{...campo,padding:"8px 11px"}}>{ocultar?"Escondido (o olho do Funil está fechado)":<TelefoneDoLead lead={l} acoes={acoes}/>}</div></div>
-        <div style={{marginBottom:12}}><label style={rot}>E-mail</label><div style={{...campo,padding:"8px 11px"}}>{ocultar?"Escondido":<EmailDoLead lead={l} acoes={acoes}/>}</div></div>
+        <div style={{marginBottom:12}}><label style={rot}>Nome completo</label><NomeDoLead lead={l} acoes={acoes}/></div>
+        <div style={{marginBottom:12}}><label style={rot}>Telefone</label>{ocultar?<div style={{...campo,padding:"8px 11px"}}>Escondido (o olho do Funil está fechado)</div>:<TelefoneDoLead lead={l} acoes={acoes}/>}</div>
+        <div style={{marginBottom:12}}><label style={rot}>E-mail</label>{ocultar?<div style={{...campo,padding:"8px 11px"}}>Escondido</div>:<EmailDoLead lead={l} acoes={acoes}/>}</div>
         {caixaLeitura("Canal de aquisição",canal)}
         {caixaLeitura("Campanha",l.campanha)}
         {caixaLeitura("Conjunto de anúncios",l.conjunto)}
@@ -15364,15 +15367,20 @@ function JanelaDaFicha({titulo,aoFechar,children,isMobile}){
       <div style={{padding:16,flex:1,minHeight:0}}>{children}</div>
     </div></div>;
 }
+// A aba aberta da ficha do Atender vale para o próximo lead (01/12/2026).
+const ABA_DA_FICHA={atual:"atendimento"};
 function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,minhaLinha,corretoresDisponiveis=[]}){
-  const [completa,setCompleta]=useState(false);
+  const [aba,setAba]=useState(()=>ABA_DA_FICHA.atual);
+  const refAbas=useRef(null);
+  // Ao trocar de aba, a barra das abas sobe para o alto, senão o conteúdo
+  // novo ficava fora da vista, embaixo do topo da ficha.
+  const mudarAba=(k)=>{ ABA_DA_FICHA.atual=k; setAba(k);
+    requestAnimationFrame(()=>{ const el=refAbas.current; if(el&&el.scrollIntoView) el.scrollIntoView({block:"start",behavior:"smooth"}); }); };
   const [janela,setJanela]=useState(null); // "simulacao" | "venda"
   const [opcoesDono,setOpcoesDono]=useState(null);
   const [erroDono,setErroDono]=useState("");
   const [movendo,setMovendo]=useState(false);
   const etapas=usarEtapasDoLead(lead,acoes,session);
-  const [robo,setRobo]=usarRoboDoLead(lead);
-  const [roboOcupado,setRoboOcupado]=useState(false);
   const supervisor=podeSupervisionar(session);
   const proximoDaVez=usarProximoDaVez(acoes,lead.id,supervisor,lead.catracaId);
   const catD=usarCatracas(acoes,supervisor);
@@ -15396,23 +15404,30 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
     try{ await api("/distribution/transfer",{method:"POST",body:{lead_id:lead.id,user_id:id}}); await acoes.abrir(lead.id,true); }
     catch(e){ setErroDono(e.message||"Não consegui transferir."); } finally{ setMovendo(false); }
   }
-  async function alternarRobo(){
-    if(!robo||roboOcupado) return; setRoboOcupado(true);
-    try{ const out=await acoes.roboNoLead(lead.id,!robo.ligado); setRobo(out.estado); }catch(e){} finally{ setRoboOcupado(false); }
-  }
   const semImovel=contaInterna()||contaEmpreendimento();
+  const temCampos=usarCamposPersonalizados(acoes,session).some(c=>c.show_on_lead_profile);
+  const cartao={border:"1px solid #e0e7db",borderRadius:12,background:"#fff",padding:"10px 11px",marginTop:10};
 
-  return <div style={{padding:"16px 12px 24px"}}>
+  /* A FICHA DO ATENDER ORGANIZADA (01/12/2026, pedido do Ali). Antes eram
+     ~20 blocos empilhados, uma "Ficha completa" que repetia quase tudo por
+     cima da conversa e um interruptor da IA que repetia o botão da barra de
+     cima. Agora: no alto o que se usa a cada minuto (quem é, de onde veio,
+     temperatura, etapa, responsável) e, embaixo, quatro abas — cada função
+     num lugar só. A ficha completa continua no Funil, onde não há conversa. */
+  const abaBtn=(k,t)=><button key={k} onClick={()=>mudarAba(k)} aria-pressed={aba===k}
+    style={{flex:"1 1 auto",minWidth:0,padding:m?"9px 4px":"7px 4px",border:"none",borderRadius:8,cursor:"pointer",fontFamily:FONT,
+      fontSize:m?12.5:10.5,letterSpacing:-.1,fontWeight:aba===k?700:500,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",
+      background:aba===k?C.card:"transparent",color:aba===k?C.greenDeep:"#6f806e",boxShadow:aba===k?"0 1px 3px rgba(10,45,36,.12)":"none"}}>{t}</button>;
+
+  return <div style={{padding:"14px 12px 24px"}}>
     {aoFechar&&<TopoDaGavetaFicha aoFechar={aoFechar}/>}
     {aoVoltar&&<button onClick={aoVoltar} aria-label="Voltar para a conversa" style={{width:34,height:34,borderRadius:10,border:"none",background:C.surface,color:C.sub,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",transform:"scaleX(-1)",marginBottom:10}}><Icon n="chevron" size={17}/></button>}
     <NomeDoLead lead={lead} acoes={acoes}/>
     <TelefoneDoLead lead={lead} acoes={acoes}/>
     <EmailDoLead lead={lead} acoes={acoes}/>
-    <div style={{background:"#f5f8f2",border:"1px solid #e6ece0",borderRadius:10,padding:"8px 10px",marginTop:8}}><OrigemDoLead lead={lead} catraca={catrNome}/></div>
+    <div style={{background:"#f5f8f2",border:"1px solid #e6ece0",borderRadius:10,padding:"8px 10px",marginTop:4}}><OrigemDoLead lead={lead} catraca={catrNome}/></div>
     <TemperaturaDoLead lead={lead} acoes={acoes}/>
     <PossivelDuplicado lead={lead} acoes={acoes} podeUnir={supervisor}/>
-
-    <CartaoLateral titulo="Resumo da conversa · IA" icone="spark"><ResumoIA lead={lead} acoes={acoes} isMobile={m}/></CartaoLateral>
 
     <label style={rot}>Etapa do funil</label>
     <select value={etapaAtual?(etapaAtual.id||etapaAtual.name):""} aria-label="Etapa do funil"
@@ -15423,61 +15438,69 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
     <DicaEtapa etapa={lead.status}/>
     <MoverParaOutroFunil lead={lead} acoes={acoes} session={session}/>
     <SugestaoDaConversa lead={lead} acoes={acoes} isMobile={m}/>
-    <EtapaIA lead={lead} acoes={acoes} isMobile={m}/>
 
-    {robo&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",gap:20,borderBottom:"1px solid #eef2e8",fontSize:11.5,color:C.ink}}>
-      <span>Autoatendimento IA</span>
-      <button onClick={alternarRobo} disabled={roboOcupado} aria-label="Alternar IA" aria-pressed={!!robo.ligado}
-        style={{width:34,height:19,display:"inline-flex",alignItems:"center",padding:3,background:robo.ligado?"#209158":"#cfd7cb",borderRadius:12,border:"none",cursor:"pointer",flexShrink:0,justifyContent:robo.ligado?"flex-end":"flex-start"}}>
-        <span style={{width:13,height:13,borderRadius:"50%",background:"#fff",boxShadow:"0 1px 3px rgba(0,0,0,.15)"}}/></button>
-    </div>}
-
-    {supervisor&&<CartaoLateral titulo="Direcionar para um corretor" icone="transfer">
+    {supervisor&&<CartaoLateral titulo="Responsável e repasse" icone="transfer">
+      <select value={lead.assignedTo||""} disabled={movendo} onChange={e=>trocarDono(e.target.value)} aria-label="Responsável" style={{...sel,marginTop:0}}>
+        {!lead.assignedTo&&<option value="">Na fila, sem responsável</option>}
+        {lead.assignedTo&&!(opcoesDono||[]).some(o=>o.id===lead.assignedTo)&&<option value={lead.assignedTo}>{lead.assignedName||"—"}</option>}
+        {(opcoesDono||[]).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+      {erroDono&&<div style={{color:C.hot,fontSize:10.5}}>{erroDono}</div>}
       <Recomendacao leadId={lead.id} acoes={acoes} onDirecionar={(id)=>acoes.repassar(lead.id,id)}/>
       {corretoresDisponiveis.length?<React.Fragment>
-        <button onClick={()=>acoes.repassar(lead.id)} style={{...tinyPrim,width:"100%",padding:"9px",fontSize:12}}>
+        <button onClick={()=>acoes.repassar(lead.id)} style={{...tinyPrim,width:"100%",padding:"9px",fontSize:12,marginTop:4}}>
           <Icon n="transfer" size={14}/> {proximoDaVez?`Passar para ${first(proximoDaVez.name)}`:"Corretor da vez (rodízio)"}</button>
         {proximoDaVez&&<div style={{color:C.faint,fontSize:10.5,marginTop:5,textAlign:"center"}}>{textoDaVez(proximoDaVez)}</div>}
         <div style={{display:"flex",flexWrap:"wrap",gap:5,alignItems:"center",marginTop:8}}>
           <span style={{color:C.faint,fontSize:10.5}}>ou:</span>
           {corretoresDisponiveis.map(b=><button key={b.id} onClick={()=>acoes.repassar(lead.id,b.id)} title={b.name} style={{display:"flex",alignItems:"center",gap:5,border:`1px solid ${C.line}`,background:C.card,borderRadius:999,padding:"3px 9px 3px 3px",cursor:"pointer"}}><Avatar ini={b.ini} color={b.color} size={20}/><span style={{color:C.ink,fontSize:11.5,fontWeight:500}}>{first(b.name)}</span></button>)}
         </div></React.Fragment>
-        :<div style={{color:C.sub,fontSize:11.5,lineHeight:1.45}}>Ninguém disponível agora — marque alguém na catraca.</div>}
-      <label style={{...rot,marginTop:10}}>Responsável</label>
-      <select value={lead.assignedTo||""} disabled={movendo} onChange={e=>trocarDono(e.target.value)} aria-label="Responsável" style={sel}>
-        {!lead.assignedTo&&<option value="">Na fila, sem responsável</option>}
-        {lead.assignedTo&&!(opcoesDono||[]).some(o=>o.id===lead.assignedTo)&&<option value={lead.assignedTo}>{lead.assignedName||"—"}</option>}
-        {(opcoesDono||[]).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
-      </select>
-      {erroDono&&<div style={{color:C.hot,fontSize:10.5}}>{erroDono}</div>}
+        :<div style={{color:C.sub,fontSize:11.5,lineHeight:1.45,marginTop:4}}>Ninguém disponível agora — marque alguém na catraca.</div>}
       <CatracaDoLead lead={lead} acoes={acoes}/>
     </CartaoLateral>}
-    {!supervisor&&podeRepassarProprio&&<CartaoLateral titulo="Direcionar para um corretor" icone="transfer"><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></CartaoLateral>}
+    {!supervisor&&podeRepassarProprio&&<CartaoLateral titulo="Repasse" icone="transfer"><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></CartaoLateral>}
 
-    {!semImovel&&<CartaoLateral titulo="Imóvel de interesse" icone="pin"><ImovelDeInteresse lead={lead} acoes={acoes}/></CartaoLateral>}
-    <CartaoLateral titulo="Tarefas e workflow" icone="calendar"><TarefasDoLead lead={lead} acoes={acoes} isMobile={m}/></CartaoLateral>
-    <CartaoLateral titulo="Observações e respostas do formulário" icone="msg"><Observacoes lead={lead} acoes={acoes} session={session} isMobile={m}/></CartaoLateral>
-    <CartaoLateral titulo="Anexos" icone="clip" recolhivel abertoInicio={false}><AnexosDoLead lead={lead} acoes={acoes} session={session}/></CartaoLateral>
-    <CartaoLateral titulo="Tags" icone="lista" recolhivel><TagsDoLead lead={lead} acoes={acoes} session={session} isMobile={m}/></CartaoLateral>
-    {!contaInterna()&&<div style={{marginTop:10}}><FichaDoCliente lead={lead} acoes={acoes}/></div>}
-    <CartaoLateral titulo="Campos personalizados" icone="lista" recolhivel><CamposPersonalizadosDoLead lead={lead} acoes={acoes} session={session}/></CartaoLateral>
-    {!lead.venda&&<div style={{marginTop:10}}><CampoQual rotulo="Valor em negociação" valor={lead.negociacao?fmtMoeda(lead.negociacao):"—"} icone="trend" onSalvar={(novo)=>acoes.salvarNegociacao(lead.id,novo)}/></div>}
-
-    <div style={{display:"flex",gap:8,marginTop:12}}>
-      {!semImovel&&<button onClick={()=>setJanela("simulacao")} style={{flex:1,border:`1px solid ${C.green}55`,background:C.greenSoft,color:C.greenDeep,borderRadius:11,padding:"10px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon n="chart" size={14}/> Simulação</button>}
-      <button onClick={()=>setJanela("venda")} style={{flex:1,border:`1px solid ${C.green}55`,background:lead.venda?C.green:C.greenSoft,color:lead.venda?"#fff":C.greenDeep,borderRadius:11,padding:"10px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon n="trend" size={14}/> {lead.venda?"Venda registrada":"Registrar venda"}</button>
+    <div ref={refAbas} role="tablist" style={{display:"flex",gap:2,background:"#eef2ea",borderRadius:10,padding:3,marginTop:14,position:"sticky",top:0,zIndex:2}}>
+      {abaBtn("atendimento","Atendimento")}{abaBtn("cliente","Cliente")}{abaBtn("negocio",semImovel?"Venda":"Negócio")}{abaBtn("historico","Histórico")}
     </div>
 
-    <div style={{marginTop:12}}><LinhaDoTempo lead={lead} acoes={acoes} isMobile={m}/></div>
+    {aba==="atendimento"&&<React.Fragment>
+      <CartaoLateral titulo="Resumo da conversa · IA" icone="spark"><ResumoIA lead={lead} acoes={acoes} isMobile={m}/></CartaoLateral>
+      <EtapaIA lead={lead} acoes={acoes} isMobile={m}/>
+      <div style={{marginTop:10}}><TarefasDoLead lead={lead} acoes={acoes} isMobile={m}/></div>
+      <div style={{marginTop:10}}><Observacoes lead={lead} acoes={acoes} session={session} isMobile={m}/></div>
+      <div style={{marginTop:4}}><RoboNoLead lead={lead} acoes={acoes} isMobile={m}/></div>
+    </React.Fragment>}
 
-    <div style={{marginTop:14}}><button onClick={()=>setCompleta(true)} style={tinyPrim}>Ficha completa <Icon n="chevron" size={12}/></button></div>
+    {aba==="cliente"&&<React.Fragment>
+      {!contaInterna()&&<div style={{marginTop:10}}><FichaDoCliente lead={lead} acoes={acoes}/></div>}
+      {temCampos&&<CartaoLateral titulo="Campos da casa" icone="lista"><div style={{display:"flex",flexDirection:"column",gap:10}}><CamposPersonalizadosDoLead lead={lead} acoes={acoes} session={session}/></div></CartaoLateral>}
+      <div style={cartao}><TagsDoLead lead={lead} acoes={acoes} session={session} isMobile={m}/></div>
+      <div style={cartao}><AnexosDoLead lead={lead} acoes={acoes} session={session}/></div>
+    </React.Fragment>}
+
+    {aba==="negocio"&&<React.Fragment>
+      {!semImovel&&<div style={cartao}><ImovelDeInteresse lead={lead} acoes={acoes}/></div>}
+      {!lead.venda&&<div style={cartao}><CampoQual rotulo="Valor em negociação" valor={lead.negociacao?fmtMoeda(lead.negociacao):"—"} icone="trend" multilinha={false} onSalvar={(novo)=>acoes.salvarNegociacao(lead.id,novo)}/></div>}
+      {!semImovel&&<div style={{marginTop:10}}><ImoveisEPropostas lead={lead} acoes={acoes} isMobile={m}/></div>}
+      <div style={{display:"flex",gap:8,marginTop:12}}>
+        {!semImovel&&<button onClick={()=>setJanela("simulacao")} style={{flex:1,border:`1px solid ${C.green}55`,background:C.greenSoft,color:C.greenDeep,borderRadius:11,padding:"10px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon n="chart" size={14}/> Simulação</button>}
+        <button onClick={()=>setJanela("venda")} style={{flex:1,border:`1px solid ${C.green}55`,background:lead.venda?C.green:C.greenSoft,color:lead.venda?"#fff":C.greenDeep,borderRadius:11,padding:"10px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon n="trend" size={14}/> {lead.venda?"Venda registrada":"Registrar venda"}</button>
+      </div>
+    </React.Fragment>}
+
+    {aba==="historico"&&<React.Fragment>
+      <div style={{marginTop:10}}><LinhaDoTempo lead={lead} acoes={acoes} isMobile={m} abertaDeInicio/></div>
+      <div style={{marginTop:14,display:"flex",flexDirection:"column",gap:8}}>
+        <ConversaPessoal lead={lead} acoes={acoes} session={session} minhaLinha={minhaLinha} isMobile={m}/>
+        <DadosDoTitular lead={lead} acoes={acoes} session={session} isMobile={m}/>
+      </div>
+    </React.Fragment>}
 
     {janela==="simulacao"&&<JanelaDaFicha titulo="Simulação" isMobile={m} aoFechar={()=>setJanela(null)}>
       <Simulacao lead={lead} acoes={acoes} isMobile={m} aoFechar={()=>setJanela(null)}/></JanelaDaFicha>}
     {janela==="venda"&&<JanelaDaFicha titulo={lead.venda?"Venda registrada":"Registrar venda"} isMobile={m} aoFechar={()=>setJanela(null)}>
       <FichaVenda lead={lead} acoes={acoes} inicioAberto={!lead.venda} aoAbrir={(a)=>{ if(!a&&!lead.venda) setJanela(null); }} onSalvar={async(d)=>{ const r=await acoes.registrarVenda(lead.id,d); setJanela(null); return r; }}/></JanelaDaFicha>}
-    {completa&&<PopupLead leadId={lead.id} leads={[lead]} acoes={acoes} isMobile={m} session={session}
-      abrirConversa={()=>{}} aoFechar={()=>setCompleta(false)} minhaLinha={minhaLinha}/>}
   </div>;
 }
 
@@ -15708,52 +15731,11 @@ function ResumoIA({lead,acoes,isMobile}){
    Some do jeito que apareceu: um lápis discreto, e o campo abre no lugar — sem
    popup e sem rolar a tela até outro canto. */
 function NomeDoLead({lead,acoes}){
-  const [editando,setEditando]=useState(false);
-  const [nome,setNome]=useState(lead.nome||"");
-  const [salvando,setSalvando]=useState(false);
-  const [erro,setErro]=useState("");
-  const campo=useRef(null);
-
-  // Trocar de lead fecha a edição — e a atualização de 10 em 10 segundos não
-  // pode apagar o que está sendo digitado, então quem manda aqui é o id.
-  useEffect(()=>{ setEditando(false); setErro(""); setNome(lead.nome||""); },[lead.id]);
-  useEffect(()=>{ if(editando&&campo.current){ campo.current.focus(); campo.current.select(); } },[editando]);
-
-  async function salvar(){
-    const novo=nome.replace(/\s+/g," ").trim();
-    if(!novo) return setErro("Escreva o nome do cliente.");
-    if(novo===lead.nome) return setEditando(false);
-    setSalvando(true); setErro("");
-    try{ await acoes.renomearLead(lead.id,novo); setEditando(false); }
-    catch(e){ setErro(e.message); }
-    finally{ setSalvando(false); }
-  }
-
-  if(!editando) return <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:12}}>
-    <span style={{color:C.ink,fontFamily:DISPLAY,fontSize:15,fontWeight:700,minWidth:0,
-      overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{lead.nome}</span>
-    <button onClick={()=>{setNome(lead.nome||"");setEditando(true);}} title="Corrigir o nome do cliente"
-      aria-label="Corrigir o nome do cliente"
-      style={{border:"none",background:"transparent",color:C.greenMid,cursor:"pointer",padding:2,display:"flex",alignItems:"center",gap:3,fontSize:10.5,fontWeight:600,flexShrink:0}}>
-      <Icon n="edit" size={12} color={C.greenMid}/>Editar</button>
-  </div>;
-
-  return <div style={{marginBottom:12}}>
-    <div style={{display:"flex",gap:6,alignItems:"center"}}>
-      <input ref={campo} value={nome} onChange={e=>setNome(e.target.value)} maxLength={80}
-        onKeyDown={e=>{ if(e.key==="Enter") salvar(); if(e.key==="Escape") setEditando(false); }}
-        placeholder="Nome do cliente"
-        style={{flex:1,minWidth:0,fontSize:16,fontWeight:600,border:`1px solid ${C.green}66`,background:C.surface,
-          borderRadius:10,padding:"8px 10px",color:C.ink,outline:"none"}}/>
-      <button onClick={salvar} disabled={salvando}
-        style={{background:C.greenDeep,color:"#fff",border:"none",borderRadius:10,padding:"9px 13px",
-          fontSize:12.5,fontWeight:700,cursor:salvando?"default":"pointer",flexShrink:0}}>
-        {salvando?"…":"Salvar"}</button>
-      <button onClick={()=>setEditando(false)} disabled={salvando}
-        style={{background:"transparent",border:"none",color:C.faint,fontSize:12.5,cursor:"pointer",padding:4,flexShrink:0}}>
-        cancelar</button>
-    </div>
-    {erro&&<div style={{color:C.hot,fontSize:11.5,marginTop:5}}>{erro}</div>}
+  // Campo direto (01/12/2026): toca no nome, corrige, sai do campo.
+  return <div style={{marginBottom:6}}>
+    <CampoDireto semRotulo grande ariaLabel="Nome do cliente" placeholder="Nome do cliente" maxLength={80}
+      valor={lead.nome} validar={(v)=>v?"":"Escreva o nome do cliente."}
+      onSalvar={(novo)=>acoes.renomearLead(lead.id,novo)}/>
   </div>;
 }
 
@@ -15761,98 +15743,40 @@ function NomeDoLead({lead,acoes}){
 
    Número digitado errado virava um lead com quem ninguém conseguia falar, e o
    erro "não está no WhatsApp" mandava conferir o número sem haver onde
-   corrigi-lo. Mesmo desenho do nome: um lápis discreto e o campo no lugar. */
+   corrigi-lo. Desde 01/12/2026 é campo direto: o país ao lado, o número na
+   caixa (sem foco aparece formatado, com foco só a parte nacional). */
 function TelefoneDoLead({lead,acoes}){
-  const [editando,setEditando]=useState(false);
-  const [tel,setTel]=useState("");
-  const [pais,setPais]=useState("BR");
-  const [salvando,setSalvando]=useState(false);
-  const [erro,setErro]=useState("");
-  useEffect(()=>{ setEditando(false); setErro(""); },[lead.id]);
-
-  async function salvar(){
-    if(pais==="BR"&&!String(tel).trim().startsWith("+")&&String(tel).replace(/\D/g,"").length<10) return setErro("Informe o número com DDD.");
-    setSalvando(true); setErro("");
-    try{ await acoes.corrigirTelefone(lead.id,tel,pais); setEditando(false); }
-    catch(e){ setErro(e.message); }
-    finally{ setSalvando(false); }
+  const partes=separarTel(lead.tel);
+  const [pais,setPais]=useState(partes.pais);
+  const [erroPais,setErroPais]=useState("");
+  useEffect(()=>{ setPais(separarTel(lead.tel).pais); setErroPais(""); },[lead.id,lead.tel]);
+  // Trocar só o país também é corrigir o número: grava na hora.
+  async function mudarPais(p){
+    setPais(p); setErroPais("");
+    if(!partes.nacional) return;
+    try{ await acoes.corrigirTelefone(lead.id,partes.nacional,p); }
+    catch(e){ setErroPais(e.message); setPais(separarTel(lead.tel).pais); }
   }
-
-  /* O número nunca quebra no meio; quem desce de linha, se faltar espaço, é
-     o selo do país. O lápis fica colado ao número. */
-  if(!editando) return <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:-8,marginBottom:12}}>
-    <span style={{display:"inline-flex",alignItems:"center",gap:6}}>
-      <span style={{color:C.sub,fontSize:12.5,fontFamily:MONO,whiteSpace:"nowrap"}}>{fmtTel(lead.tel)}</span>
-      {/* Abre já com o país do número gravado e só a parte nacional no campo. */}
-      <button onClick={()=>{const x=separarTel(lead.tel);setPais(x.pais);setTel(x.nacional);setEditando(true);}} title="Corrigir o telefone"
-        aria-label="Corrigir o telefone"
-        style={{border:"none",background:"transparent",color:C.greenMid,cursor:"pointer",padding:2,display:"flex",alignItems:"center",gap:3,fontSize:10.5,fontWeight:600,flexShrink:0}}>
-        <Icon n="edit" size={11} color={C.greenMid}/>Editar</button>
-    </span>
+  return <div style={{marginBottom:6}}>
+    <div style={{display:"flex",gap:6,alignItems:"flex-start"}}>
+      <SeletorDePais valor={pais} aoMudar={mudarPais} altura={32} style={{padding:"0 6px",fontSize:12}}/>
+      <div style={{flex:1,minWidth:0}}>
+        <CampoDireto semRotulo ariaLabel="Telefone do cliente" placeholder={pais==="BR"?"DDD + número":"Número"}
+          valor={partes.nacional} formatar={()=>fmtTel(lead.tel)} inputMode="tel" maxLength={20}
+          validar={(v)=>pais==="BR"&&!v.startsWith("+")&&v.replace(/\D/g,"").length<10?"Informe o número com DDD.":""}
+          onSalvar={(novo)=>acoes.corrigirTelefone(lead.id,novo,pais)}/>
+      </div>
+    </div>
     <SeloDoPais tel={lead.tel}/>
-  </div>;
-
-  /* Duas linhas: país + número em cima, botões embaixo. Na ficha do
-     computador a coluna tem 280px, e numa linha só o número ficava espremido
-     a ponto de não dar para ler o que se digitava. */
-  return <div style={{marginTop:-6,marginBottom:12}}>
-    <div style={{display:"flex",gap:6,alignItems:"center"}}>
-      <SeletorDePais valor={pais} aoMudar={setPais} altura={38} style={{padding:"0 7px",fontSize:12.5}}/>
-      <input autoFocus value={tel} onChange={e=>setTel(e.target.value)} inputMode="tel" maxLength={20}
-        onKeyDown={e=>{ if(e.key==="Enter") salvar(); if(e.key==="Escape") setEditando(false); }}
-        placeholder={pais==="BR"?"DDD + número":"Número"}
-        style={{flex:1,minWidth:0,fontSize:16,border:`1px solid ${C.green}66`,background:C.surface,
-          borderRadius:10,padding:"8px 10px",color:C.ink,outline:"none"}}/>
-    </div>
-    <div style={{display:"flex",gap:6,alignItems:"center",marginTop:6}}>
-      <button onClick={salvar} disabled={salvando}
-        style={{background:C.greenDeep,color:"#fff",border:"none",borderRadius:10,padding:"9px 13px",
-          fontSize:12.5,fontWeight:700,cursor:salvando?"default":"pointer",flexShrink:0}}>
-        {salvando?"…":"Salvar"}</button>
-      <button onClick={()=>setEditando(false)} disabled={salvando}
-        style={{background:"transparent",border:"none",color:C.faint,fontSize:12.5,cursor:"pointer",padding:4,flexShrink:0}}>
-        cancelar</button>
-    </div>
-    {erro&&<div style={{color:C.hot,fontSize:11.5,marginTop:5}}>{erro}</div>}
+    {erroPais&&<div style={{color:C.hot,fontSize:11,marginTop:3}}>{erroPais}</div>}
   </div>;
 }
 
-/* O E-MAIL DO CLIENTE, EDITÁVEL (25/11/2026). Vazio apaga. */
+/* O E-MAIL DO CLIENTE, EDITÁVEL (25/11/2026). Vazio apaga. Campo direto desde 01/12/2026. */
 function EmailDoLead({lead,acoes}){
-  const [editando,setEditando]=useState(false);
-  const [email,setEmail]=useState(lead.email||"");
-  const [salvando,setSalvando]=useState(false);
-  const [erro,setErro]=useState("");
-  useEffect(()=>{ setEditando(false); setErro(""); setEmail(lead.email||""); },[lead.id]);
-  async function salvar(){
-    const novo=email.trim();
-    if(novo===(lead.email||"")) return setEditando(false);
-    setSalvando(true); setErro("");
-    try{ await acoes.salvarEmail(lead.id,novo); setEditando(false); }
-    catch(e){ setErro(e.message); }
-    finally{ setSalvando(false); }
-  }
-  if(!editando) return <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:-6,marginBottom:12}}>
-    <Icon n="mail" size={12} color={C.faint}/>
-    <span style={{color:lead.email?C.sub:C.faint,fontSize:12,overflowWrap:"anywhere",minWidth:0}}>{lead.email||"Sem e-mail"}</span>
-    <LinkEditar aoClicar={()=>{setEmail(lead.email||"");setEditando(true);}} titulo="Editar o e-mail"/>
-  </div>;
-  return <div style={{marginTop:-6,marginBottom:12}}>
-    <input autoFocus value={email} onChange={e=>setEmail(e.target.value)} inputMode="email" maxLength={120}
-      onKeyDown={e=>{ if(e.key==="Enter") salvar(); if(e.key==="Escape") setEditando(false); }}
-      placeholder="E-mail do cliente"
-      style={{width:"100%",boxSizing:"border-box",fontSize:16,border:`1px solid ${C.green}66`,background:C.surface,
-        borderRadius:10,padding:"8px 10px",color:C.ink,outline:"none"}}/>
-    <div style={{display:"flex",gap:6,alignItems:"center",marginTop:6}}>
-      <button onClick={salvar} disabled={salvando}
-        style={{background:C.greenDeep,color:"#fff",border:"none",borderRadius:10,padding:"9px 13px",
-          fontSize:12.5,fontWeight:700,cursor:salvando?"default":"pointer",flexShrink:0}}>
-        {salvando?"…":"Salvar"}</button>
-      <button onClick={()=>setEditando(false)} disabled={salvando}
-        style={{background:"transparent",border:"none",color:C.faint,fontSize:12.5,cursor:"pointer",padding:4,flexShrink:0}}>
-        cancelar</button>
-    </div>
-    {erro&&<div style={{color:C.hot,fontSize:11.5,marginTop:5}}>{erro}</div>}
+  return <div style={{marginBottom:6}}>
+    <CampoDireto semRotulo ariaLabel="E-mail do cliente" placeholder="E-mail do cliente" valor={lead.email}
+      tipo="email" inputMode="email" maxLength={120} onSalvar={(novo)=>acoes.salvarEmail(lead.id,novo)}/>
   </div>;
 }
 
@@ -15944,33 +15868,31 @@ function ImoveisEPropostas({lead,acoes,isMobile}){
 }
 
 function ImovelDeInteresse({lead,acoes}){
-  const [editando,setEditando]=useState(false);
+  // Escolha direta (01/12/2026): a lista do catálogo só é buscada ao tocar.
+  const isMobile=useIsMobile();
   const [produtos,setProdutos]=useState(null);
   const [erro,setErro]=useState("");
-  useEffect(()=>{ setEditando(false); setErro(""); },[lead.id]);
-  useEffect(()=>{ if(!editando||produtos) return;
-    acoes.produtos({}).then(r=>setProdutos((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(p=>p.status!=="recusado"))).catch(e=>setErro(e.message)); },[editando]);
-  const escolher=async(id)=>{ setErro("");
-    try{ await acoes.definirInteresse(lead.id,id||null); setEditando(false); }catch(e){ setErro(e.message); } };
+  const [estado,setEstado]=useState("");
+  useEffect(()=>{ setErro(""); setEstado(""); },[lead.id]);
+  useEffect(()=>{ if(estado!=="salvo") return; const t=setTimeout(()=>setEstado(""),1600); return()=>clearTimeout(t); },[estado]);
+  const carregar=()=>{ if(produtos) return;
+    acoes.produtos({}).then(r=>setProdutos((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(x=>x.status!=="recusado"))).catch(e=>setErro(e.message)); };
+  const escolher=async(id)=>{ setErro(""); setEstado("salvando");
+    try{ await acoes.definirInteresse(lead.id,id||null); setEstado("salvo"); }catch(e){ setEstado(""); setErro(e.message); } };
   const p=lead.produto;
   return <div>
-    <div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:2}}>
+    <div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:3}}>
       <Icon n="pin" size={11}/><span style={{flex:1,minWidth:0}}>Imóvel de interesse</span>
-      {!editando&&<LinkEditar aoClicar={()=>setEditando(true)}/>}</div>
-    {editando
-      ?<div style={{display:"flex",gap:6,alignItems:"center"}}>
-        <select autoFocus value={(p&&p.id)||""} onChange={e=>escolher(e.target.value)} disabled={!produtos}
-          style={{flex:1,minWidth:0,fontSize:12.5,border:`1px solid ${C.green}66`,background:C.card,borderRadius:9,padding:"6px 7px",color:C.ink,outline:"none"}}>
-          <option value="">{produtos?"Nenhum":"Carregando…"}</option>
-          {p&&p.id&&produtos&&!produtos.some(x=>x.id===p.id)&&<option value={p.id}>{p.titulo}</option>}
-          {(produtos||[]).map(x=><option key={x.id} value={x.id}>{x.titulo}</option>)}
-        </select>
-        <button onClick={()=>setEditando(false)} style={{background:"transparent",border:"none",color:C.faint,fontSize:12,cursor:"pointer",padding:4,flexShrink:0}}>cancelar</button>
-      </div>
-      :(p
-        ?<div style={{color:C.ink,fontSize:12.5,fontWeight:500,overflowWrap:"anywhere"}}>{p.titulo}
-          {p.valor?<span style={{color:C.sub}}> · {fmtMoeda(p.valor)}{p.finalidade==="aluguel"?"/mês":""}</span>:null}</div>
-        :<div style={{color:C.faint,fontSize:12.5}}>—</div>)}
+      {estado==="salvando"&&<span style={{fontWeight:500}}>salvando…</span>}
+      {estado==="salvo"&&<span style={{color:C.greenMid,fontWeight:600}}>✓ salvo</span>}</div>
+    <select value={(p&&p.id)||""} onFocus={carregar} onMouseDown={carregar} onTouchStart={carregar} onChange={e=>escolher(e.target.value)}
+      aria-label="Imóvel de interesse"
+      style={{width:"100%",boxSizing:"border-box",fontSize:isMobile?16:12.5,border:"1px solid #e2e9dc",background:"#fafcf8",borderRadius:9,padding:"6px 7px",color:p?C.ink:C.faint,outline:"none",cursor:"pointer"}}>
+      <option value="">{produtos||!p?"Nenhum":"Carregando…"}</option>
+      {p&&p.id&&!(produtos||[]).some(x=>x.id===p.id)&&<option value={p.id}>{p.titulo}</option>}
+      {(produtos||[]).map(x=><option key={x.id} value={x.id}>{x.titulo}</option>)}
+    </select>
+    {p&&p.valor?<div style={{color:C.sub,fontSize:11,marginTop:3}}>{fmtMoeda(p.valor)}{p.finalidade==="aluguel"?"/mês":""}</div>:null}
     {erro&&<div style={{color:C.hot,fontSize:11.5,marginTop:4}}>{erro}</div>}
   </div>;
 }
@@ -17938,34 +17860,65 @@ function fmtResposta(v){
   t=t.replace(/\br\$\s*/gi,"R$ ");
   return t.charAt(0).toUpperCase()+t.slice(1);
 }
-/* "EDITAR" À VISTA (25/11/2026, pedido do Ali: "nenhum campo é possível
-   editar"). Todos já eram editáveis tocando no valor, mas nada na tela dizia
-   isso. Agora cada campo editável traz o lápis com a palavra. */
-function LinkEditar({aoClicar,titulo="Editar"}){
-  return <button onClick={aoClicar} title={titulo} aria-label={titulo}
-    style={{border:"none",background:"transparent",color:C.greenMid,cursor:"pointer",padding:"1px 2px",
-      display:"inline-flex",alignItems:"center",gap:3,fontSize:10.5,fontWeight:600,flexShrink:0}}>
-    <Icon n="edit" size={10} color={C.greenMid}/>Editar</button>;
-}
-function CampoQual({rotulo,valor,icone,onSalvar}){
-  const [editando,setEditando]=useState(false);
-  const [texto,setTexto]=useState(valor==="—"?"":valor);
-  useEffect(()=>{setTexto(valor==="—"?"":valor);},[valor]);
-  const confirmar=()=>{ setEditando(false); if((texto||"")!==(valor==="—"?"":valor)) onSalvar(texto); };
+/* CAMPO EDITADO DIRETO (01/12/2026, pedido do Ali: "ao invés de clicar
+   naquela informação e preencher, eu tenho que clicar em editar — isso é
+   totalmente ruim para a usabilidade"). O campo já é a caixa de digitar:
+   toca, escreve, sai do campo (ou Enter) e está salvo. Esc desfaz. Sem botão
+   "Editar", sem "Salvar" e "cancelar" ao lado.
 
-  return <div>
-    <div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:2}}>
-      <Icon n={icone} size={11}/><span style={{flex:1,minWidth:0}}>{rotulo}</span>
-      {!editando&&<LinkEditar aoClicar={()=>setEditando(true)}/>}</div>
-    {editando
-      ?<input autoFocus value={texto} onChange={e=>setTexto(e.target.value)} onBlur={confirmar}
-        onKeyDown={e=>{if(e.key==="Enter")confirmar();if(e.key==="Escape")setEditando(false);}}
-        style={{width:"100%",boxSizing:"border-box",fontSize:12.5,border:`1px solid ${C.green}66`,background:C.card,
-          borderRadius:9,padding:"5px 7px",color:C.ink,outline:"none"}}/>
-      :<button onClick={()=>setEditando(true)} title="Toque para editar"
-        style={{border:"none",background:"transparent",padding:0,cursor:"text",color:valor==="—"?C.faint:C.ink,
-          fontSize:12.5,fontWeight:500,textAlign:"left",width:"100%",overflowWrap:"anywhere",lineHeight:1.35}}>{fmtResposta(valor)}</button>}
+   Enquanto a pessoa digita, a atualização de 10 em 10 segundos não mexe no
+   que está escrito: o valor de fora só entra quando o campo está sem foco.
+   O erro do servidor aparece embaixo do campo e o texto digitado fica, para
+   corrigir. `formatar` é só para mostrar (sem foco); para digitar vale o
+   valor cru. No celular a letra é 16px, senão o iPhone dá zoom ao tocar. */
+function CampoDireto({rotulo,icone,valor,onSalvar,formatar,placeholder="Preencher",tipo="text",inputMode,multilinha=false,maxLength=500,grande=false,ariaLabel,validar,semRotulo=false}){
+  const isMobile=useIsMobile();
+  const cru=valor===undefined||valor===null||valor==="—"?"":String(valor);
+  const [texto,setTexto]=useState(cru);
+  const [foco,setFoco]=useState(false);
+  const [estado,setEstado]=useState(""); // "", "salvando", "salvo"
+  const [erro,setErro]=useState("");
+  const ref=useRef(null);
+  useEffect(()=>{ if(!foco){ setTexto(cru); } },[cru,foco]);
+  useEffect(()=>{ if(estado!=="salvo") return; const t=setTimeout(()=>setEstado(""),1600); return()=>clearTimeout(t); },[estado]);
+  // A caixa de texto cresce com o conteúdo, para nada ficar escondido.
+  React.useLayoutEffect(()=>{ const el=ref.current; if(multilinha&&el){ el.style.height="auto"; el.style.height=el.scrollHeight+"px"; } });
+  async function salvar(){
+    const novo=multilinha?texto.trim():texto.replace(/\s+/g," ").trim();
+    if(novo===cru){ setErro(""); return; }
+    if(validar){ const v=validar(novo); if(v){ setErro(v); return; } }
+    setEstado("salvando"); setErro("");
+    try{ await onSalvar(novo); setEstado("salvo"); }
+    catch(e){ setEstado(""); setErro(e.message||"Não consegui salvar."); }
+  }
+  const mostrado=foco||!formatar||!cru?texto:formatar(cru);
+  const comum={value:mostrado,placeholder,maxLength,"aria-label":ariaLabel||rotulo,
+    onFocus:()=>{setFoco(true);setTexto(cru);},
+    onChange:e=>{setTexto(e.target.value);setErro("");},
+    onBlur:()=>{setFoco(false);salvar();},
+    onKeyDown:e=>{
+      if(e.key==="Escape"){ setTexto(cru); setErro(""); e.currentTarget.blur(); }
+      else if(e.key==="Enter"&&!(multilinha&&e.shiftKey)){ e.preventDefault(); e.currentTarget.blur(); }
+    },
+    style:{width:"100%",boxSizing:"border-box",fontFamily:FONT,fontSize:isMobile?16:grande?14.5:12.5,fontWeight:grande?700:500,
+      color:C.ink,background:foco?C.card:"#fafcf8",border:`1px solid ${erro?C.hot:foco?C.green:"#e2e9dc"}`,borderRadius:9,
+      padding:grande?"7px 9px":"6px 8px",outline:"none",lineHeight:1.35,resize:"none",overflow:"hidden",
+      transition:"border-color .15s, background .15s"}};
+  return <div style={{minWidth:0}}>
+    {!semRotulo&&rotulo&&<div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:3}}>
+      {icone&&<Icon n={icone} size={11}/>}<span style={{flex:1,minWidth:0}}>{rotulo}</span>
+      {estado==="salvando"&&<span style={{fontWeight:500}}>salvando…</span>}
+      {estado==="salvo"&&<span style={{color:C.greenMid,fontWeight:600}}>✓ salvo</span>}</div>}
+    {multilinha
+      ?<textarea ref={ref} rows={1} {...comum}/>
+      :<input ref={ref} type={tipo} inputMode={inputMode} {...comum}/>}
+    {semRotulo&&estado==="salvo"&&<div style={{color:C.greenMid,fontSize:10.5,fontWeight:600,marginTop:2}}>✓ salvo</div>}
+    {erro&&<div style={{color:C.hot,fontSize:11,marginTop:3,lineHeight:1.35}}>{erro}</div>}
   </div>;
+}
+// Os campos da ficha do cliente e o valor em negociação: o mesmo campo direto.
+function CampoQual({rotulo,valor,icone,onSalvar,multilinha}){
+  return <CampoDireto rotulo={rotulo} icone={icone} valor={valor} onSalvar={onSalvar} formatar={fmtResposta} multilinha={multilinha!==false}/>;
 }
 
 /* A lista de tags DA CASA — o vocabulário disponível para marcar. Muda pouco,
@@ -18038,55 +17991,46 @@ function usarCamposPersonalizados(acoes,session){
    para entrar na etapa" (configurado em Configurações → Funis e etapas) ter,
    enfim, um lugar para ser preenchido. */
 function CampoPersonalizado({def,valor,onSalvar}){
-  const [editando,setEditando]=useState(false);
+  const isMobile=useIsMobile();
   const bruto=valor===undefined||valor===null?"":String(valor);
-  const [texto,setTexto]=useState(bruto);
-  useEffect(()=>{setTexto(bruto);},[bruto]);
-  const rotulo=<div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:2}}>
+  // Escolhas (sim/não, lista) gravam no toque; o erro do servidor fica aqui.
+  const [erro,setErro]=useState("");
+  const salvarJa=(v)=>{ setErro(""); Promise.resolve(onSalvar(v)).catch(e=>setErro(e.message||"Não consegui salvar.")); };
+  const msgErro=erro&&<div style={{color:C.hot,fontSize:11,marginTop:3}}>{erro}</div>;
+  const rotulo=<div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:3}}>
     <Icon n="lista" size={11}/>{def.name}</div>;
 
   if(def.type==="boolean") return <div>{rotulo}
-    <button onClick={()=>onSalvar(!valor)}
+    <button onClick={()=>salvarJa(!valor)}
       style={{border:`1px solid ${valor?C.green:C.line}`,background:valor?C.greenSoft:C.card,
         color:valor?C.greenDeep:C.faint,borderRadius:999,padding:"3px 10px",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>
-      {valor?"Sim":"Não"}</button></div>;
+      {valor?"Sim":"Não"}</button>{msgErro}</div>;
 
   if(def.type==="select") return <div>{rotulo}
-    <select value={valor||""} onChange={e=>onSalvar(e.target.value)}
-      style={{width:"100%",boxSizing:"border-box",fontSize:12.5,border:`1px solid ${C.line}`,background:C.card,
+    <select value={valor||""} onChange={e=>salvarJa(e.target.value)} aria-label={def.name}
+      style={{width:"100%",boxSizing:"border-box",fontSize:isMobile?16:12.5,border:"1px solid #e2e9dc",background:"#fafcf8",
         borderRadius:9,padding:"5px 7px",color:valor?C.ink:C.faint,outline:"none",cursor:"pointer"}}>
       <option value="">—</option>
       {(def.options||[]).map(o=><option key={o} value={o}>{o}</option>)}
-    </select></div>;
+    </select>{msgErro}</div>;
 
   if(def.type==="multiselect"){
     const atuais=Array.isArray(valor)?valor:[];
     return <div>{rotulo}
       <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
         {(def.options||[]).map(o=>{const on=atuais.includes(o);
-          return <button key={o} onClick={()=>onSalvar(on?atuais.filter(x=>x!==o):[...atuais,o])}
+          return <button key={o} onClick={()=>salvarJa(on?atuais.filter(x=>x!==o):[...atuais,o])}
             style={{border:`1px solid ${on?C.green:C.line}`,background:on?C.greenSoft:C.card,
               color:on?C.greenDeep:C.faint,borderRadius:999,padding:"3px 9px",fontSize:11,fontWeight:600,cursor:"pointer"}}>
             {o}</button>;})}
         {!(def.options||[]).length&&<span style={{color:C.faint,fontSize:11.5}}>—</span>}
-      </div></div>;
+      </div>{msgErro}</div>;
   }
 
-  // text, number, currency, date, phone, email: mesmo clique-para-editar do CampoQual.
-  const confirmar=()=>{ setEditando(false); if(texto!==bruto) onSalvar(texto); };
-  return <div><div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:2}}>
-      <Icon n="lista" size={11}/><span style={{flex:1,minWidth:0}}>{def.name}</span>
-      {!editando&&<LinkEditar aoClicar={()=>setEditando(true)}/>}</div>
-    {editando
-      ?<input autoFocus type={def.type==="date"?"date":def.type==="number"?"number":"text"}
-        value={texto} onChange={e=>setTexto(e.target.value)} onBlur={confirmar}
-        onKeyDown={e=>{if(e.key==="Enter")confirmar();if(e.key==="Escape")setEditando(false);}}
-        style={{width:"100%",boxSizing:"border-box",fontSize:12.5,border:`1px solid ${C.green}66`,background:C.card,
-          borderRadius:9,padding:"5px 7px",color:C.ink,outline:"none"}}/>
-      :<button onClick={()=>setEditando(true)} title="Toque para editar"
-        style={{border:"none",background:"transparent",padding:0,cursor:"text",color:bruto?C.ink:C.faint,
-          fontSize:12.5,fontWeight:500,textAlign:"left",width:"100%",overflowWrap:"anywhere"}}>{bruto?fmtValorCampo(bruto,def.type):"—"}</button>}
-  </div>;
+  // text, number, currency, date, phone, email: campo direto (01/12/2026).
+  return <CampoDireto rotulo={def.name} icone="lista" valor={bruto} onSalvar={onSalvar}
+    tipo={def.type==="date"?"date":"text"} inputMode={def.type==="number"||def.type==="currency"?"decimal":def.type==="phone"?"tel":def.type==="email"?"email":undefined}
+    formatar={(v)=>fmtValorCampo(v,def.type)} multilinha={def.type==="text"} placeholder={def.type==="date"?"":"Preencher"}/>;
 }
 
 /* ===== PREENCHER PARA MOVER ===== (30/09/2026, vídeo do Fernando)
