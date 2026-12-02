@@ -12052,7 +12052,7 @@ function ConversaSoLeitura({lead,isMobile}){
 
 // A ordem dos prints do Ali (25/11/2026). "Dados" entrou na aba Lead; nome, e-mail e telefone ficam na coluna da esquerda.
 const ABAS_FICHA=[["lead","Lead"],["imoveis","Imóveis"],["historico","Histórico"],["whatsapp","WhatsApp"],["perfil","Perfil de busca"]];
-function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,session,minhaLinha}){
+function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,session,minhaLinha,abaInicial}){
   /* A FICHA DO LEAD IGUAL AO PROTÓTIPO CETRO (27/11/2026, pedido do Ali:
      "exatamente igual"). Só o desenho mudou: cada campo continua ligado à
      mesma função de antes (repasse, etapa, temperatura, observações,
@@ -12062,7 +12062,7 @@ function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,s
      Lead · Dados · Imóveis · Perfil de busca · Histórico · WhatsApp. */
   const alturaBarra=usarAlturaDaBarra();
   const l=leads.find(x=>x.id===leadId);
-  const [aba,setAba]=useState("lead");
+  const [aba,setAba]=useState(abaInicial||"lead");
   const [simulando,setSimulando]=useState(false);
   const [perdendo,setPerdendo]=useState(false);
   const [donoSel,setDonoSel]=useState("");
@@ -12078,7 +12078,7 @@ function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,s
   const obs=usarObservacoes({lead:l||{id:null},acoes});
   const supervisor=podeSupervisionar(session);
   const podeRepassarProprio=!!l&&temPerm(session,"repassar_leads")&&l.assignedTo===session.id;
-  useEffect(()=>{ if(leadId) acoes.abrir(leadId,true); setAba("lead"); setSimulando(false); setPerdendo(false);
+  useEffect(()=>{ if(leadId) acoes.abrir(leadId,true); setAba(abaInicial||"lead"); setSimulando(false); setPerdendo(false);
     setDonoSel(""); setErroDono(""); setNota(""); setTarefasAbertas(null); setAnexosAbertos(false); setEditandoValor(false); },[leadId]);
   // Quem pode ir no "Responsável": a equipe (supervisão) ou os colegas disponíveis da vez (corretor com a permissão).
   useEffect(()=>{ let vivo=true; setOpcoesDono(null);
@@ -12465,7 +12465,7 @@ function AnexosDoLead({lead,acoes,session}){
 }
 const mimeDoNome=(n)=>({pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",odt:"application/vnd.oasis.opendocument.text",ods:"application/vnd.oasis.opendocument.spreadsheet",rtf:"application/rtf",txt:"text/plain",csv:"text/csv",zip:"application/zip",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic"})[String(n).split(".").pop().toLowerCase()]||"";
 
-function TarefasDoLead({lead,acoes,isMobile,abrirCom}){
+function TarefasDoLead({lead,acoes,isMobile,abrirCom,embutido=false,extra}){
   const [lista,setLista]=useState(lead.listaTarefas||[]);
   const [titulo,setTitulo]=useState("");
   const [quando,setQuando]=useState("");
@@ -12541,24 +12541,7 @@ function TarefasDoLead({lead,acoes,isMobile,abrirCom}){
         aria-label="Apagar" style={{border:"none",background:"transparent",color:C.faint,cursor:"pointer",padding:2,flexShrink:0,fontSize:14}}>×</button>}
     </div>;};
 
-  return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginBottom:14}}>
-    <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:comuns.length?8:5}}>
-      <Icon n="calendar" size={14} color={C.greenMid}/>
-      <span style={{color:C.ink,fontSize:12.5,fontWeight:700,flex:1}}>Tarefas</span>
-      {!abrindo&&<button onClick={()=>abrir("")} style={linkMais}>+ tarefa</button>}
-    </div>
-    {comuns.length===0&&!(abrindo&&!tipo)&&<div style={{color:C.faint,fontSize:11.5}}>Nenhuma tarefa.</div>}
-    <div style={{display:"flex",flexDirection:"column",gap:5}}>{comuns.map(linha)}</div>
-
-    <div style={{display:"flex",alignItems:"center",gap:7,marginTop:12,paddingTop:10,borderTop:`1px solid ${C.line}`,marginBottom:encontros.length?8:5}}>
-      <Icon n="pin" size={14} color={C.greenMid}/>
-      <span style={{color:C.ink,fontSize:12.5,fontWeight:700,flex:1}}>Visitas e videochamadas</span>
-      {!abrindo&&<button onClick={()=>abrir("visita")} style={linkMais}>+ visita</button>}
-    </div>
-    {encontros.length===0&&!(abrindo&&tipo)&&<div style={{color:C.faint,fontSize:11.5}}>Nenhuma marcada.</div>}
-    <div style={{display:"flex",flexDirection:"column",gap:5}}>{encontros.map(linha)}</div>
-
-    {abrindo&&<div style={{marginTop:10,display:"flex",flexDirection:"column",gap:6}}>
+  const formulario=()=><div style={{marginTop:10,display:"flex",flexDirection:"column",gap:6}}>
       <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
         {TIPOS_TAREFA.map(x=><button key={x.v} onClick={()=>{setTipo(x.v); if(x.v==="videochamada"&&google&&google.configurado) setMeet(true);}}
           style={{display:"flex",alignItems:"center",gap:5,border:`1px solid ${tipo===x.v?C.green+"88":C.line}`,background:tipo===x.v?C.greenSoft:C.card,color:tipo===x.v?C.greenDeep:C.sub,borderRadius:999,padding:"5px 11px",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>
@@ -12587,7 +12570,41 @@ function TarefasDoLead({lead,acoes,isMobile,abrirCom}){
       {google&&google.configurado&&<label style={{display:"flex",alignItems:"center",gap:7,color:C.sub,fontSize:11.5,cursor:"pointer"}}>
         <input type="checkbox" checked={meet} onChange={e=>setMeet(e.target.checked)}/>
         Criar link do Meet</label>}
+    </div>;
+  /* Dentro do cartão "Tarefas e workflow" da ficha do Atender (01/12/2026,
+     vídeo de referência): uma lista só e o "+ Marcar tarefa" embaixo; visita e
+     videochamada se escolhem no próprio formulário. */
+  if(embutido) return <div>
+    {abertas.length===0&&!abrindo&&<div style={{color:C.faint,fontSize:11}}>Nenhuma tarefa marcada neste lead.</div>}
+    <div style={{display:"flex",flexDirection:"column",gap:5}}>{[...abertas].sort((a,b)=>a.quando-b.quando).map(linha)}</div>
+    {abrindo&&formulario()}
+    {avisoAgenda&&<div style={{color:"#8a6d1f",background:C.amberSoft,fontSize:11.5,borderRadius:10,padding:"7px 9px",marginTop:8}}>{avisoAgenda}</div>}
+    {feitas.length>0&&<div style={{color:C.faint,fontSize:10.5,marginTop:6}}>{feitas.length} já feita(s) · veja na linha do tempo</div>}
+    {erro&&<div style={{color:C.hot,background:C.hotSoft,fontSize:11.5,borderRadius:10,padding:"7px 9px",marginTop:8}}>{erro}</div>}
+    {!abrindo&&<div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,marginTop:8}}>
+      <button onClick={()=>abrir("")} style={{border:`1px solid ${C.line}`,background:C.card,color:C.ink,borderRadius:8,padding:"5px 10px",fontSize:11,fontWeight:600,cursor:"pointer"}}>+ Marcar tarefa</button>
+      {extra}
     </div>}
+  </div>;
+
+  return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginBottom:14}}>
+    <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:comuns.length?8:5}}>
+      <Icon n="calendar" size={14} color={C.greenMid}/>
+      <span style={{color:C.ink,fontSize:12.5,fontWeight:700,flex:1}}>Tarefas</span>
+      {!abrindo&&<button onClick={()=>abrir("")} style={linkMais}>+ tarefa</button>}
+    </div>
+    {comuns.length===0&&!(abrindo&&!tipo)&&<div style={{color:C.faint,fontSize:11.5}}>Nenhuma tarefa.</div>}
+    <div style={{display:"flex",flexDirection:"column",gap:5}}>{comuns.map(linha)}</div>
+
+    <div style={{display:"flex",alignItems:"center",gap:7,marginTop:12,paddingTop:10,borderTop:`1px solid ${C.line}`,marginBottom:encontros.length?8:5}}>
+      <Icon n="pin" size={14} color={C.greenMid}/>
+      <span style={{color:C.ink,fontSize:12.5,fontWeight:700,flex:1}}>Visitas e videochamadas</span>
+      {!abrindo&&<button onClick={()=>abrir("visita")} style={linkMais}>+ visita</button>}
+    </div>
+    {encontros.length===0&&!(abrindo&&tipo)&&<div style={{color:C.faint,fontSize:11.5}}>Nenhuma marcada.</div>}
+    <div style={{display:"flex",flexDirection:"column",gap:5}}>{encontros.map(linha)}</div>
+
+    {abrindo&&formulario()}
     {avisoAgenda&&<div style={{color:"#8a6d1f",background:C.amberSoft,fontSize:11.5,borderRadius:10,padding:"7px 9px",marginTop:8}}>{avisoAgenda}</div>}
 
     {feitas.length>0&&<div style={{color:C.faint,fontSize:10.5,marginTop:8,paddingTop:7,borderTop:`1px solid ${C.line}`,display:"flex",flexDirection:"column",gap:3}}>
@@ -15367,20 +15384,24 @@ function JanelaDaFicha({titulo,aoFechar,children,isMobile}){
       <div style={{padding:16,flex:1,minHeight:0}}>{children}</div>
     </div></div>;
 }
-// A aba aberta da ficha do Atender vale para o próximo lead (01/12/2026).
-const ABA_DA_FICHA={atual:"atendimento"};
+/* Seção que abre e fecha da ficha do Atender (vídeo de referência, 01/12/2026):
+   triângulo, título em negrito e uma linha separando da anterior. */
+function SecaoFicha({titulo,aberta=false,children,semMolde}){
+  const [on,setOn]=useState(aberta);
+  return <div style={{borderTop:"1px solid #e7ece2",marginTop:10,paddingTop:8}}>
+    <button onClick={()=>setOn(v=>!v)} aria-expanded={on} style={{display:"flex",alignItems:"center",gap:5,background:"none",border:"none",padding:"2px 0",cursor:"pointer",fontFamily:FONT,color:C.ink,fontSize:11.5,fontWeight:700,width:"100%",textAlign:"left"}}>
+      <span style={{fontSize:9,color:C.sub,width:10}}>{on?"▼":"▶"}</span>{titulo}</button>
+    {on&&<div style={{marginTop:7}}>{children}</div>}
+  </div>;
+}
 function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,minhaLinha,corretoresDisponiveis=[]}){
-  const [aba,setAba]=useState(()=>ABA_DA_FICHA.atual);
-  const refAbas=useRef(null);
-  // Ao trocar de aba, a barra das abas sobe para o alto, senão o conteúdo
-  // novo ficava fora da vista, embaixo do topo da ficha.
-  const mudarAba=(k)=>{ ABA_DA_FICHA.atual=k; setAba(k);
-    requestAnimationFrame(()=>{ const el=refAbas.current; if(el&&el.scrollIntoView) el.scrollIntoView({block:"start",behavior:"smooth"}); }); };
-  const [janela,setJanela]=useState(null); // "simulacao" | "venda"
+  const [completa,setCompleta]=useState(false);
+  const [janela,setJanela]=useState(null); // "simulacao" | "venda" | "cadencia"
   const [opcoesDono,setOpcoesDono]=useState(null);
   const [erroDono,setErroDono]=useState("");
   const [movendo,setMovendo]=useState(false);
   const etapas=usarEtapasDoLead(lead,acoes,session);
+  const [robo]=usarRoboDoLead(lead);
   const supervisor=podeSupervisionar(session);
   const proximoDaVez=usarProximoDaVez(acoes,lead.id,supervisor,lead.catracaId);
   const catD=usarCatracas(acoes,supervisor);
@@ -15408,26 +15429,42 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
   const temCampos=usarCamposPersonalizados(acoes,session).some(c=>c.show_on_lead_profile);
   const cartao={border:"1px solid #e0e7db",borderRadius:12,background:"#fff",padding:"10px 11px",marginTop:10};
 
-  /* A FICHA DO ATENDER ORGANIZADA (01/12/2026, pedido do Ali). Antes eram
-     ~20 blocos empilhados, uma "Ficha completa" que repetia quase tudo por
-     cima da conversa e um interruptor da IA que repetia o botão da barra de
-     cima. Agora: no alto o que se usa a cada minuto (quem é, de onde veio,
-     temperatura, etapa, responsável) e, embaixo, quatro abas — cada função
-     num lugar só. A ficha completa continua no Funil, onde não há conversa. */
-  const abaBtn=(k,t)=><button key={k} onClick={()=>mudarAba(k)} aria-pressed={aba===k}
-    style={{flex:"1 1 auto",minWidth:0,padding:m?"9px 4px":"7px 4px",border:"none",borderRadius:8,cursor:"pointer",fontFamily:FONT,
-      fontSize:m?12.5:10.5,letterSpacing:-.1,fontWeight:aba===k?700:500,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",
-      background:aba===k?C.card:"transparent",color:aba===k?C.greenDeep:"#6f806e",boxShadow:aba===k?"0 1px 3px rgba(10,45,36,.12)":"none"}}>{t}</button>;
+  /* A FICHA DO ATENDER NO DESENHO DO VÍDEO DE REFERÊNCIA (01/12/2026, pedido
+     do Ali: "faça exatamente o que está proposto no vídeo"). Uma coluna só, na
+     ordem do vídeo: quem é e de onde veio, temperatura, resumo, etapa, etapa
+     lida pela IA, direcionar, tarefas e, em seções que abrem e fecham,
+     observações (logo em cima), tags, ficha do cliente, campos, simulação e
+     venda, IA neste lead, linha do tempo, conversa pessoal e dados do
+     cliente. O resto (e-mail, imóveis, propostas, anexos, valor em
+     negociação) mora na ficha completa, aberta por "Abrir ficha completa". */
+  const doAnuncio=lead.fonte==="meta";
+  const plat=lead.plataforma?(NOME_PLATAFORMA[String(lead.plataforma).toLowerCase()]||lead.plataforma):null;
+  const veio=doAnuncio?(plat?`${plat} Ads`:"Meta Ads"):(lead.fonte==="portal"?"Portal":lead.origem||"WhatsApp");
+  const anuncio=[["Campanha",lead.campanha],["Conjunto",lead.conjunto],["Anúncio",lead.anuncio],["Formulário",lead.formulario]].filter(([,v])=>v);
+  const card={border:"1px solid #e0e7db",borderRadius:10,background:"#fff",padding:"10px 11px",marginTop:10};
+  const tituloCard={color:C.ink,fontSize:12,fontWeight:700,marginBottom:2};
+  const subCard={color:C.sub,fontSize:11,lineHeight:1.45};
+  const botaoVerde={border:"none",borderRadius:8,background:"linear-gradient(135deg,#109c66,#087b4f)",color:"#fff",fontSize:11,fontWeight:700,padding:"6px 11px",cursor:"pointer",marginTop:7,display:"inline-flex",alignItems:"center",gap:5};
+  const botaoClaro={border:`1px solid ${C.line}`,background:C.card,color:C.ink,borderRadius:8,padding:"5px 10px",fontSize:11,fontWeight:600,cursor:"pointer"};
+  const etapaId=etapaAtual&&etapaAtual.id;
 
   return <div style={{padding:"14px 12px 24px"}}>
     {aoFechar&&<TopoDaGavetaFicha aoFechar={aoFechar}/>}
     {aoVoltar&&<button onClick={aoVoltar} aria-label="Voltar para a conversa" style={{width:34,height:34,borderRadius:10,border:"none",background:C.surface,color:C.sub,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",transform:"scaleX(-1)",marginBottom:10}}><Icon n="chevron" size={17}/></button>}
-    <NomeDoLead lead={lead} acoes={acoes}/>
-    <TelefoneDoLead lead={lead} acoes={acoes}/>
-    <EmailDoLead lead={lead} acoes={acoes}/>
-    <div style={{background:"#f5f8f2",border:"1px solid #e6ece0",borderRadius:10,padding:"8px 10px",marginTop:4}}><OrigemDoLead lead={lead} catraca={catrNome}/></div>
+
+    <CampoDireto semRotulo discreto grande ariaLabel="Nome do cliente" placeholder="Nome do cliente" maxLength={80}
+      valor={lead.nome} validar={(v)=>v?"":"Escreva o nome do cliente."} onSalvar={(novo)=>acoes.renomearLead(lead.id,novo)}/>
+    <TelefoneDoLead lead={lead} acoes={acoes} discreto sufixo={lead.assignedName?first(lead.assignedName):"na fila"}/>
+    <div style={{color:C.sub,fontSize:11,marginTop:2,overflowWrap:"anywhere"}}>
+      <b style={{color:C.ink}}>Origem:</b> {veio}{catrNome?<React.Fragment> · <b style={{color:C.ink}}>Catraca:</b> {catrNome}</React.Fragment>:null}</div>
+    {anuncio.length>0&&<div style={{background:"#eef3ea",border:"1px solid #e0e8da",borderRadius:9,padding:"8px 10px",marginTop:8,fontSize:10.5,lineHeight:1.55,color:C.sub}}>
+      {anuncio.map(([r,v])=><div key={r} style={{overflowWrap:"anywhere"}}><b style={{color:C.ink}}>{r}:</b> {v}</div>)}</div>}
+    {doAnuncio&&!lead.campanha&&<div style={{color:C.faint,fontSize:10.5,marginTop:4}}>A Meta não informou a campanha.</div>}
+
     <TemperaturaDoLead lead={lead} acoes={acoes}/>
     <PossivelDuplicado lead={lead} acoes={acoes} podeUnir={supervisor}/>
+
+    <div style={{marginTop:10}}><ResumoIA lead={lead} acoes={acoes} isMobile={m}/></div>
 
     <label style={rot}>Etapa do funil</label>
     <select value={etapaAtual?(etapaAtual.id||etapaAtual.name):""} aria-label="Etapa do funil"
@@ -15435,72 +15472,65 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
       {!etapaAtual&&<option value="">{lead.status||"—"}</option>}
       {etapas.map(x=><option key={x.id||x.name} value={x.id||x.name}>{x.name}</option>)}
     </select>
-    <DicaEtapa etapa={lead.status}/>
-    <MoverParaOutroFunil lead={lead} acoes={acoes} session={session}/>
     <SugestaoDaConversa lead={lead} acoes={acoes} isMobile={m}/>
 
-    {supervisor&&<CartaoLateral titulo="Responsável e repasse" icone="transfer">
-      <select value={lead.assignedTo||""} disabled={movendo} onChange={e=>trocarDono(e.target.value)} aria-label="Responsável" style={{...sel,marginTop:0}}>
+    <div style={{marginTop:10}}><EtapaIA lead={lead} acoes={acoes} isMobile={m}/></div>
+
+    {supervisor&&<div style={card}>
+      <div style={tituloCard}>Direcionar para um corretor</div>
+      <div style={subCard}>{catrNome&&<div>Catraca: {catrNome}</div>}
+        {proximoDaVez?<div>Próxima da vez: {first(proximoDaVez.name)}</div>:!corretoresDisponiveis.length&&<div>Ninguém disponível agora — marque alguém na catraca.</div>}</div>
+      <Recomendacao leadId={lead.id} acoes={acoes} onDirecionar={(id)=>acoes.repassar(lead.id,id)}/>
+      {corretoresDisponiveis.length>0&&<React.Fragment>
+        <button onClick={()=>acoes.repassar(lead.id)} style={botaoVerde}>{proximoDaVez?`Passar para ${first(proximoDaVez.name)}`:"Passar para o corretor da vez"}</button>
+        <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:8}}>
+          {corretoresDisponiveis.map(c=><button key={c.id} onClick={()=>acoes.repassar(lead.id,c.id)} title={c.name} style={botaoClaro}>{first(c.name)}</button>)}
+        </div></React.Fragment>}
+      <select value={lead.assignedTo||""} disabled={movendo} onChange={e=>trocarDono(e.target.value)} aria-label="Responsável" style={{...sel,marginTop:9}}>
         {!lead.assignedTo&&<option value="">Na fila, sem responsável</option>}
         {lead.assignedTo&&!(opcoesDono||[]).some(o=>o.id===lead.assignedTo)&&<option value={lead.assignedTo}>{lead.assignedName||"—"}</option>}
-        {(opcoesDono||[]).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+        {(opcoesDono||[]).map(o=><option key={o.id} value={o.id}>Responsável: {o.name}</option>)}
       </select>
       {erroDono&&<div style={{color:C.hot,fontSize:10.5}}>{erroDono}</div>}
-      <Recomendacao leadId={lead.id} acoes={acoes} onDirecionar={(id)=>acoes.repassar(lead.id,id)}/>
-      {corretoresDisponiveis.length?<React.Fragment>
-        <button onClick={()=>acoes.repassar(lead.id)} style={{...tinyPrim,width:"100%",padding:"9px",fontSize:12,marginTop:4}}>
-          <Icon n="transfer" size={14}/> {proximoDaVez?`Passar para ${first(proximoDaVez.name)}`:"Corretor da vez (rodízio)"}</button>
-        {proximoDaVez&&<div style={{color:C.faint,fontSize:10.5,marginTop:5,textAlign:"center"}}>{textoDaVez(proximoDaVez)}</div>}
-        <div style={{display:"flex",flexWrap:"wrap",gap:5,alignItems:"center",marginTop:8}}>
-          <span style={{color:C.faint,fontSize:10.5}}>ou:</span>
-          {corretoresDisponiveis.map(b=><button key={b.id} onClick={()=>acoes.repassar(lead.id,b.id)} title={b.name} style={{display:"flex",alignItems:"center",gap:5,border:`1px solid ${C.line}`,background:C.card,borderRadius:999,padding:"3px 9px 3px 3px",cursor:"pointer"}}><Avatar ini={b.ini} color={b.color} size={20}/><span style={{color:C.ink,fontSize:11.5,fontWeight:500}}>{first(b.name)}</span></button>)}
-        </div></React.Fragment>
-        :<div style={{color:C.sub,fontSize:11.5,lineHeight:1.45,marginTop:4}}>Ninguém disponível agora — marque alguém na catraca.</div>}
       <CatracaDoLead lead={lead} acoes={acoes}/>
-    </CartaoLateral>}
-    {!supervisor&&podeRepassarProprio&&<CartaoLateral titulo="Repasse" icone="transfer"><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></CartaoLateral>}
+    </div>}
+    {!supervisor&&podeRepassarProprio&&<div style={card}><div style={tituloCard}>Direcionar para um corretor</div><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></div>}
 
-    <div ref={refAbas} role="tablist" style={{display:"flex",gap:2,background:"#eef2ea",borderRadius:10,padding:3,marginTop:14,position:"sticky",top:0,zIndex:2}}>
-      {abaBtn("atendimento","Atendimento")}{abaBtn("cliente","Cliente")}{abaBtn("negocio",semImovel?"Venda":"Negócio")}{abaBtn("historico","Histórico")}
+    <div style={card}>
+      <div style={tituloCard}>Tarefas e workflow</div>
+      <TarefasDoLead lead={lead} acoes={acoes} isMobile={m} embutido
+        extra={supervisor&&etapaId?<button onClick={()=>setJanela("cadencia")} style={botaoClaro}>Configurar cadência da etapa</button>:null}/>
     </div>
 
-    {aba==="atendimento"&&<React.Fragment>
-      <CartaoLateral titulo="Resumo da conversa · IA" icone="spark"><ResumoIA lead={lead} acoes={acoes} isMobile={m}/></CartaoLateral>
-      <EtapaIA lead={lead} acoes={acoes} isMobile={m}/>
-      <div style={{marginTop:10}}><TarefasDoLead lead={lead} acoes={acoes} isMobile={m}/></div>
-      <div style={{marginTop:10}}><Observacoes lead={lead} acoes={acoes} session={session} isMobile={m}/></div>
-      <div style={{marginTop:4}}><RoboNoLead lead={lead} acoes={acoes} isMobile={m}/></div>
-    </React.Fragment>}
+    <SecaoFicha titulo="Observações e respostas do formulário" aberta><Observacoes lead={lead} acoes={acoes} session={session} isMobile={m} embutido/></SecaoFicha>
+    <SecaoFicha titulo="Tags" aberta><TagsDoLead lead={lead} acoes={acoes} session={session} isMobile={m} semTitulo/></SecaoFicha>
+    {!contaInterna()&&<SecaoFicha titulo="Ficha do cliente">
+      <div style={subCard}>Dados pessoais, interesse, motivação, imóvel desejado e capacidade de investimento.</div>
+      <button onClick={()=>setCompleta(true)} style={botaoVerde}>Abrir ficha completa</button>
+    </SecaoFicha>}
+    {temCampos&&<SecaoFicha titulo="Campos personalizados" aberta>
+      <div style={{...subCard,marginBottom:8}}>Campos de Configurações, preenchidos pela IA ou corretor; diferentes da ficha completa.</div>
+      <div style={{display:"flex",flexDirection:"column",gap:10}}><CamposPersonalizadosDoLead lead={lead} acoes={acoes} session={session}/></div>
+    </SecaoFicha>}
 
-    {aba==="cliente"&&<React.Fragment>
-      {!contaInterna()&&<div style={{marginTop:10}}><FichaDoCliente lead={lead} acoes={acoes}/></div>}
-      {temCampos&&<CartaoLateral titulo="Campos da casa" icone="lista"><div style={{display:"flex",flexDirection:"column",gap:10}}><CamposPersonalizadosDoLead lead={lead} acoes={acoes} session={session}/></div></CartaoLateral>}
-      <div style={cartao}><TagsDoLead lead={lead} acoes={acoes} session={session} isMobile={m}/></div>
-      <div style={cartao}><AnexosDoLead lead={lead} acoes={acoes} session={session}/></div>
-    </React.Fragment>}
+    <div style={{display:"flex",gap:8,margin:"12px 0 4px"}}>
+      {!semImovel&&<button onClick={()=>setJanela("simulacao")} style={{...botaoVerde,marginTop:0}}>Simulação</button>}
+      <button onClick={()=>setJanela("venda")} style={lead.venda?{...botaoVerde,marginTop:0}:botaoClaro}>{lead.venda?"Venda registrada":"Registrar venda"}</button>
+    </div>
 
-    {aba==="negocio"&&<React.Fragment>
-      {!semImovel&&<div style={cartao}><ImovelDeInteresse lead={lead} acoes={acoes}/></div>}
-      {!lead.venda&&<div style={cartao}><CampoQual rotulo="Valor em negociação" valor={lead.negociacao?fmtMoeda(lead.negociacao):"—"} icone="trend" multilinha={false} onSalvar={(novo)=>acoes.salvarNegociacao(lead.id,novo)}/></div>}
-      {!semImovel&&<div style={{marginTop:10}}><ImoveisEPropostas lead={lead} acoes={acoes} isMobile={m}/></div>}
-      <div style={{display:"flex",gap:8,marginTop:12}}>
-        {!semImovel&&<button onClick={()=>setJanela("simulacao")} style={{flex:1,border:`1px solid ${C.green}55`,background:C.greenSoft,color:C.greenDeep,borderRadius:11,padding:"10px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon n="chart" size={14}/> Simulação</button>}
-        <button onClick={()=>setJanela("venda")} style={{flex:1,border:`1px solid ${C.green}55`,background:lead.venda?C.green:C.greenSoft,color:lead.venda?"#fff":C.greenDeep,borderRadius:11,padding:"10px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon n="trend" size={14}/> {lead.venda?"Venda registrada":"Registrar venda"}</button>
-      </div>
-    </React.Fragment>}
+    {robo&&<SecaoFicha titulo="Atendimento da IA neste lead" aberta><RoboNoLead lead={lead} acoes={acoes} isMobile={m} compacto/></SecaoFicha>}
+    <SecaoFicha titulo="Linha do tempo" semMolde><LinhaDoTempo lead={lead} acoes={acoes} isMobile={m} abertaDeInicio semCaixa/></SecaoFicha>
+    <ConversaPessoal lead={lead} acoes={acoes} session={session} minhaLinha={minhaLinha} isMobile={m} pequeno/>
+    {podeGerir(session)&&<SecaoFicha titulo="Dados pessoais do cliente"><DadosDoTitular lead={lead} acoes={acoes} session={session} isMobile={m}/></SecaoFicha>}
 
-    {aba==="historico"&&<React.Fragment>
-      <div style={{marginTop:10}}><LinhaDoTempo lead={lead} acoes={acoes} isMobile={m} abertaDeInicio/></div>
-      <div style={{marginTop:14,display:"flex",flexDirection:"column",gap:8}}>
-        <ConversaPessoal lead={lead} acoes={acoes} session={session} minhaLinha={minhaLinha} isMobile={m}/>
-        <DadosDoTitular lead={lead} acoes={acoes} session={session} isMobile={m}/>
-      </div>
-    </React.Fragment>}
-
+    {janela==="cadencia"&&etapaId&&<JanelaDaFicha titulo={`Cadência da etapa ${etapaAtual.name}`} isMobile={m} aoFechar={()=>setJanela(null)}>
+      <CadenciaDaEtapa etapaId={etapaId} acoes={acoes} isMobile={m}/></JanelaDaFicha>}
     {janela==="simulacao"&&<JanelaDaFicha titulo="Simulação" isMobile={m} aoFechar={()=>setJanela(null)}>
       <Simulacao lead={lead} acoes={acoes} isMobile={m} aoFechar={()=>setJanela(null)}/></JanelaDaFicha>}
     {janela==="venda"&&<JanelaDaFicha titulo={lead.venda?"Venda registrada":"Registrar venda"} isMobile={m} aoFechar={()=>setJanela(null)}>
       <FichaVenda lead={lead} acoes={acoes} inicioAberto={!lead.venda} aoAbrir={(a)=>{ if(!a&&!lead.venda) setJanela(null); }} onSalvar={async(d)=>{ const r=await acoes.registrarVenda(lead.id,d); setJanela(null); return r; }}/></JanelaDaFicha>}
+    {completa&&<PopupLead leadId={lead.id} leads={[lead]} acoes={acoes} isMobile={m} session={session} abaInicial="perfil"
+      abrirConversa={()=>{}} aoFechar={()=>setCompleta(false)} minhaLinha={minhaLinha}/>}
   </div>;
 }
 
@@ -15566,28 +15596,14 @@ function usarObservacoes({lead,acoes}){
 }
 
 // O cartão da ficha: onde se escreve e se apaga.
-function Observacoes({lead,acoes,session,isMobile}){
+function Observacoes({lead,acoes,session,isMobile,embutido=false}){
   const o=usarObservacoes({lead,acoes});
   const [texto,setTexto]=useState("");
   const [escrevendo,setEscrevendo]=useState(false);
   useEffect(()=>{setTexto("");setEscrevendo(false);},[lead.id]);
 
   async function salvar(){ if(await o.anotar(texto)){ setTexto(""); setEscrevendo(false); } }
-  const podeApagar=(obs)=>obs.autor_id===session.id||podeSupervisionar(session);
-
-  return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginBottom:12}}>
-    <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:5}}>
-      <Icon n="star" size={13} color={C.greenMid}/>
-      <span style={{color:C.ink,fontSize:13,fontWeight:700,flex:1}}>Observações</span>
-      {!escrevendo&&<button onClick={()=>setEscrevendo(true)}
-        style={{border:"none",background:"transparent",color:C.greenDeep,fontSize:11.5,fontWeight:700,cursor:"pointer",padding:0}}>+ anotar</button>}
-    </div>
-
-    {!o.lista.length&&!escrevendo&&<div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>
-      Nenhuma ainda.
-    </div>}
-
-    {escrevendo&&<React.Fragment>
+  const caixaDeEscrever=escrevendo&&<React.Fragment>
       <textarea value={texto} onChange={e=>setTexto(e.target.value)} rows={3} maxLength={1000} autoFocus
         placeholder="Ex.: só atende depois das 18h; quem decide é o marido."
         style={{width:"100%",boxSizing:"border-box",fontSize:isMobile?16:12.5,fontFamily:FONT,
@@ -15602,7 +15618,22 @@ function Observacoes({lead,acoes,session,isMobile}){
           style={{border:`1px solid ${C.line}`,background:C.card,color:C.sub,borderRadius:10,
             padding:isMobile?"11px 15px":"8px 14px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Cancelar</button>
       </div>
-    </React.Fragment>}
+    </React.Fragment>;
+  const podeApagar=(obs)=>obs.autor_id===session.id||podeSupervisionar(session);
+
+  return <div style={embutido?{}:{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginBottom:12}}>
+    {!embutido&&<div style={{display:"flex",alignItems:"center",gap:6,marginBottom:5}}>
+      <Icon n="star" size={13} color={C.greenMid}/>
+      <span style={{color:C.ink,fontSize:13,fontWeight:700,flex:1}}>Observações</span>
+      {!escrevendo&&<button onClick={()=>setEscrevendo(true)}
+        style={{border:"none",background:"transparent",color:C.greenDeep,fontSize:11.5,fontWeight:700,cursor:"pointer",padding:0}}>+ anotar</button>}
+    </div>}
+
+    {!o.lista.length&&!escrevendo&&<div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>
+      Nenhuma ainda.
+    </div>}
+
+    {!embutido&&caixaDeEscrever}
 
     {o.erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:11.5,borderRadius:10,padding:"7px 9px",marginBottom:8}}>{o.erro}</div>}
 
@@ -15614,6 +15645,9 @@ function Observacoes({lead,acoes,session,isMobile}){
           style={{border:"none",background:"transparent",color:C.faint,fontSize:13,cursor:"pointer",padding:"0 2px",lineHeight:1}}>×</button>}
       </div>
     </div>)}
+    {embutido&&caixaDeEscrever}
+    {embutido&&!escrevendo&&<button onClick={()=>setEscrevendo(true)}
+      style={{marginTop:8,border:`1px solid ${C.line}`,background:C.card,color:C.ink,borderRadius:8,padding:"5px 10px",fontSize:11,fontWeight:600,cursor:"pointer"}}>Adicionar observação</button>}
   </div>;
 }
 
@@ -15745,7 +15779,7 @@ function NomeDoLead({lead,acoes}){
    erro "não está no WhatsApp" mandava conferir o número sem haver onde
    corrigi-lo. Desde 01/12/2026 é campo direto: o país ao lado, o número na
    caixa (sem foco aparece formatado, com foco só a parte nacional). */
-function TelefoneDoLead({lead,acoes}){
+function TelefoneDoLead({lead,acoes,discreto=false,sufixo}){
   const partes=separarTel(lead.tel);
   const [pais,setPais]=useState(partes.pais);
   const [erroPais,setErroPais]=useState("");
@@ -15757,6 +15791,16 @@ function TelefoneDoLead({lead,acoes}){
     try{ await acoes.corrigirTelefone(lead.id,partes.nacional,p); }
     catch(e){ setErroPais(e.message); setPais(separarTel(lead.tel).pais); }
   }
+  // Discreto (ficha do Atender): parece texto, vira caixa ao tocar; o país
+  // vem do próprio número (escreva +54… para outro país).
+  if(discreto) return <div style={{display:"flex",alignItems:"center",gap:4,minWidth:0}}>
+    <div style={{flex:"0 1 auto",minWidth:0,width:`${fmtTel(lead.tel).length+1}ch`}}>
+      <CampoDireto semRotulo discreto ariaLabel="Telefone do cliente" placeholder="Telefone"
+        valor={partes.nacional} formatar={()=>fmtTel(lead.tel)} inputMode="tel" maxLength={20}
+        validar={(v)=>pais==="BR"&&!v.startsWith("+")&&v.replace(/\D/g,"").length<10?"Informe o número com DDD.":""}
+        onSalvar={(novo)=>acoes.corrigirTelefone(lead.id,novo,pais)}/></div>
+    {sufixo&&<span style={{color:C.sub,fontSize:11,whiteSpace:"nowrap"}}>· {sufixo}</span>}
+  </div>;
   return <div style={{marginBottom:6}}>
     <div style={{display:"flex",gap:6,alignItems:"flex-start"}}>
       <SeletorDePais valor={pais} aoMudar={mudarPais} altura={32} style={{padding:"0 6px",fontSize:12}}/>
@@ -15965,7 +16009,7 @@ function podeTirarComoPessoal(lead,session,minhaLinha){
   return podeSupervisionar(session)||lead.assignedTo===session.id||!!(minhaLinha&&lead.canalId===minhaLinha.id);
 }
 
-function RoboNoLead({lead,acoes,isMobile}){
+function RoboNoLead({lead,acoes,isMobile,compacto=false}){
   const [e,setEstado]=usarRoboDoLead(lead);
   const [salvando,setSalvando]=useState(false);
   const [erro,setErro]=useState("");
@@ -15977,6 +16021,23 @@ function RoboNoLead({lead,acoes,isMobile}){
     try{ const out=await acoes.roboNoLead(lead.id,ativo); setEstado(out.estado); }
     catch(ex){ setErro(ex.message); } finally{ setSalvando(false); }
   }
+
+  /* Compacto (ficha do Atender, 01/12/2026, vídeo de referência): uma linha
+     dizendo o estado e um botão pequeno. O motivo continua quando ela não
+     responderia, senão "por que a IA não respondeu?" fica sem resposta. */
+  if(compacto) return <div>
+    <div style={{color:C.sub,fontSize:11,lineHeight:1.45}}>
+      {e.responderia?"Ativo até você assumir"
+        :e.motivo==="desligado"?"O atendimento automático está desligado na conta inteira (Configurações → Autoatendimento)."
+        :!e.ligado?"Desligada neste lead."
+        :MOTIVO_ROBO[e.motivo]||"A IA não responderia agora."}</div>
+    {e.ultima_falha&&<div style={{background:C.hotSoft,color:C.hot,fontSize:11,borderRadius:8,padding:"6px 8px",marginTop:6,lineHeight:1.4}}>
+      A última tentativa falhou ({fmtClock(e.ultima_falha.em)}): {e.ultima_falha.erro}</div>}
+    {erro&&<div style={{color:C.hot,fontSize:11,marginTop:4}}>{erro}</div>}
+    <button onClick={()=>alternar(!e.ligado)} disabled={salvando}
+      style={{marginTop:6,border:`1px solid ${C.line}`,background:C.card,color:C.ink,borderRadius:8,padding:"5px 10px",fontSize:11,fontWeight:600,cursor:"pointer"}}>
+      {salvando?"…":e.ligado?"Desativar IA":"Ativar IA"}</button>
+  </div>;
 
   return <div style={{background:C.surface,borderRadius:12,padding:12,marginBottom:12}}>
     <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:5}}>
@@ -16210,7 +16271,7 @@ function EtapaIA({lead,acoes,isMobile}){
    supervisão (qualquer número) e o dono do WhatsApp pessoal, no lead que fala
    por ele — no número da casa o corretor não marca, porque ali quem escreve
    é cliente da imobiliária, não dele. */
-function ConversaPessoal({lead,acoes,session,minhaLinha,isMobile}){
+function ConversaPessoal({lead,acoes,session,minhaLinha,isMobile,pequeno=false}){
   const [confirmando,setConfirmando]=useState(false), [ocupado,setOcupado]=useState(false), [erro,setErro]=useState("");
   useEffect(()=>{ setConfirmando(false); setErro(""); },[lead.id]);
   const pode=podeTirarComoPessoal(lead,session,minhaLinha);
@@ -16223,6 +16284,9 @@ function ConversaPessoal({lead,acoes,session,minhaLinha,isMobile}){
   /* Botão de verdade (08/10/2026, pedido do Ali): como link sublinhado e
      cinza ninguém achava. Continua neutro, não coral — coral é urgência, e a
      confirmação vermelha vem no passo seguinte. */
+  if(!confirmando&&pequeno) return <button onClick={()=>setConfirmando(true)}
+    style={{border:`1px solid ${C.hot}66`,background:C.hotSoft,color:C.hot,borderRadius:8,padding:"6px 11px",fontSize:11,fontWeight:600,cursor:"pointer",margin:"10px 0"}}>
+    Isto é conversa pessoal, não um lead</button>;
   if(!confirmando) return <button onClick={()=>setConfirmando(true)}
     style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"center",gap:7,
       border:`1px solid ${C.line}`,background:C.surface,color:C.ink,borderRadius:11,
@@ -16506,19 +16570,19 @@ function SimulacaoEVenda({lead,acoes,aoSimular}){
    alguém precisa do histórico inteiro. A mais recente em cima. */
 const ICONE_EVENTO={entrada:"userplus",etapa:"columns",dono:"transfer",ligacao:"phone",tarefa:"calendar",tarefa_feita:"check",
   observacao:"msg",tag:"lista",mensagem:"msg",venda:"trend",finalizado:"check"};
-function LinhaDoTempo({lead,acoes,isMobile,abertaDeInicio=false}){
+function LinhaDoTempo({lead,acoes,isMobile,abertaDeInicio=false,semCaixa=false}){
   const [aberta,setAberta]=useState(abertaDeInicio); const [d,setD]=useState(null); const [erro,setErro]=useState("");
   useEffect(()=>{ setAberta(abertaDeInicio); setD(null); setErro(""); },[lead.id]);
   useEffect(()=>{ if(aberta&&!d) acoes.linhaDoTempo(lead.id).then(setD).catch(e=>setErro(e.message)); },[aberta,lead.id]);
   const quando=(ms)=>new Date(ms).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"});
-  return <div style={{border:`1px solid ${C.line}`,borderRadius:12,background:C.card}}>
-    <button onClick={()=>setAberta(a=>!a)} aria-expanded={aberta}
+  return <div style={semCaixa?{}:{border:`1px solid ${C.line}`,borderRadius:12,background:C.card}}>
+    {!semCaixa&&<button onClick={()=>setAberta(a=>!a)} aria-expanded={aberta}
       style={{width:"100%",display:"flex",alignItems:"center",gap:8,padding:"10px 12px",background:"none",border:"none",cursor:"pointer",fontFamily:FONT,textAlign:"left"}}>
       <Icon n="clock" size={14} color={C.greenMid}/>
       <span style={{flex:1,color:C.ink,fontSize:12.5,fontWeight:600}}>Linha do tempo</span>
       <span style={{display:"inline-flex",transform:aberta?"rotate(90deg)":"none",transition:"transform .15s"}}><Icon n="chevron" size={13} color={C.faint}/></span>
-    </button>
-    {aberta&&<div style={{padding:"0 12px 12px"}}>
+    </button>}
+    {aberta&&<div style={{padding:semCaixa?0:"0 12px 12px"}}>
       {erro&&<div style={{color:C.hot,fontSize:12}}>{erro}</div>}
       {!d&&!erro&&<div style={{color:C.faint,fontSize:12}}>Carregando…</div>}
       {d&&<div style={{position:"relative",paddingLeft:22}}>
@@ -17871,7 +17935,7 @@ function fmtResposta(v){
    O erro do servidor aparece embaixo do campo e o texto digitado fica, para
    corrigir. `formatar` é só para mostrar (sem foco); para digitar vale o
    valor cru. No celular a letra é 16px, senão o iPhone dá zoom ao tocar. */
-function CampoDireto({rotulo,icone,valor,onSalvar,formatar,placeholder="Preencher",tipo="text",inputMode,multilinha=false,maxLength=500,grande=false,ariaLabel,validar,semRotulo=false}){
+function CampoDireto({rotulo,icone,valor,onSalvar,formatar,placeholder="Preencher",tipo="text",inputMode,multilinha=false,maxLength=500,grande=false,ariaLabel,validar,semRotulo=false,discreto=false}){
   const isMobile=useIsMobile();
   const cru=valor===undefined||valor===null||valor==="—"?"":String(valor);
   const [texto,setTexto]=useState(cru);
@@ -17901,8 +17965,9 @@ function CampoDireto({rotulo,icone,valor,onSalvar,formatar,placeholder="Preenche
       else if(e.key==="Enter"&&!(multilinha&&e.shiftKey)){ e.preventDefault(); e.currentTarget.blur(); }
     },
     style:{width:"100%",boxSizing:"border-box",fontFamily:FONT,fontSize:isMobile?16:grande?14.5:12.5,fontWeight:grande?700:500,
-      color:C.ink,background:foco?C.card:"#fafcf8",border:`1px solid ${erro?C.hot:foco?C.green:"#e2e9dc"}`,borderRadius:9,
-      padding:grande?"7px 9px":"6px 8px",outline:"none",lineHeight:1.35,resize:"none",overflow:"hidden",
+      color:C.ink,background:foco?C.card:discreto?"transparent":"#fafcf8",
+      border:`1px solid ${erro?C.hot:foco?C.green:discreto?"transparent":"#e2e9dc"}`,borderRadius:9,
+      padding:discreto?(foco?"4px 6px":"4px 0"):grande?"7px 9px":"6px 8px",outline:"none",lineHeight:1.35,resize:"none",overflow:"hidden",
       transition:"border-color .15s, background .15s"}};
   return <div style={{minWidth:0}}>
     {!semRotulo&&rotulo&&<div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:3}}>
@@ -17935,7 +18000,7 @@ function usarTags(acoes,session){
    Marcar é de quem atende — a permissão é a mesma de abrir a conversa, e o
    servidor confere de novo. Aqui a tela não esconde nada de ninguém: quem
    consegue ver a ficha consegue marcar, e é essa a regra. */
-function TagsDoLead({lead,acoes,session,isMobile}){
+function TagsDoLead({lead,acoes,session,isMobile,semTitulo=false}){
   const {tags:todas}=usarTags(acoes,session);
   const [abrindo,setAbrindo]=useState(false);
   const minhas=lead.tags||[];
@@ -17946,9 +18011,9 @@ function TagsDoLead({lead,acoes,session,isMobile}){
       color:t.cor,borderRadius:999,padding:"3px 9px",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>
     <span style={{width:7,height:7,borderRadius:2,background:t.cor,flexShrink:0}}/>{t.nome}</button>;
 
-  return <div style={{marginBottom:14}}>
-    <div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:6}}>
-      <Icon n="award" size={11}/>Tags</div>
+  return <div style={{marginBottom:semTitulo?0:14}}>
+    {!semTitulo&&<div style={{color:C.faint,fontSize:10.5,fontWeight:600,display:"flex",alignItems:"center",gap:4,marginBottom:6}}>
+      <Icon n="award" size={11}/>Tags</div>}
     <div style={{display:"flex",flexWrap:"wrap",gap:5,alignItems:"center"}}>
       {minhas.map(t=>pastilha(t,()=>acoes.desmarcarTag(lead.id,t.id),"Tirar esta tag"))}
       {/* "Nenhuma ainda" só quando não há o botão: os dois juntos diziam a mesma coisa. */}
