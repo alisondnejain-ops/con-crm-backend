@@ -14439,12 +14439,12 @@ function Formularios({acoes,isMobile,irPara,semCatraca}){
       <button onClick={()=>irPara("config")} style={BOTAO_SECUNDARIO}>Conectar a página</button>
     </div>}
     {d&&!d.formularios.length&&!semPagina&&<div style={{...CARTAO_MKT,color:C.sub,fontSize:13}}>Nenhum formulário encontrado na página.</div>}
-    {ativos.length>0&&<div style={grade}>{ativos.map(f=><LinhaFormulario key={f.id} f={f} pipelines={pipelines} catracas={catracas} semCatraca={semCatraca} irPara={irPara} acoes={acoes} isMobile={isMobile} aoSalvar={carregar}/>)}</div>}
+    {ativos.length>0&&<div style={grade}>{ativos.map(f=><LinhaFormulario key={f.id} f={f} pipelines={pipelines} catracas={catracas} semCatraca={semCatraca} irPara={irPara} acoes={acoes} isMobile={isMobile} aoSalvar={carregar} semLista={(d?.erros||[]).length>0}/>)}</div>}
     {arquivados.length>0&&<button onClick={()=>setVerArquivados(v=>!v)}
       style={{background:"transparent",border:"none",color:C.sub,fontSize:12.5,fontWeight:600,cursor:"pointer",padding:"6px 2px",display:"flex",alignItems:"center",gap:6}}>
       <span style={{display:"flex",transform:verArquivados?"rotate(90deg)":"none",transition:"transform .15s"}}><Icon n="chevron" size={13}/></span>
       Arquivados ({arquivados.length})</button>}
-    {verArquivados&&<div style={{...grade,marginTop:8}}>{arquivados.map(f=><LinhaFormulario key={f.id} f={f} pipelines={pipelines} catracas={catracas} semCatraca={semCatraca} irPara={irPara} acoes={acoes} isMobile={isMobile} aoSalvar={carregar}/>)}</div>}
+    {verArquivados&&<div style={{...grade,marginTop:8}}>{arquivados.map(f=><LinhaFormulario key={f.id} f={f} pipelines={pipelines} catracas={catracas} semCatraca={semCatraca} irPara={irPara} acoes={acoes} isMobile={isMobile} aoSalvar={carregar} semLista={(d?.erros||[]).length>0}/>)}</div>}
   </div>;
 }
 
@@ -14968,7 +14968,7 @@ function EditorDeAutomacao({acoes,isMobile,pagina,regra,whatsapp,aoSalvar,aoCanc
   </div>;
 }
 
-function LinhaFormulario({f,pipelines,catracas,semCatraca,irPara,acoes,isMobile,aoSalvar}){
+function LinhaFormulario({f,pipelines,catracas,semCatraca,irPara,acoes,isMobile,aoSalvar,semLista}){
   const [pipe,setPipe]=useState(f.pipeline_id||"");
   /* AS CATRACAS DESTE FORMULÁRIO (03/10/2026): um formulário pode estar em
      várias (decisão do Ali). É a MESMA marcação de "De onde vêm os leads" no
@@ -15031,9 +15031,11 @@ function LinhaFormulario({f,pipelines,catracas,semCatraca,irPara,acoes,isMobile,
           {["Meta Ads",f.pagina,`${f.leads_crm} ${f.leads_crm===1?"lead":"leads"} no CRM`,quando].filter(Boolean).join(" · ")}</div>
       </div>
       {/* "Conectado" só quando o formulário veio da página conectada; os que
-          aparecem só pelos leads (página desconectada) não fingem estar ligados. */}
+          aparecem só pelos leads não fingem estar ligados. Quando a Meta recusou
+          a lista (falta pages_manage_ads), a página PODE estar conectada — dizer
+          "desconectada" ali mandava reconectar à toa (02/12/2026). */}
       <span style={{flexShrink:0,background:arquivado||!f.pagina?"#f1f3ee":"#e6f1e9",color:arquivado||!f.pagina?C.faint:"#47805b",fontSize:10.5,fontWeight:600,padding:"4px 8px",borderRadius:6}}>
-        {arquivado?"Arquivado":f.pagina?"Conectado":"Página desconectada"}</span>
+        {arquivado?"Arquivado":f.pagina?"Conectado":semLista?"Sem a lista da Meta":"Página desconectada"}</span>
     </div>
     <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:14}}>
       {campo("Funil de entrada",<select aria-label="Funil do formulário" value={pipe} disabled={estado==="salvando"}
