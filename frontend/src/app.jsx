@@ -20421,8 +20421,9 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
         <select value={f.finalidade} onChange={e=>setF({...f,finalidade:e.target.value})} style={selAtivo(f.finalidade)} aria-label="Finalidade">
           <option value="">Venda e locação</option><option value="venda">Venda</option><option value="aluguel">Locação</option>
         </select>
-        {(opcoes.captadores||[]).length>0&&<select value={f.captador||""} onChange={e=>setF({...f,captador:e.target.value})} style={selAtivo(f.captador)} aria-label="Captador">
+        {((opcoes.captadores||[]).length>0||opcoes.sem_captador>0)&&<select value={f.captador||""} onChange={e=>setF({...f,captador:e.target.value})} style={selAtivo(f.captador)} aria-label="Captador">
           <option value="">Todos os captadores</option>
+          {opcoes.sem_captador>0&&<option value="sem">Sem captador ({opcoes.sem_captador})</option>}
           {opcoes.captadores.map(c=>{const v=c.id||("nome:"+c.nome);return <option key={v} value={v}>{c.nome} ({c.total})</option>;})}
         </select>}
         <button onClick={()=>setFiltrosAbertos(a=>!a)} style={{...BOTAO_SECUNDARIO,padding:"8px 12px",fontSize:11.5,...(maisAtivos?{background:C.greenSoft,borderColor:C.green+"66",color:C.greenDeep}:{})}}>

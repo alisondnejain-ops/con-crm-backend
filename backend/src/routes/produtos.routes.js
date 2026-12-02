@@ -164,7 +164,9 @@ r.get("/", (req, res) => {
   // Filtro antigo, de quando só existia Morar Bem: continua funcionando para
   // links salvos por alguém antes da mudança.
   else if (morar_bem === "1") where.push("(p.modalidade = 'Morar Bem PE' OR p.morar_bem = 1)");
-  if (captador) { where.push("p.captador_id = ?"); args.push(captador); }
+  // "sem": imóvel que ninguém captou (nem conta da equipe, nem nome importado).
+  if (captador === "sem") where.push("p.captador_id IS NULL AND (p.captador_nome IS NULL OR p.captador_nome = '')");
+  else if (captador) { where.push("p.captador_id = ?"); args.push(captador); }
   // Captador sem conta na equipe (imóvel importado do Tokko): só o nome.
   else if (req.query.captador_nome) { where.push("p.captador_id IS NULL AND p.captador_nome = ?"); args.push(String(req.query.captador_nome)); }
   // Busca livre: cobre título, bairro, cidade, endereço e construtora de uma vez.
@@ -194,7 +196,7 @@ r.get("/opcoes", (req, res) => {
     .all(req.user.org_id).map(x => x.v);
   const padrao = db.prepare("SELECT comissao_corretor_pct c FROM orgs WHERE id=?").get(req.user.org_id)?.c ?? null;
   res.json({ cidades: lista("cidade"), bairros: lista("bairro"), comissao_corretor_padrao: padrao, armazenamento: modoArmazenamento(),
-    categorias: CATEGORIAS, estagios: ESTAGIOS, moedas: MOEDAS, captadores: captadoresDoCatalogo(req.user) });
+    categorias: CATEGORIAS, estagios: ESTAGIOS, moedas: MOEDAS, captadores: captadoresDoCatalogo(req.user), sem_captador: semCaptador(req.user) });
 });
 
 /* Quem captou os imóveis do catálogo, para o filtro "Captador". Com conta na
@@ -209,6 +211,14 @@ function captadoresDoCatalogo(user) {
   const nomes = new Map(db.prepare("SELECT id,name FROM users WHERE org_id=?").all(user.org_id).map(u => [u.id, u.name]));
   return rows.map(r => ({ id: r.id || null, nome: (r.id && nomes.get(r.id)) || r.nome || "—", total: r.total }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/* Quantos imóveis estão sem captador, com a mesma régua de visibilidade acima. */
+function semCaptador(user) {
+  const sup = supervisiona(user);
+  return db.prepare(`SELECT COUNT(*) n FROM produtos WHERE org_id=? AND captador_id IS NULL
+    AND (captador_nome IS NULL OR captador_nome = '')
+    ${sup ? "" : "AND (status IN ('ativo','reservado') OR created_by = ?)"}`).get(...(sup ? [user.org_id] : [user.org_id, user.id])).n;
 }
 
 /* A parte do corretor na comissão, padrão da conta. Só a gestão define: é
