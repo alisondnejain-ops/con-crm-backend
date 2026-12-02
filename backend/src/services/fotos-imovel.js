@@ -2,7 +2,7 @@
    na hora de guardar. Separado de fotos.js de propósito: aquele só mexe em
    imagem e não sabe de banco nem de armazenamento; este junta os dois. */
 import db from "../db.js";
-import { salvar, apagar, bytesDoArquivo, bytesParaBaixar } from "./storage.js";
+import { salvar, apagar, bytesDoArquivo, bytesParaBaixar, passarParaR2, apagarDoDisco, r2Abrindo } from "./storage.js";
 import { tratarFoto } from "./fotos.js";
 
 /* Trata e guarda uma foto nova. Devolve o que vai para a linha de
@@ -111,4 +111,59 @@ export async function tratarFotosPendentes(limite = 3) {
 
 export function fotosPendentes() {
   return db.prepare("SELECT COUNT(*) n FROM produto_midias WHERE tipo = 'foto' AND tratada_em IS NULL").get().n;
+}
+
+/* FOTOS E VÍDEOS DOS IMÓVEIS QUE FICARAM NO DISCO (02/12/2026, pedido do Ali).
+   Enquanto o endereço público do R2 não abria, as fotos tratadas foram para o
+   disco da hospedagem — o mesmo volume do banco. Um batimento sobe cada uma
+   para o R2 com a MESMA chave, troca o endereço na linha (a foto e as versões
+   leves, em `variantes`) e só então apaga o arquivo do disco. Só roda com o
+   endereço público do R2 abrindo. Arquivo que não está mais no disco fica
+   como está (o endereço continua o de antes) e não é tentado de novo até o
+   servidor reiniciar. */
+const naoPassou = new Set();
+let passando = false;
+export async function passarFotosParaR2(limite = 20) {
+  if (passando || !r2Abrindo()) return { passadas: 0, falhas: 0 };
+  passando = true;
+  let passadas = 0, falhas = 0;
+  try {
+    const linhas = db.prepare(`SELECT id, url, chave, variantes FROM produto_midias
+      WHERE (url LIKE '%/arquivos/%' OR variantes LIKE '%/arquivos/%') ORDER BY created_at DESC LIMIT ?`)
+      .all(limite + naoPassou.size).filter(m => !naoPassou.has(m.id)).slice(0, limite);
+    for (const m of linhas) {
+      try {
+        const subidas = [];
+        let url = m.url;
+        if (m.chave && /\/arquivos\//.test(m.url)) {
+          const r = await passarParaR2(m.chave);
+          if (r) { url = r.url; subidas.push(m.chave); }
+        }
+        let variantes = m.variantes, mudou = false;
+        try {
+          const vs = JSON.parse(m.variantes || "[]");
+          for (const v of vs) {
+            if (!v.chave || !/\/arquivos\//.test(v.url || "")) continue;
+            const r = await passarParaR2(v.chave);
+            if (r) { v.url = r.url; subidas.push(v.chave); mudou = true; }
+          }
+          if (mudou) variantes = JSON.stringify(vs);
+        } catch {}
+        if (!subidas.length) { naoPassou.add(m.id); falhas++; continue; }
+        // Só troca se a linha não mudou no meio do caminho (foto apagada ou retratada).
+        const info = db.prepare("UPDATE produto_midias SET url = ?, variantes = ? WHERE id = ? AND url = ? AND COALESCE(variantes,'') = COALESCE(?,'')")
+          .run(url, variantes, m.id, m.url, m.variantes);
+        if (info.changes) { for (const c of subidas) await apagarDoDisco(c); passadas++; }
+        if (/\/arquivos\//.test(url) || /\/arquivos\//.test(variantes || "")) naoPassou.add(m.id);
+      } catch (e) {
+        naoPassou.add(m.id); falhas++;
+        console.warn("[fotos] não consegui passar para o R2:", m.id, e.message);
+      }
+    }
+  } finally { passando = false; }
+  return { passadas, falhas };
+}
+
+export function fotosNoDisco() {
+  return db.prepare("SELECT COUNT(*) n FROM produto_midias WHERE url LIKE '%/arquivos/%' OR variantes LIKE '%/arquivos/%'").get().n;
 }
