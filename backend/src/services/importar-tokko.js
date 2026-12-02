@@ -2,11 +2,12 @@
    chegou com o backup do sistema antigo — `NNNN_properties.xml`, do Tokko
    / Univen — e o catálogo precisa estar no CRM e no site deles).
 
-   O que entra: só os imóveis DISPONÍVEIS (status 2) e os RESERVADOS (3). Os
-   indisponíveis (4) e os "em avaliação" (1) ficam de fora: o pedido é a
-   disponibilidade, e trazer 2 mil imóveis vendidos encheria o catálogo de
-   coisa que ninguém pode oferecer. O backup também traz contatos — esta
-   importação não lê esse arquivo.
+   O que entra: por padrão, só os imóveis DISPONÍVEIS (status 2) e os
+   RESERVADOS (3). Com `todos` (02/12/2026, pedido do Ali: "eu quero que entre
+   todos"), os indisponíveis (4) e os "em avaliação" (1) também entram, como
+   INATIVOS — ficam no catálogo da gestão (fora do site, dos portais e da
+   lista do corretor), com a situação do Tokko escrita nas observações. O
+   backup também traz contatos — esta importação não lê esse arquivo.
 
    As regras:
    - Uma vez só: cada imóvel guarda de onde veio (`importado_de = tokko:<id>`).
@@ -108,9 +109,10 @@ const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, ""
 
 /* Um <property> já lido vira o objeto do cadastro. Devolve null quando o
    imóvel não entra (situação, ou sem preço nenhum). */
-export function converterImovel(no) {
+const SITUACAO_TOKKO = { "1": "em avaliação", "4": "indisponível" };
+export function converterImovel(no, { todos = false } = {}) {
   const status = txt(no, "status");
-  if (status !== "2" && status !== "3") return null;
+  if (status !== "2" && status !== "3" && !(todos && SITUACAO_TOKKO[status])) return null;
   const id = txt(no, "id");
   if (!id) return null;
   const ops = filhos(em(no, "operations"), "operation").map(o => ({
@@ -158,6 +160,7 @@ export function converterImovel(no) {
   const empreendimento = filhos(em(no, "custom_tags"), "custom_tag").find(t => txt(t, "group_name") === "Empreendimento");
   const obs = [
     `Importado do Tokko (código ${txt(no, "reference_code") || id}).`,
+    SITUACAO_TOKKO[status] ? `Situação no Tokko: ${SITUACAO_TOKKO[status]}.` : "",
     empreendimento ? `Empreendimento: ${txt(empreendimento, "name")}.` : "",
     txt(no, "internal_data/internal_comments") ? `Observação do sistema antigo: ${txt(no, "internal_data/internal_comments")}` : "",
   ].filter(Boolean).join("\n");
@@ -167,7 +170,7 @@ export function converterImovel(no) {
 
   return {
     tokko_id: id,
-    status: status === "3" ? "reservado" : "ativo",
+    status: status === "3" ? "reservado" : status === "2" ? "ativo" : "inativo",
     categoria, finalidade, titulo, moeda,
     valor, valor_aluguel: venda && aluguel ? aluguel.preco : null,
     quartos: num(no, "suite_amount"), suites: num(no, "total_suites"), banheiros: num(no, "bathroom_amount"),
@@ -194,7 +197,7 @@ export function converterImovel(no) {
 
 /* Lê o arquivo inteiro, em partes, cedendo a vez ao servidor entre uma parte
    e outra. Devolve os imóveis convertidos e o que ficou de fora. */
-export async function lerBackup(texto) {
+export async function lerBackup(texto, { todos = false } = {}) {
   const blocos = blocosDeImoveis(texto);
   const imoveis = [], fora = { indisponivel: 0, em_avaliacao: 0, sem_cidade: 0 };
   for (let i = 0; i < blocos.length; i++) {
@@ -202,10 +205,10 @@ export async function lerBackup(texto) {
     if (i % 25 === 0) await new Promise(r => setImmediate(r));
     // Status é filho direto: o de dentro do empreendimento é "construction_status".
     const st = (bloco.match(/<status>(\d)<\/status>/) || [])[1];
-    if (st === "4") { fora.indisponivel++; continue; }
-    if (st === "1") { fora.em_avaliacao++; continue; }
+    if (!todos && st === "4") { fora.indisponivel++; continue; }
+    if (!todos && st === "1") { fora.em_avaliacao++; continue; }
     const no = filho(lerXml(bloco), "property");
-    const p = no && converterImovel(no);
+    const p = no && converterImovel(no, { todos });
     if (!p) { fora.indisponivel++; continue; }
     if (!p.cidade) { fora.sem_cidade++; continue; }
     imoveis.push(p);
@@ -233,6 +236,7 @@ export function previa(orgId, lidos) {
     entram: novos.length,
     disponiveis: novos.filter(p => p.status === "ativo").length,
     reservados: novos.filter(p => p.status === "reservado").length,
+    inativos: novos.filter(p => p.status === "inativo").length,
     ja_importados: lidos.imoveis.length - novos.length,
     fora: lidos.fora,
     fotos: novos.reduce((s, p) => s + p.fotos.length, 0),

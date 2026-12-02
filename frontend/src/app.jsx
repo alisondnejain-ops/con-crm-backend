@@ -2240,9 +2240,9 @@ function ConCRM(){
       xhr.send(file);
     }),
     // Backup do Tokko (XML cru). `previa` só conta, sem gravar.
-    importarTokko:(xml,previa,aoProgredir)=>new Promise((ok,falhou)=>{
+    importarTokko:(xml,previa,aoProgredir,todos)=>new Promise((ok,falhou)=>{
       const xhr=new XMLHttpRequest();
-      xhr.open("POST",`${API}/produtos/importar/tokko${previa?"?previa=1":""}`);
+      xhr.open("POST",`${API}/produtos/importar/tokko?${previa?"previa=1&":""}${todos?"todos=1":""}`);
       if(TOKEN) xhr.setRequestHeader("Authorization","Bearer "+TOKEN);
       xhr.setRequestHeader("Content-Type","text/xml");
       xhr.upload.onprogress=(e)=>{ if(aoProgredir&&e.lengthComputable) aoProgredir(Math.round(e.loaded/e.total*100)); };
@@ -20544,8 +20544,12 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
   const [feito,setFeito]=useState(null);
   const [andando,setAndando]=useState("");
   const [erro,setErro]=useState("");
-  const escolher=async(f)=>{
+  // Com "todos", os indisponíveis e em avaliação também entram (como Inativos).
+  const [todos,setTodos]=useState(false);
+  const [arquivo,setArquivo]=useState(null);
+  const escolher=async(f,comTodos=todos)=>{
     if(!f) return;
+    setArquivo(f);
     setErro("");setPrevia(null);setFeito(null);setNome(f.name);
     try{
       setAndando("Lendo o arquivo…");
@@ -20553,12 +20557,12 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
       const blocos=[], fora={indisponivel:0,em_avaliacao:0}; let i=0;
       for(;;){ const a=texto.indexOf("<property>",i); if(a<0)break; const b=texto.indexOf("</property>",a); if(b<0)break;
         const bloco=texto.slice(a,b+11), st=(bloco.match(/<status>(\d)<\/status>/)||[])[1];
-        if(st==="2"||st==="3") blocos.push(bloco); else if(st==="1") fora.em_avaliacao++; else fora.indisponivel++;
+        if(st==="2"||st==="3"||(comTodos&&(st==="1"||st==="4"))) blocos.push(bloco); else if(st==="1") fora.em_avaliacao++; else fora.indisponivel++;
         i=b+11; }
       if(!texto.includes("<property>")) throw new Error("Este arquivo não parece o backup de imóveis do Tokko (o que termina em _properties.xml).");
       const corpo="<properties>"+blocos.join("")+"</properties>";
       setXml(corpo);
-      const r=await acoes.importarTokko(corpo,true,p=>setAndando(`Conferindo… ${p}%`));
+      const r=await acoes.importarTokko(corpo,true,p=>setAndando(`Conferindo… ${p}%`),comTodos);
       // O navegador separou só os disponíveis; o total do arquivo vem dele.
       const total=(texto.match(/<total_count>(\d+)<\/total_count>/)||[])[1];
       setPrevia({...r,no_arquivo:total?Number(total):r.no_arquivo,
@@ -20568,7 +20572,7 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
   };
   const confirmar=async()=>{
     setErro("");
-    try{ const r=await acoes.importarTokko(xml,false,p=>setAndando(`Importando… ${p}%`)); setFeito(r); }
+    try{ const r=await acoes.importarTokko(xml,false,p=>setAndando(`Importando… ${p}%`),todos); setFeito(r); }
     catch(e){ setErro(e.message); }
     setAndando("");
   };
@@ -20583,7 +20587,12 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
         <button onClick={()=>aoFechar(!!feito)} disabled={!!andando} aria-label="Fechar" style={{border:`1px solid ${C.line}`,background:"#fff",borderRadius:10,width:34,height:34,cursor:"pointer"}}><Icon n="x" size={14}/></button>
       </div>
       {!feito&&<>
-        <div style={{fontSize:13,color:C.sub,lineHeight:1.5,marginBottom:12}}>Escolha o arquivo <b>…_properties.xml</b> do backup. Entram só os imóveis disponíveis (e reservados). Nada é gravado antes de você confirmar.</div>
+        <div style={{fontSize:13,color:C.sub,lineHeight:1.5,marginBottom:12}}>Escolha o arquivo <b>…_properties.xml</b> do backup. Nada é gravado antes de você confirmar.</div>
+        <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:13,color:C.ink,marginBottom:12,cursor:andando?"default":"pointer"}}>
+          <input type="checkbox" checked={todos} disabled={!!andando} style={{marginTop:2}}
+            onChange={e=>{const v=e.target.checked;setTodos(v);if(arquivo)escolher(arquivo,v);}}/>
+          <span>Trazer também os indisponíveis e em avaliação<br/><span style={{fontSize:12,color:C.faint}}>Entram como Inativos: só a gestão vê, e não vão ao site nem aos portais. Desmarcado, entram só os disponíveis e reservados.</span></span>
+        </label>
         <label style={{...BOTAO_SECUNDARIO,display:"inline-flex",cursor:andando?"default":"pointer"}}>
           <Icon n="upload" size={14}/>{nome?"Escolher outro arquivo":"Escolher o arquivo"}
           <input type="file" accept=".xml,text/xml,application/xml" disabled={!!andando} style={{display:"none"}} onChange={e=>{escolher(e.target.files[0]);e.target.value="";}}/>
@@ -20596,8 +20605,10 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
         {linha("Imóveis no arquivo",previa.no_arquivo)}
         {linha("Vão entrar",previa.entram,C.green)}
         {previa.reservados>0&&linha("…dos quais reservados",previa.reservados)}
+        {previa.inativos>0&&linha("…dos quais inativos (indisponíveis ou em avaliação no Tokko)",previa.inativos)}
         {previa.ja_importados>0&&linha("Já importados antes (ficam como estão)",previa.ja_importados)}
-        {linha("Ficam de fora: indisponíveis",previa.fora?.indisponivel||0)}
+        {(previa.fora?.indisponivel||0)>0&&linha("Ficam de fora: indisponíveis",previa.fora.indisponivel)}
+        {(previa.fora?.sem_cidade||0)>0&&linha("Ficam de fora: sem cidade no Tokko",previa.fora.sem_cidade)}
         {(previa.fora?.em_avaliacao||0)>0&&linha("Ficam de fora: em avaliação",previa.fora.em_avaliacao)}
         {linha("Fotos",`${previa.fotos}${previa.sem_foto?` · ${previa.sem_foto} imóvel(is) sem foto`:""}`)}
         {previa.por_tipo?.length>0&&<div style={{fontSize:12.5,color:C.sub,marginTop:10}}>{previa.por_tipo.map(([k,n])=>`${NOME_CAT[k]||k} ${n}`).join(" · ")}</div>}

@@ -326,12 +326,13 @@ function validar(b) {
 /* IMPORTAR DO TOKKO BROKER (01/12/2026, services/importar-tokko.js). Só o
    gestor: são centenas de imóveis entrando de uma vez no catálogo da casa.
    O corpo é o XML cru (o navegador já manda só os blocos disponíveis, para
-   não subir 60 MB); `?previa=1` só conta, sem gravar nada. */
+   não subir 60 MB); `?previa=1` só conta, sem gravar nada; `?todos=1` traz
+   também os indisponíveis e em avaliação, como inativos. */
 r.post("/importar/tokko", roles("adm"), express.raw({ limit: "120mb", type: () => true }), async (req, res) => {
   try {
     const texto = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : String(req.body || "");
     if (!texto.includes("<property>")) return res.status(400).json({ error: "Este arquivo não parece o backup de imóveis do Tokko (o que termina em _properties.xml)." });
-    const lidos = await lerBackup(texto);
+    const lidos = await lerBackup(texto, { todos: req.query.todos === "1" });
     if (req.query.previa) return res.json(previa(req.user.org_id, lidos));
     const r2 = importar(req.user.org_id, req.user, lidos);
     console.log(`[importar-tokko] conta ${req.user.org_id}: ${r2.criados} imóveis, ${r2.fotos} fotos na fila de tratamento`);

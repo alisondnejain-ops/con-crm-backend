@@ -89,5 +89,15 @@ await caso("5. Subir de novo não duplica", async () => {
   r = await enviar(G, xml, false); assert.equal(r.body.criados, 0);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM produtos").get().n, 2);
 });
+await caso("6. Com 'todos', os indisponíveis e em avaliação entram como inativos", async () => {
+  const todos = (t, x, previa) => fetch(`${BASE}/produtos/importar/tokko?${previa ? "previa=1&" : ""}todos=1`, { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "text/xml" }, body: x }).then(async r => ({ status: r.status, body: await r.json() }));
+  r = await todos(G, xml, true); assert.equal(r.body.entram, 2); assert.equal(r.body.inativos, 2); assert.equal(r.body.ja_importados, 2);
+  r = await todos(G, xml, false); assert.equal(r.body.criados, 2);
+  const i = db.prepare("SELECT status,observacoes FROM produtos WHERE importado_de='tokko:2'").get();
+  assert.equal(i.status, "inativo"); assert.ok(i.observacoes.includes("Situação no Tokko: indisponível"));
+  assert.equal(db.prepare("SELECT status FROM produtos WHERE importado_de='tokko:3'").get().status, "inativo");
+  r = await get(M, `/produtos`); assert.ok(!(r.body.produtos || r.body).some(p => p.status === "inativo")); // o corretor não vê
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM produtos").get().n, 4);
+});
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — importar do Tokko.");
 process.exit(falhas ? 1 : 0);
