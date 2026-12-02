@@ -172,7 +172,18 @@ r.get("/", (req, res) => {
   }
 
   const rows = db.prepare(`SELECT p.* FROM produtos p WHERE ${where.join(" AND ")} ORDER BY p.created_at DESC`).all(...args);
-  res.json(rows.map(p => comValores(p, req.user)));
+  /* `?leve=1` (02/12/2026, catálogo da Chiabai com 2.335 imóveis): a lista
+     levava TODAS as fotos de cada imóvel (17 MB para o gestor). Leve, cada
+     item leva só a capa e o primeiro vídeo, mais `fotos_total`, e sem a
+     descrição e as observações (o cartão não mostra); quem abre um
+     imóvel busca a ficha inteira em `GET /produtos/:id`. Sem `leve`, igual a antes. */
+  const leve = req.query.leve === "1";
+  res.json(rows.map(p => {
+    const x = comValores(p, req.user);
+    if (!leve) return x;
+    const fotos = x.midias.filter(m => m.tipo === "foto"), video = x.midias.find(m => m.tipo === "video");
+    return { ...x, fotos_total: fotos.length, leve: true, midias: [fotos[0], video].filter(Boolean), descricao: undefined, observacoes: undefined };
+  }));
 });
 
 r.get("/opcoes", (req, res) => {
