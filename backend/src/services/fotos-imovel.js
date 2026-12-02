@@ -68,6 +68,10 @@ export async function apagarArquivosDaMidia(m) {
    processamento, e o servidor atende a equipe e os webhooks ao mesmo tempo.
    Falhou, anota o motivo e não tenta de novo — senão uma foto corrompida
    seria reprocessada a cada batimento para sempre. */
+/* A fila (02/12/2026, importação da Chiabai: 38 mil fotos, 32 mil de imóveis
+   inativos): primeiro os imóveis que estão no ar (ativo/reservado), e entre
+   eles a CAPA de cada um — é ela que o site e o catálogo mostram primeiro, e
+   enquanto não é tratada sai a original do Tokko, pesada. */
 let rodando = false;
 export async function tratarFotosPendentes(limite = 3) {
   if (rodando) return { tratadas: 0, falhas: 0 };
@@ -75,7 +79,8 @@ export async function tratarFotosPendentes(limite = 3) {
   let tratadas = 0, falhas = 0;
   try {
     const linhas = db.prepare(`SELECT m.*, p.id AS pid FROM produto_midias m JOIN produtos p ON p.id = m.produto_id
-      WHERE m.tipo = 'foto' AND m.tratada_em IS NULL ORDER BY m.created_at DESC LIMIT ?`).all(limite);
+      WHERE m.tipo = 'foto' AND m.tratada_em IS NULL
+      ORDER BY (p.status IN ('ativo','reservado')) DESC, (m.ordem = 0) DESC, m.created_at DESC LIMIT ?`).all(limite);
     for (const m of linhas) {
       try {
         const buffer = m.chave ? await bytesDoArquivo(m.chave).catch(() => bytesParaBaixar(m.url)) : await bytesParaBaixar(m.url);

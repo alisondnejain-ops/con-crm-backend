@@ -11422,7 +11422,7 @@ function FichaVenda({lead,onSalvar,lado,aoAbrir,acoes,inicioAberto=false}){
       produto_id:v&&v.produto_id||"",unidade_id:v&&v.unidade_id||""});
   },[lead.id]);
   // Catálogo e unidades (CETRO 13.3): a venda aponta o imóvel e a unidade de verdade.
-  useEffect(()=>{ if(!aberto||interna||!acoes||!acoes.produtos) return; acoes.produtos({}).then(r=>setProdutos(Array.isArray(r)?r:[])).catch(()=>{}); },[aberto]);
+  useEffect(()=>{ if(!aberto||interna||!acoes||!acoes.produtos) return; acoes.produtos({leve:"1"}).then(r=>setProdutos(Array.isArray(r)?r:[])).catch(()=>{}); },[aberto]);
   useEffect(()=>{ setUnidades([]); const p=produtos.find(x=>x.id===f.produto_id); if(!p||!p.unidades_resumo||!acoes) return;
     acoes.unidadesProduto(p.id).then(r=>setUnidades((r.unidades||[]).filter(u=>u.status!=="vendido"||u.id===f.unidade_id))).catch(()=>{}); },[f.produto_id,produtos.length]);
 
@@ -12485,7 +12485,7 @@ function TarefasDoLead({lead,acoes,isMobile,abrirCom,embutido=false,extra}){
   useEffect(()=>{ setAbrindo(false); setTitulo(""); setQuando(""); setErro(""); setProdutoId(""); setDono(""); },[lead.id]);
   // O catálogo e a equipe só são buscados quando o formulário abre.
   useEffect(()=>{ if(!abrindo) return;
-    if(imoveis===null&&acoes.produtos) acoes.produtos({}).then(r=>setImoveis((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(p=>p.status!=="recusado"))).catch(()=>setImoveis([]));
+    if(imoveis===null&&acoes.produtos) acoes.produtos({leve:"1"}).then(r=>setImoveis((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(p=>p.status!=="recusado"))).catch(()=>setImoveis([]));
     if(pessoas===null&&acoes.equipe) acoes.equipe().then(r=>setPessoas((Array.isArray(r)?r:(r&&r.users)||[]).filter(u=>u.status==="ativo"&&!u.master))).catch(()=>setPessoas([]));
   },[abrindo]);
 
@@ -13555,7 +13555,7 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
   const [imoveisF,setImoveisF]=useState(()=>new Set(can0.imoveis||[]));
   const [catalogo,setCatalogo]=useState([]);
   useEffect(()=>{ if(!acoes||!acoes.produtos) return; let vivo=true;
-    acoes.produtos({}).then(r=>vivo&&setCatalogo((r.produtos||r||[]).filter(p=>p.status!=="recusado"))).catch(()=>{});
+    acoes.produtos({leve:"1"}).then(r=>vivo&&setCatalogo((r.produtos||r||[]).filter(p=>p.status!=="recusado"))).catch(()=>{});
     return()=>{vivo=false;}; },[]);
   const [fallback,setFallback]=useState(inicial.fallback||"");
   const [tempoAcao,setTempoAcao]=useState(inicial.tempo_acao||"proximo");
@@ -15838,7 +15838,7 @@ function ImoveisEPropostas({lead,acoes,isMobile}){
   const [f,setF]=useState({});
   useEffect(()=>{ setD(null); setAbre(""); acoes.imoveisDoLead(lead.id).then(setD).catch(e=>setErro(e.message)); },[lead.id]);
   useEffect(()=>{ if(!abre||catalogo) return;
-    acoes.produtos({}).then(r=>setCatalogo((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(p=>p.status!=="recusado"))).catch(()=>setCatalogo([])); },[abre]);
+    acoes.produtos({leve:"1"}).then(r=>setCatalogo((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(p=>p.status!=="recusado"))).catch(()=>setCatalogo([])); },[abre]);
   const roda=async(fn)=>{ setOcupado(true); setErro("");
     try{ const r=await fn(); if(r&&r.imoveis) setD(r); return true; }catch(e){ setErro(e.message); return false; }finally{ setOcupado(false); } };
   const campo={fontSize:isMobile?16:12.5,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"8px 10px",color:C.ink,outline:"none",minWidth:0};
@@ -15920,7 +15920,7 @@ function ImovelDeInteresse({lead,acoes}){
   useEffect(()=>{ setErro(""); setEstado(""); },[lead.id]);
   useEffect(()=>{ if(estado!=="salvo") return; const t=setTimeout(()=>setEstado(""),1600); return()=>clearTimeout(t); },[estado]);
   const carregar=()=>{ if(produtos) return;
-    acoes.produtos({}).then(r=>setProdutos((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(x=>x.status!=="recusado"))).catch(e=>setErro(e.message)); };
+    acoes.produtos({leve:"1"}).then(r=>setProdutos((Array.isArray(r)?r:(r&&r.produtos)||[]).filter(x=>x.status!=="recusado"))).catch(e=>setErro(e.message)); };
   const escolher=async(id)=>{ setErro(""); setEstado("salvando");
     try{ await acoes.definirInteresse(lead.id,id||null); setEstado("salvo"); }catch(e){ setEstado(""); setErro(e.message); } };
   const p=lead.produto;
@@ -18234,7 +18234,7 @@ function SimuladorCalculado({lead,acoes,isMobile,aoGravar}){
   const [pr,setPr]=useState({preco:"",entrada:"",subsidio:"",prazo_meses:"360",juros_aa:"10",renda:"",sistema:"sac",moeda:"BRL"});
   const [la,setLa]=useState({preco:"",moeda:"BRL",durante:"",apos:"",c:{}});
   const [res,setRes]=useState(null); const [erro,setErro]=useState(""); const [gravando,setGravando]=useState(false); const [ok,setOk]=useState("");
-  useEffect(()=>{acoes.produtos({disponivel:"1"}).then(r=>setProdutos(Array.isArray(r)?r:[])).catch(()=>{});},[]);
+  useEffect(()=>{acoes.produtos({disponivel:"1",leve:"1"}).then(r=>setProdutos(Array.isArray(r)?r:[])).catch(()=>{});},[]);
   useEffect(()=>{setUnidades([]);setUnidadeId(""); if(!produtoId) return;
     const p=produtos.find(x=>x.id===produtoId); if(!p) return;
     if(p.unidades_resumo) acoes.unidadesProduto(p.id).then(r=>setUnidades((r.unidades||[]).filter(u=>u.status==="disponivel"))).catch(()=>{});
@@ -20080,8 +20080,10 @@ function EnviarImovel({lead,acoes,isMobile,aoFechar}){
       acoes.unidadesProduto(sel.id).then(r=>setUnidades((r.unidades||[]).filter(u=>u.status==="disponivel"))).catch(()=>setUnidades([]));
   },[sel&&sel.id]);
 
+  // A lista vem leve (só a capa); ao escolher, busca a ficha com todas as fotos.
+  const escolherImovel=async(p)=>{ setSel(p); try{ const cheio=await acoes.produto(p.id); setSel(x=>x&&x.id===p.id?cheio:x); }catch(e){ setErro(e.message); } };
   useEffect(()=>{let vivo=true;
-    const t=setTimeout(()=>acoes.produtos({status:"ativo",q:busca}).then(r=>vivo&&setLista(r)).catch(e=>vivo&&setErro(e.message)),300);
+    const t=setTimeout(()=>acoes.produtos({status:"ativo",q:busca,leve:"1"}).then(r=>vivo&&setLista(r)).catch(e=>vivo&&setErro(e.message)),300);
     return()=>{vivo=false;clearTimeout(t);};},[busca]);
 
   async function enviar(){
@@ -20121,7 +20123,7 @@ function EnviarImovel({lead,acoes,isMobile,aoFechar}){
         {lista===null&&<div style={{color:C.faint,fontSize:13,padding:16,textAlign:"center"}}>Carregando…</div>}
         {lista&&lista.length===0&&<div style={{color:C.faint,fontSize:13,padding:16,textAlign:"center"}}>Nenhum imóvel disponível com esse termo.</div>}
         {(lista||[]).map(p=>{const capa=(p.midias||[]).find(m=>m.tipo==="foto");
-          return <button key={p.id} onClick={()=>setSel(p)} style={{width:"100%",textAlign:"left",display:"flex",gap:10,alignItems:"center",padding:9,marginBottom:6,borderRadius:11,cursor:"pointer",
+          return <button key={p.id} onClick={()=>escolherImovel(p)} style={{width:"100%",textAlign:"left",display:"flex",gap:10,alignItems:"center",padding:9,marginBottom:6,borderRadius:11,cursor:"pointer",
             border:`1px solid ${sel&&sel.id===p.id?C.green:C.line}`,background:sel&&sel.id===p.id?C.greenSoft:C.card}}>
             <div style={{width:52,height:52,borderRadius:10,background:C.surface,flexShrink:0,overflow:"hidden",display:"flex",alignItems:"center",justifyContent:"center"}}>
               {capa?<img src={capa.miniatura||capa.url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<Icon n="pin" size={17} color={C.faint}/>}
@@ -20131,7 +20133,7 @@ function EnviarImovel({lead,acoes,isMobile,aoFechar}){
               <div style={{color:C.faint,fontSize:11.5}}>{[p.bairro,p.cidade].filter(Boolean).join(" · ")}</div>
               <div style={{color:C.greenDeep,fontFamily:MONO,fontSize:12.5,fontWeight:700}}>{p.valor?fmtMoeda(p.valor):"a combinar"}</div>
             </div>
-            <span style={{color:C.faint,fontSize:10.5,flexShrink:0}}>{(p.midias||[]).filter(m=>m.tipo==="foto").length} foto(s)</span>
+            <span style={{color:C.faint,fontSize:10.5,flexShrink:0}}>{p.fotos_total??(p.midias||[]).filter(m=>m.tipo==="foto").length} foto(s)</span>
           </button>;})}
       </div>
 
@@ -20350,12 +20352,16 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   useEffect(()=>{acoes.produtoOpcoes().then(setOpcoes).catch(()=>{});},[recarga]);
   useEffect(()=>{
     let vivo=true;
-    const params={}; Object.entries(f).forEach(([k,v])=>{if(v)params[k]=v;});
+    const params={leve:"1"}; Object.entries(f).forEach(([k,v])=>{if(v)params[k]=v;});
     acoes.produtos(params).then(r=>vivo&&setLista(r)).catch(e=>vivo&&setErro(e.message));
     return()=>{vivo=false;};
   },[f.q,f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,recarga]);
 
   const atualizar=()=>setRecarga(r=>r+1);
+  // Desenha 60 cartões por vez (catálogo de milhares de imóveis travava a tela); filtro novo volta ao começo.
+  const [limiteCat,maisCat]=usarLimite(60,lista);
+  // A lista vem leve (só a capa): abrir busca a ficha inteira, com todas as fotos.
+  const abrirImovel=async(p)=>{ setAberto(p); try{ const cheio=await acoes.produto(p.id); setAberto(a=>a&&a.id===p.id?cheio:a); }catch(e){ setErro(e.message); } };
   const decidir=async(p,status)=>{ setErro("");
     try{ await acoes.situacaoProduto(p.id,status); atualizar(); }catch(e){ setErro(e.message); } };
   const apagar=async(p)=>{ setErro("");
@@ -20442,10 +20448,10 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
       </div>}
 
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(auto-fill,minmax(300px,1fr))",gap:18}}>
-        {(lista||[]).map(p=>{const capa=(p.midias||[]).find(m=>m.tipo==="foto"),s=SITUACAO_PRODUTO[p.status]||SITUACAO_PRODUTO.ativo;
+        {(lista||[]).slice(0,limiteCat).map(p=>{const capa=(p.midias||[]).find(m=>m.tipo==="foto"),s=SITUACAO_PRODUTO[p.status]||SITUACAO_PRODUTO.ativo;
           const tipoTxt=(CATEGORIAS_IMOVEL[p.categoria]||(p.tipo==="casa"?"Casa":"Terreno"))+(p.estagio?` · ${ESTAGIOS_IMOVEL[p.estagio]}`:"");
           const pg=p.pagamentos||[], seloPg=pg.includes("mcmv")?"MCMV":p.programa_local||(pg.includes("financiamento")?"Financia":null);
-          return <article key={p.id} onClick={()=>setAberto(p)} style={{textAlign:"left",background:"#fff",border:"1px solid #e0e7db",borderRadius:14,boxShadow:SOMBRA,overflow:"hidden",cursor:"pointer",display:"flex",flexDirection:"column"}}>
+          return <article key={p.id} onClick={()=>abrirImovel(p)} style={{textAlign:"left",background:"#fff",border:"1px solid #e0e7db",borderRadius:14,boxShadow:SOMBRA,overflow:"hidden",cursor:"pointer",display:"flex",flexDirection:"column"}}>
             <div style={{height:165,background:C.surface,display:"flex",alignItems:"center",justifyContent:"center",position:"relative"}}>
               {capa?<img src={capa.miniatura||capa.url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>
                    :<Icon n={p.tipo==="casa"?"grid":"pin"} size={30} color={C.faint}/>}
@@ -20470,6 +20476,7 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
             </div>
           </article>;})}
       </div>
+      {lista&&<div style={{textAlign:"center",marginTop:8}}><MostrarMais total={lista.length} mostrando={limiteCat} aoClicar={maisCat} passo={60}/></div>}
     </div>
   </div>;
 }
@@ -24065,7 +24072,7 @@ function FichasDeProduto({acoes,isMobile,cartao}){
   const [edit,setEdit]=useState(null);
   const [erro,setErro]=useState("");
   const carregar=()=>acoes.fichasIA().then(d=>setLista(d.fichas||[])).catch(e=>{setLista([]);setErro(e.message);});
-  useEffect(()=>{ carregar(); acoes.produtos({}).then(d=>setImoveis(Array.isArray(d)?d:(d.produtos||[]))).catch(()=>{}); },[]);
+  useEffect(()=>{ carregar(); acoes.produtos({leve:"1"}).then(d=>setImoveis(Array.isArray(d)?d:(d.produtos||[]))).catch(()=>{}); },[]);
   async function salvar(){
     setErro("");
     try{ if(edit.id) await acoes.editarFichaIA(edit.id,{nome:edit.nome,texto:edit.texto,produto_id:edit.produto_id||null});

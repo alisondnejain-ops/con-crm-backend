@@ -2521,6 +2521,8 @@ if (!db.prepare("PRAGMA table_info(catracas)").all().some(c => c.name === "ia_pr
     ["tratada_em", "INTEGER"], ["tratamento_erro", "TEXT"]])
     if (!cols.includes(c)) db.exec(`ALTER TABLE produto_midias ADD COLUMN ${c} ${ddl}`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_midias_url ON produto_midias(url)");
+  // A fila do tratamento procura só as fotos ainda não tratadas (02/12/2026).
+  db.exec("CREATE INDEX IF NOT EXISTS idx_midias_pendentes ON produto_midias(produto_id) WHERE tipo = 'foto' AND tratada_em IS NULL");
 }
 
 /* CONTEÚDO INSTITUCIONAL DO SITE (12/10/2026, modelo Institucional do
