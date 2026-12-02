@@ -554,3 +554,27 @@ export async function apagarNoR2(chave) {
   const cliente = await s3();
   await cliente.send(new DeleteObjectCommand({ Bucket: R2.bucket, Key: chave }));
 }
+
+/* PASSAR UM ARQUIVO DO DISCO PARA O R2, COM A MESMA CHAVE (02/12/2026,
+   pedido do Ali depois de o endereço público do R2 voltar a abrir). Enquanto
+   ele não abria, `salvar()` gravou fotos no disco da hospedagem — o mesmo
+   volume do banco. Aqui o arquivo sobe para o R2 com a MESMA chave (só o
+   endereço muda), e só quando o endereço público do R2 está abrindo: subir
+   para um endereço que ninguém abre trocaria uma foto que funciona por uma
+   quebrada. Não apaga o arquivo local — quem chama apaga DEPOIS de gravar o
+   endereço novo no banco. Devolve null quando não há o que passar. */
+const MIME_DA_EXTENSAO = Object.fromEntries(Object.entries(EXTENSOES_RECEBIDAS).map(([m, e]) => [e, m]));
+MIME_DA_EXTENSAO[".jpeg"] = "image/jpeg";
+export const r2Abrindo = () => usandoR2() && estadoPublicoR2?.ok === true;
+export async function passarParaR2(chave) {
+  if (!chave || !r2Abrindo()) return null;
+  const base = path.resolve(PASTA), local = path.resolve(base, chave);
+  if (!local.startsWith(base + path.sep) || !existsSync(local)) return null;
+  const buffer = await readFile(local);
+  await enviarAoR2(chave, buffer, MIME_DA_EXTENSAO[path.extname(chave).toLowerCase()] || "application/octet-stream");
+  return { url: `${R2.publico}/${chave}`, bytes: buffer.length };
+}
+export async function apagarDoDisco(chave) {
+  const base = path.resolve(PASTA), local = path.resolve(base, chave || "");
+  if (chave && local.startsWith(base + path.sep) && existsSync(local)) await unlink(local).catch(() => {});
+}

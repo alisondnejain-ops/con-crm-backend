@@ -15,7 +15,7 @@ import { emPortugues } from "../services/backup.js";
 import { cofreLigado } from "../services/cofre.js";
 import { situacaoDosTokens } from "../services/segredo-whatsapp.js";
 import { ffmpegConfigurado } from "../services/video.js";
-import { fotosPendentes } from "../services/fotos-imovel.js";
+import { fotosPendentes, fotosNoDisco } from "../services/fotos-imovel.js";
 
 const r = Router();
 // Quando este processo subiu — a lista de webhooks abaixo só vale a partir daqui.
@@ -181,6 +181,8 @@ r.get("/integracoes", async (_req, res) => {
     tratamento_fotos: master ? {
       pendentes: fotosPendentes(),
       com_erro: db.prepare("SELECT COUNT(*) n FROM produto_midias WHERE tipo='foto' AND tratamento_erro IS NOT NULL").get().n,
+      // Fotos/vídeos de imóvel ainda no disco da hospedagem (sobem sozinhos para o R2).
+      no_disco: fotosNoDisco(),
     } : { ligado: true },
     // Última tentativa de citar uma mensagem: o que foi mandado e o que voltou.
     // A citação falha calada, então é aqui que se descobre o motivo.

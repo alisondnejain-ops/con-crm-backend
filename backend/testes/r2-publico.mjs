@@ -94,6 +94,18 @@ assert.deepEqual(await storage.bytesParaBaixar(r1.url), audio);
 await storage.apagar(r1.chave);
 assert.equal((await fetch(r1.url)).status, 404);
 
+console.log("3b. Foto de imóvel gravada no disco enquanto o R2 não abre: a passagem espera");
+const { default: db } = await import("../src/db.js");
+const fi = await import("../src/services/fotos-imovel.js");
+const fOrig = await storage.salvar({ buffer: Buffer.from("jpeg-original"), mime: "image/jpeg", prefixo: "produtos/p1" });
+const fVar = await storage.salvar({ buffer: Buffer.from("webp-480"), mime: "image/webp", prefixo: "produtos/p1/v" });
+assert.ok(fOrig.url.includes("/arquivos/") && fVar.url.includes("/arquivos/"));
+db.prepare("INSERT INTO produtos (id,org_id,tipo,titulo,created_at) VALUES ('p1','o1','casa','Casa teste',?)").run(Date.now());
+db.prepare("INSERT INTO produto_midias (id,produto_id,tipo,url,chave,ordem,created_at,variantes) VALUES ('m1','p1','foto',?,?,0,?,?)")
+  .run(fOrig.url, fOrig.chave, Date.now(), JSON.stringify([{ l: 480, url: fVar.url, chave: fVar.chave }]));
+assert.deepEqual(await fi.passarFotosParaR2(), { passadas: 0, falhas: 0 });
+assert.equal(fi.fotosNoDisco(), 1);
+
 console.log("4. Arrumado o endereço público, a próxima conferência volta para o R2");
 publicoAberto = true;
 await storage.conferirPublicoR2();
@@ -108,5 +120,18 @@ const doR2 = await fetch(r2.url);
 assert.equal(doR2.status, 200);
 assert.equal(doR2.headers.get("content-type"), "audio/ogg");
 
-console.log("\nOK — 5 casos.");
+console.log("6. Com o R2 abrindo, a foto e a versão leve sobem com a mesma chave e saem do disco");
+const r6 = await fi.passarFotosParaR2();
+assert.deepEqual(r6, { passadas: 1, falhas: 0 });
+const m1 = db.prepare("SELECT url, chave, variantes FROM produto_midias WHERE id='m1'").get();
+assert.equal(m1.url, `http://127.0.0.1:4683/${fOrig.chave}`); assert.equal(m1.chave, fOrig.chave);
+assert.equal(JSON.parse(m1.variantes)[0].url, `http://127.0.0.1:4683/${fVar.chave}`);
+assert.equal((await fetch(m1.url)).status, 200);
+assert.equal(guardados.get(fVar.chave).tipo, "image/webp");
+assert.ok(!fs.existsSync(path.join(process.env.UPLOAD_DIR, fOrig.chave)), "saiu do disco");
+assert.ok(!fs.existsSync(path.join(process.env.UPLOAD_DIR, fVar.chave)), "a versão leve saiu do disco");
+assert.equal(fi.fotosNoDisco(), 0);
+assert.deepEqual(await fi.passarFotosParaR2(), { passadas: 0, falhas: 0 });
+
+console.log("\nOK — 6 casos.");
 process.exit(0);

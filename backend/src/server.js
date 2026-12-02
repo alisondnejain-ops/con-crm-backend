@@ -67,7 +67,7 @@ import { processarDisparos } from "./services/disparo.js";
 import { processarRedes } from "./services/redes.js";
 import { garantirWebhooksEmTodas } from "./services/webhook-uazapi.js";
 import { conferirDominiosPendentes } from "./services/site.js";
-import { tratarFotosPendentes } from "./services/fotos-imovel.js";
+import { tratarFotosPendentes, passarFotosParaR2 } from "./services/fotos-imovel.js";
 
 const app = express();
 
@@ -589,6 +589,8 @@ app.listen(PORT, () => {
   if (process.env.FOTOS_AGENDADOR !== "0") {
     const porRodada = Math.min(30, Math.max(1, Number(process.env.FOTOS_POR_RODADA) || 10));
     setInterval(() => tratarFotosPendentes(porRodada).catch(e => console.error("[fotos] tratamento:", e.message)), 20000);
+    // As que ficaram no disco enquanto o R2 não abria sobem para o R2 (02/12/2026).
+    setInterval(() => passarFotosParaR2(20).catch(e => console.error("[fotos] passagem ao R2:", e.message)), 20000);
   }
   /* MENSAGENS AGENDADAS NA CONVERSA (28/10/2026, services/agendadas.js).
      `AGENDADAS_AGENDADOR=0` desliga (os testes chamam a função direto). */
