@@ -579,10 +579,17 @@ app.listen(PORT, () => {
   if (process.env.SITE_DOMINIO_AGENDADOR !== "0")
     setInterval(() => conferirDominiosPendentes().catch(e => console.error("[site] conferência:", e.message)), 15 * 60000);
   /* FOTOS ANTIGAS DOS IMÓVEIS (12/10/2026): as que entraram antes do
-     tratamento automático são tratadas aos poucos — três a cada 20 segundos,
-     uma por vez — até acabar. `FOTOS_AGENDADOR=0` desliga. */
-  if (process.env.FOTOS_AGENDADOR !== "0")
-    setInterval(() => tratarFotosPendentes(3).catch(e => console.error("[fotos] tratamento:", e.message)), 20000);
+     tratamento automático são tratadas aos poucos, uma por vez, até acabar.
+     Eram três a cada 20 s; com as 38 mil fotos da Chiabai (02/12/2026) isso
+     dava três dias, e enquanto a foto não é copiada o site mostra a original
+     do Tokko (pesada, e some se a conta de lá for encerrada). Cada foto leva
+     ~1 s de processamento fora da linha principal do Node, então dez a cada
+     20 s ocupa metade de um núcleo e não trava o atendimento.
+     `FOTOS_POR_RODADA` ajusta (1 a 30); `FOTOS_AGENDADOR=0` desliga. */
+  if (process.env.FOTOS_AGENDADOR !== "0") {
+    const porRodada = Math.min(30, Math.max(1, Number(process.env.FOTOS_POR_RODADA) || 10));
+    setInterval(() => tratarFotosPendentes(porRodada).catch(e => console.error("[fotos] tratamento:", e.message)), 20000);
+  }
   /* MENSAGENS AGENDADAS NA CONVERSA (28/10/2026, services/agendadas.js).
      `AGENDADAS_AGENDADOR=0` desliga (os testes chamam a função direto). */
   if (process.env.AGENDADAS_AGENDADOR !== "0")
