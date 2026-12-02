@@ -20333,7 +20333,7 @@ function UnidadesSoLeitura({produtoId,acoes}){
 function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   // Mesmo caso das conversas: filtro escolhido é trabalho da pessoa, e voltar
   // do segundo plano não pode desfazê-lo.
-  const [f,setF]=usarEscolha("imoveis.filtros",{q:"",tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:""});
+  const [f,setF]=usarEscolha("imoveis.filtros",{q:"",tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:"",captador:""});
   const [busca,setBusca]=usarEscolha("imoveis.busca","");
   const [lista,setLista]=useState(null);
   const [opcoes,setOpcoes]=useState({cidades:[],bairros:[]});
@@ -20346,16 +20346,18 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   const [importando,setImportando]=useState(false);
   const gestor=podeGerir(session);
   // A busca não conta: ela fica sempre à vista, fora do bloco recolhível.
-  const filtrosAtivos=[f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel].filter(Boolean).length;
+  const filtrosAtivos=[f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,f.captador].filter(Boolean).length;
 
   useEffect(()=>{const t=setTimeout(()=>setF(p=>({...p,q:busca})),350);return()=>clearTimeout(t);},[busca]);
   useEffect(()=>{acoes.produtoOpcoes().then(setOpcoes).catch(()=>{});},[recarga]);
   useEffect(()=>{
     let vivo=true;
     const params={leve:"1"}; Object.entries(f).forEach(([k,v])=>{if(v)params[k]=v;});
+    // Captador com conta vai pelo id; importado sem par na equipe, pelo nome ("nome:Fulano").
+    if(f.captador){ delete params.captador; if(f.captador.startsWith("nome:")) params.captador_nome=f.captador.slice(5); else params.captador=f.captador; }
     acoes.produtos(params).then(r=>vivo&&setLista(r)).catch(e=>vivo&&setErro(e.message));
     return()=>{vivo=false;};
-  },[f.q,f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,recarga]);
+  },[f.q,f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,f.captador,recarga]);
 
   const atualizar=()=>setRecarga(r=>r+1);
   // Desenha 60 cartões por vez (catálogo de milhares de imóveis travava a tela); filtro novo volta ao começo.
@@ -20417,11 +20419,15 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
         <select value={f.finalidade} onChange={e=>setF({...f,finalidade:e.target.value})} style={selAtivo(f.finalidade)} aria-label="Finalidade">
           <option value="">Venda e locação</option><option value="venda">Venda</option><option value="aluguel">Locação</option>
         </select>
+        {(opcoes.captadores||[]).length>0&&<select value={f.captador||""} onChange={e=>setF({...f,captador:e.target.value})} style={selAtivo(f.captador)} aria-label="Captador">
+          <option value="">Todos os captadores</option>
+          {opcoes.captadores.map(c=>{const v=c.id||("nome:"+c.nome);return <option key={v} value={v}>{c.nome} ({c.total})</option>;})}
+        </select>}
         <button onClick={()=>setFiltrosAbertos(a=>!a)} style={{...BOTAO_SECUNDARIO,padding:"8px 12px",fontSize:11.5,...(maisAtivos?{background:C.greenSoft,borderColor:C.green+"66",color:C.greenDeep}:{})}}>
           <Icon n="sliders" size={13}/>Mais filtros
           {maisAtivos>0&&<span style={{minWidth:17,height:17,padding:"0 5px",borderRadius:999,background:C.green,color:"#fff",fontSize:10.5,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center"}}>{maisAtivos}</span>}
         </button>
-        {filtrosAtivos>0&&<button onClick={()=>setF({...f,tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:""})}
+        {filtrosAtivos>0&&<button onClick={()=>setF({...f,tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:"",captador:""})}
           style={{border:"none",background:"transparent",color:C.faint,fontSize:11.5,cursor:"pointer",textDecoration:"underline"}}>limpar filtros</button>}
       </div>
       {filtrosAbertos&&<div style={{display:"flex",gap:8,flexWrap:"wrap",background:C.card,border:"1px solid #e0e7db",borderRadius:14,padding:12,marginBottom:18}}>

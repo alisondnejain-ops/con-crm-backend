@@ -165,13 +165,16 @@ r.get("/", (req, res) => {
   // links salvos por alguém antes da mudança.
   else if (morar_bem === "1") where.push("(p.modalidade = 'Morar Bem PE' OR p.morar_bem = 1)");
   if (captador) { where.push("p.captador_id = ?"); args.push(captador); }
+  // Captador sem conta na equipe (imóvel importado do Tokko): só o nome.
+  else if (req.query.captador_nome) { where.push("p.captador_id IS NULL AND p.captador_nome = ?"); args.push(String(req.query.captador_nome)); }
   // Busca livre: cobre título, bairro, cidade, endereço e construtora de uma vez.
   if (q) {
     where.push("(p.titulo LIKE ? OR p.bairro LIKE ? OR p.cidade LIKE ? OR p.endereco LIKE ? OR p.construtor LIKE ? OR p.referencia LIKE ?)");
     for (let i = 0; i < 6; i++) args.push(`%${q}%`);
   }
 
-  const rows = db.prepare(`SELECT p.* FROM produtos p WHERE ${where.join(" AND ")} ORDER BY p.created_at DESC`).all(...args);
+  const rows = db.prepare(`SELECT p.* FROM produtos p WHERE ${where.join(" AND ")}
+    ORDER BY CASE p.status WHEN 'ativo' THEN 0 WHEN 'reservado' THEN 1 WHEN 'aguardando_aprovacao' THEN 2 ELSE 3 END, p.created_at DESC`).all(...args);
   /* `?leve=1` (02/12/2026, catálogo da Chiabai com 2.335 imóveis): a lista
      levava TODAS as fotos de cada imóvel (17 MB para o gestor). Leve, cada
      item leva só a capa e o primeiro vídeo, mais `fotos_total`, e sem a
@@ -191,8 +194,22 @@ r.get("/opcoes", (req, res) => {
     .all(req.user.org_id).map(x => x.v);
   const padrao = db.prepare("SELECT comissao_corretor_pct c FROM orgs WHERE id=?").get(req.user.org_id)?.c ?? null;
   res.json({ cidades: lista("cidade"), bairros: lista("bairro"), comissao_corretor_padrao: padrao, armazenamento: modoArmazenamento(),
-    categorias: CATEGORIAS, estagios: ESTAGIOS, moedas: MOEDAS });
+    categorias: CATEGORIAS, estagios: ESTAGIOS, moedas: MOEDAS, captadores: captadoresDoCatalogo(req.user) });
 });
+
+/* Quem captou os imóveis do catálogo, para o filtro "Captador". Com conta na
+   equipe vai pelo id; importado sem par na equipe, pelo nome. O corretor só
+   conta os imóveis que ele enxerga no catálogo. */
+function captadoresDoCatalogo(user) {
+  const sup = supervisiona(user);
+  const rows = db.prepare(`SELECT captador_id id, captador_nome nome, COUNT(*) total FROM produtos
+    WHERE org_id=? AND (captador_id IS NOT NULL OR (captador_nome IS NOT NULL AND captador_nome <> ''))
+    ${sup ? "" : "AND (status IN ('ativo','reservado') OR created_by = ?)"}
+    GROUP BY COALESCE(captador_id, 'nome:' || captador_nome)`).all(...(sup ? [user.org_id] : [user.org_id, user.id]));
+  const nomes = new Map(db.prepare("SELECT id,name FROM users WHERE org_id=?").all(user.org_id).map(u => [u.id, u.name]));
+  return rows.map(r => ({ id: r.id || null, nome: (r.id && nomes.get(r.id)) || r.nome || "—", total: r.total }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
 
 /* A parte do corretor na comissão, padrão da conta. Só a gestão define: é
    regra de dinheiro da casa. Vazio tira a divisão (a tela mostra só o total). */
