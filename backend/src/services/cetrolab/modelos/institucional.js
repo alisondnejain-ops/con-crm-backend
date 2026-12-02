@@ -368,7 +368,7 @@ ${SCRIPT}
 
 /* A busca: o mesmo formulário na página inicial e na lista. Vai para a
    página inicial com `busca=1`, que é o que liga a lista. */
-function formBusca(ctx, f, cidades, bairros) {
+function formBusca(ctx, f, cidades, bairros, tipos = []) {
   const opc = (lista, sel, vazio) => `<option value="">${vazio}</option>` + lista.map(v => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
   const fin = f.finalidade || "venda";
   return `<form class="busca" method="get" action="${esc(inicio(ctx))}" role="search">
@@ -376,8 +376,7 @@ function formBusca(ctx, f, cidades, bairros) {
     <div class="campo seg-campo"><span class="rot">Quero</span><div class="seg">
       <label><input type="radio" name="finalidade" value="venda"${fin === "venda" ? " checked" : ""}><span>Comprar</span></label>
       <label><input type="radio" name="finalidade" value="aluguel"${fin === "aluguel" ? " checked" : ""}><span>Alugar</span></label></div></div>
-    <div class="campo"><label for="b-tipo">Tipo de imóvel</label><select id="b-tipo" name="tipo">
-      <option value="">Todos</option><option value="casa"${f.tipo === "casa" ? " selected" : ""}>Casa</option><option value="terreno"${f.tipo === "terreno" ? " selected" : ""}>Terreno</option></select></div>
+    <div class="campo"><label for="b-tipo">Tipo de imóvel</label><select id="b-tipo" name="tipo">${pecas.opcoesDeTipo(tipos, f.tipo)}</select></div>
     <div class="campo"><label for="b-cidade">Cidade</label><select id="b-cidade" name="cidade">${opc(cidades, f.cidade, "Todas")}</select></div>
     <div class="campo"><label for="b-bairro">Bairro</label><select id="b-bairro" name="bairro">${opc(bairros, f.bairro, "Todos")}</select></div>
     <div class="campo"><label for="b-quartos">Quartos</label><select id="b-quartos" name="quartos">
@@ -423,7 +422,7 @@ export function paginaPortal(ctx, query) {
     <details class="porcod"><summary>${icoCod}Buscar por código</summary>
       <form method="get" action="${esc(inicio(ctx))}">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}
         <input name="codigo" placeholder="Ex.: 3F2A9C" maxlength="6" aria-label="Código do imóvel" autocomplete="off"><button class="btn btn-marca" type="submit">Ir</button></form></details></div>
-  ${formBusca(ctx, f, todos.cidades, bairros)}
+  ${formBusca(ctx, f, todos.cidades, bairros, todos.tipos)}
 </div>
 <main class="wrap">
   ${venda.length ? `<section class="secao">${secaoTopo("Imóveis em destaque", link({ finalidade: "venda", busca: "1" }))}${carrossel(venda, i => cartao(ctx, i))}</section>` : ""}
@@ -464,7 +463,7 @@ function paginaLista(ctx, query, f, conteudo, bairros) {
     return inicio(ctx) + "?" + s.toString();
   };
   const titulo = f.codigo ? `Código ${f.codigo}` : f.lancamentos ? "Lançamentos" : f.finalidade === "aluguel" ? "Imóveis para alugar" : f.finalidade === "venda" ? "Imóveis à venda" : "Imóveis";
-  const corpo = `<div class="wrap" style="padding-top:22px" id="buscar">${formBusca(ctx, f, c.cidades, bairros)}</div>
+  const corpo = `<div class="wrap" style="padding-top:22px" id="buscar">${formBusca(ctx, f, c.cidades, bairros, c.tipos)}</div>
 <main class="wrap">
   <div class="lista-topo"><h1>${esc(titulo)}</h1><span>${c.total} ${c.total === 1 ? "imóvel encontrado" : "imóveis encontrados"}</span></div>
   ${c.itens.length ? `<div class="grade${f.lancamentos ? " lanc" : ""}">${c.itens.map(i => cartao(ctx, i)).join("")}</div>`

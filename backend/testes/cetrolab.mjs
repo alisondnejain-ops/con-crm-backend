@@ -207,7 +207,9 @@ try {
   assert.ok(idPv, "os cartões levam à página do imóvel da prévia");
   pv = await pagina(`/cetrolab/previa/chiabai/${idPv}/x`);
   assert.equal(pv.status, 200);
-  assert.ok(pv.html.includes("Quero visitar") && pv.html.includes("Fazer uma proposta"));
+  // Um botão de contato só (02/12/2026): os três pedidos levavam ao mesmo WhatsApp.
+  assert.ok(pv.html.includes("Tenho interesse neste imóvel"));
+  assert.ok(!pv.html.includes("Quero visitar") && !pv.html.includes("Fazer uma proposta"));
   assert.equal((await pagina("/cetrolab/previa/chiabai?busca=1&bairro=Santa%20Paula%20I")).status, 200);
   assert.equal((await pagina("/cetrolab/previa/nao-existe")).status, 404);
 

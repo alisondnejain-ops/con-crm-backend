@@ -15,7 +15,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { filtrosDe as filtrosReais, slugify } from "../site.js";
+import { filtrosDe as filtrosReais, slugify, TIPOS_SITE } from "../site.js";
 
 const POR_PAGINA = 24;
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +35,7 @@ function publicoDemo(x) {
 
 function fonteDe(lista, conteudo) {
   const itens = lista.map(publicoDemo);
-  const passa = (i, f) => (!f.finalidade || i.finalidade === f.finalidade) && (!f.tipo || i.tipo === f.tipo)
+  const passa = (i, f) => (!f.finalidade || i.finalidade === f.finalidade) && (!f.tipo || (i.categoria || i.tipo) === f.tipo)
     && (!f.cidade || i.lugar.cidade === f.cidade) && (!f.bairro || i.lugar.bairro === f.bairro)
     && (!f.quartos || (i.quartos || 0) >= f.quartos) && (!f.ate || (i.valor && i.valor <= f.ate))
     && (!f.codigo || i.codigo === f.codigo) && (!f.lancamentos || i.empreendimento);
@@ -46,7 +46,8 @@ function fonteDe(lista, conteudo) {
       const p = f.p || 1;
       return { total: achados.length, itens: achados.slice((p - 1) * POR_PAGINA, p * POR_PAGINA),
         cidades: [...new Set(itens.map(i => i.lugar.cidade).filter(Boolean))].sort(),
-        disponiveis: itens.length, paginas: Math.max(1, Math.ceil(achados.length / POR_PAGINA)) };
+        disponiveis: itens.length, paginas: Math.max(1, Math.ceil(achados.length / POR_PAGINA)),
+        tipos: Object.entries(TIPOS_SITE).map(([v, t]) => ({ v, t, n: itens.filter(i => (i.categoria || i.tipo) === v).length })).filter(x => x.n) };
     },
     bairrosDoCatalogo() {
       const m = new Map();
