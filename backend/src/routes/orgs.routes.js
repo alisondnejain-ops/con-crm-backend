@@ -953,7 +953,17 @@ r.patch("/:id", (req, res) => {
     if (outro) return res.status(409).json({ error: `O código ${codigo} já está em uso por outra imobiliária.` });
   }
 
-  db.prepare("UPDATE orgs SET name = ?, adm_code = ? WHERE id = ?").run(nome, codigo, org.id);
+  /* Teto de números de WhatsApp da conta (03/12/2026, pedido do Ali para a
+     Chiabai): conta a linha da casa e as pessoais. Só o master muda (este
+     roteador é soMaster); o cliente nunca grava o próprio teto. */
+  let limite = org.limite_canais;
+  if (req.body?.limite_canais != null) {
+    limite = Number(req.body.limite_canais);
+    if (!Number.isInteger(limite) || limite < 1 || limite > 200)
+      return res.status(400).json({ error: "Números de WhatsApp: informe de 1 a 200." });
+  }
+
+  db.prepare("UPDATE orgs SET name = ?, adm_code = ?, limite_canais = ? WHERE id = ?").run(nome, codigo, limite, org.id);
   res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
 });
 
