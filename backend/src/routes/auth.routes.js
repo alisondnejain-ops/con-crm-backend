@@ -219,7 +219,7 @@ r.post("/register", freioDeCadastro, async (req, res) => {
 
   // Sem função informada, assume corretor — é o caso da grande maioria.
   const role = papelDoFormulario(funcao || "corretor");
-  if (!role) return res.status(400).json({ error: "Escolha se você é corretor, atendente, gerente ou diretor." });
+  if (!role) return res.status(400).json({ error: "Escolha se você é corretor, atendente, gestor ou diretor." });
   const cargo = role === "adm" ? cargoDoFormulario(funcao) : null;
   const rotulo = rotuloDe({ role, cargo });
 
@@ -965,7 +965,7 @@ r.post("/users/:id/recusar", authRequired, roles("adm", "sdr"), (req, res) => {
 // Um atendente não pode criar nem alterar gestor — seria escalar o próprio poder.
 r.post("/users/:id/funcao", authRequired, roles("adm", "sdr"), (req, res) => {
   const novo = papelDoFormulario(req.body && req.body.funcao);
-  if (!novo) return res.status(400).json({ error: "Função inválida. Use corretor, atendente, gerente ou diretor." });
+  if (!novo) return res.status(400).json({ error: "Função inválida. Use corretor, atendente, gestor ou diretor." });
   const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(req.params.id, req.user.org_id);
   if (!u) return res.status(404).json({ error: "Usuário não encontrado" });
   const impedimento = podeMexer(req.user, u);
@@ -973,7 +973,7 @@ r.post("/users/:id/funcao", authRequired, roles("adm", "sdr"), (req, res) => {
   if (novo === "adm" && req.user.role !== "adm")
     return res.status(403).json({ error: "Só um gestor pode promover alguém a gestor." });
   const cargo = novo === "adm" ? cargoDoFormulario(req.body.funcao) : null;
-  if (novo === "adm" && !cargo && !ehDiretoria(req.user))
+  if (cargo === "diretor" && !ehDiretoria(req.user))
     return res.status(403).json({ error: "Só a diretoria pode promover alguém a diretor." });
   if (u.role === novo && (u.cargo || null) === cargo) return res.json({ ok: true, funcao: rotuloDe(u), sem_mudanca: true });
 
@@ -1110,8 +1110,8 @@ function publicUser(u) {
               quem a aplica, e uma segunda dedução no navegador seria uma
               segunda verdade sobre quem pode o quê. */
            gestor: u.role === "adm" || ehDonoAutonomo({ id: u.id, org_id: u.org_id }),
-           // Diretoria x gerência (04/12/2026): o que só a diretoria faz.
-           cargo: u.role === "adm" ? (u.cargo === "gerente" ? "gerente" : "diretor") : null,
+           // Diretor x gestor (04/12/2026): o que só a diretoria faz.
+           cargo: u.role === "adm" ? (u.cargo === "diretor" ? "diretor" : "gestor") : null,
            diretoria: ehDiretoria({ id: u.id, org_id: u.org_id }),
            // Permissões a mais que o gestor deu a este corretor (31/10/2026).
            permissoes: u.role === "corretor" ? permissoesDe(u.id) : [],

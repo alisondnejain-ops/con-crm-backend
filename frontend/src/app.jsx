@@ -88,7 +88,7 @@ let TOKEN=null;
    fio que alguém esquece. Vale a mesma solução do TOKEN: o ConCRM escreve,
    qualquer tela lê. */
 let TIPO_CONTA=null;
-/* Diretoria x gerência (04/12/2026): o ConCRM escreve, as telas leem para
+/* Diretor x gestor (04/12/2026): o ConCRM escreve, as telas leem para
    esconder o que só a diretoria faz. Quem decide é o servidor. */
 let DIRETORIA=false;
 /* O país padrão da conta (02/11/2026): é o que vem marcado de saída no
@@ -1678,7 +1678,7 @@ function toSession(u){
              silêncio, e o dono da conta abriria o CRM sem Configurações,
              Equipe, Conexão nem Assinatura, sem nenhum erro aparecer. */
           gestor:!!u.gestor,
-          // Diretoria x gerência (04/12/2026): o servidor decide; aqui só esconde botão.
+          // Diretor x gestor (04/12/2026): o servidor decide; aqui só esconde botão.
           cargo:u.cargo||null, diretoria:!!u.diretoria,
           // Permissões a mais que o gestor deu ao corretor (31/10/2026).
           permissoes:Array.isArray(u.permissoes)?u.permissoes:[],
@@ -20089,7 +20089,7 @@ function Recomendacao({leadId,acoes,onDirecionar,isMobile}){
   </div>;
 }
 
-const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="gerente"?"Gerente":"Diretor(a)"):r==="sdr"?"Atendente":"Corretor(a)";
+const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":"Corretor(a)";
 
 /* ===== ENVIAR IMÓVEL PARA O LEAD =====
    O corretor escolhe o produto e o que vai junto. A localização fica DESMARCADA
@@ -21977,8 +21977,8 @@ function DetalheProduto({produto:p,acoes,isMobile,supervisor,session,aoFechar,ao
    inclusive (PAPEIS em auth.js: quem entra vê conversa de cliente). */
 // Papel interno -> valor do formulário. Os dois nomes existem de propósito: o
 // banco herdou adm/sdr, e a equipe fala gestor/atendente.
-const PAPEL_PARA_FORM={corretor:"corretor",sdr:"atendente",adm:"diretor"};
-const formaDoPapel=(u)=>u.role==="adm"&&u.cargo==="gerente"?"gerente":(PAPEL_PARA_FORM[u.role]||"corretor");
+const PAPEL_PARA_FORM={corretor:"corretor",sdr:"atendente",adm:"gestor"};
+const formaDoPapel=(u)=>u.role==="adm"&&u.cargo==="diretor"?"diretor":(PAPEL_PARA_FORM[u.role]||"corretor");
 
 const SELO_STATUS={
   aguardando_aprovacao:{t:"Aguardando sua aprovação",c:"#8a6d1f",bg:C.amberSoft},
@@ -22233,7 +22233,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
 const FERRAMENTA_DO_MENU={dashboard:"painel",funil:"funil",atendimento:"funil",catraca:"catracas",imoveis:"imoveis",cetrolab:"cetrolab",
   plantao:"plantao",gestao:"relatorios",marketing:"marketing",base:"base",equipe:"equipe",config:"configuracoes"};
 const ESCOPOS_TEXTO={
-  "":["Padrão da função","Diretoria, gerência e atendente veem os leads da operação; corretor vê a carteira própria."],
+  "":["Padrão da função","Gestor e atendente veem os leads da operação; corretor vê a carteira própria."],
   proprio:["Carteira própria","Só os leads que estão no nome da pessoa."],
   equipe:["Leads da equipe","Os leads das pessoas das equipes autorizadas, mais os dela."],
   operacao:["Leads da operação","Todos os leads da imobiliária."],
@@ -22252,7 +22252,7 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
   if(!est||!cfg) return null;
   const nomeDe=(id)=>(est.pessoas.find(p=>p.id===id)||{}).name||"—";
   const nivelDe=(id)=>(est.niveis.find(n=>n.id===id)||{}).nome||"—";
-  const FUNCOES=[["diretor","Diretor",est.pessoas.filter(p=>formaDoPapel(p)==="diretor").map(p=>p.id)],["gerente","Gerente",est.pessoas.filter(p=>formaDoPapel(p)==="gerente").map(p=>p.id)],
+  const FUNCOES=[["diretor","Diretor",est.pessoas.filter(p=>formaDoPapel(p)==="diretor").map(p=>p.id)],["gestor","Gestor",est.pessoas.filter(p=>formaDoPapel(p)==="gestor").map(p=>p.id)],
     ["corretor","Corretor",est.pessoas.filter(p=>p.role==="corretor").map(p=>p.id)],
     ["atendente","Atendente",est.pessoas.filter(p=>p.role==="sdr").map(p=>p.id)]];
   const daFuncao=[...new Set((FUNCOES.find(f=>f[0]===funcao)||FUNCOES[0]||[,,[]])[2])];
@@ -22413,7 +22413,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
           style={{fontSize:isMobile?16:12,fontWeight:600,color:C.sub,background:C.surface,border:`1px solid ${C.line}`,borderRadius:10,padding:"7px 9px",outline:"none",cursor:"pointer"}}>
           <option value="corretor">Corretor(a)</option>
           <option value="atendente">Atendente</option>
-          {podeGerir(session)&&<option value="gerente">Gerente</option>}
+          {podeGerir(session)&&<option value="gestor">Gestor(a)</option>}
           {(ehDiretoria(session)||formaDoPapel(u)==="diretor")&&<option value="diretor">Diretor(a)</option>}
         </select>}
         {/* Esqueceu a senha: só o gestor gera, porque com este link se entra na
