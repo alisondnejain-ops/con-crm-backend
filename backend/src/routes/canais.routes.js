@@ -69,7 +69,8 @@ r.get("/", async (req, res) => {
     equipe: canaisDaOrg(orgId).map(enxuto),
     // Quem ainda pode ganhar uma linha — a lista que o gestor usa para liberar.
     podem: db.prepare(`SELECT u.id, u.name, u.role, u.canal_liberado FROM users u
-      WHERE u.org_id = ? AND u.status = 'ativo' AND u.role IN ('corretor','sdr')
+      WHERE u.org_id = ? AND u.status = 'ativo' AND u.role IN ('corretor','sdr','adm')
+        AND COALESCE(u.master, 0) = 0
         AND u.id NOT IN (SELECT COALESCE(user_id,'') FROM canais WHERE org_id = ? AND ativo = 1)
       ORDER BY u.name`).all(orgId, orgId),
   });

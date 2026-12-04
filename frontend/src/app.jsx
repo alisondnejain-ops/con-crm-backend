@@ -26542,7 +26542,7 @@ function NumerosDaEquipe({acoes,isMobile}){
           <Icon n={u.canal_liberado?"check":"userplus"} size={12}/>{first(u.name)}</button>)}
       </div>
       <div style={{color:C.faint,fontSize:11,marginTop:8,lineHeight:1.5}}>
-        Liberado, o corretor vê a opção em Minha conta e liga o número dele.
+        Liberado, a pessoa (corretor, atendente ou gestor) vê a opção em Minha conta e liga o número dela.
         Tirar a liberação <b>desliga a linha</b> e devolve as conversas dela para o número da imobiliária.
       </div>
     </React.Fragment>}
