@@ -17551,7 +17551,7 @@ function MinhaConta({session,acoes,isMobile,aoAtualizar,org,canais,reverCanais})
         <Avatar ini={session.ini} color={session.color} size={64} foto={session.avatar}/>
         <div style={{flex:1,minWidth:150}}>
           <div style={{color:C.ink,fontFamily:DISPLAY,fontSize:17,fontWeight:700}}>{session.name}</div>
-          <div style={{color:C.faint,fontSize:12.5}}>{session.funcao||roleParaTexto(session.role)}</div>
+          <div style={{color:C.faint,fontSize:12.5}}>{session.funcao||roleParaTexto(session.role,session.cargo)}</div>
           <div style={{display:"flex",gap:8,marginTop:9,flexWrap:"wrap"}}>
             <label style={{display:"inline-flex",alignItems:"center",gap:6,border:`1px solid ${C.line}`,background:C.surface,color:C.sub,borderRadius:10,padding:"7px 12px",fontSize:12.5,fontWeight:600,cursor:subindo?"default":"pointer"}}>
               <Icon n={subindo?"loader":"users"} size={13} spin={subindo}/>{subindo?"Enviando…":session.avatar?"Trocar foto":"Adicionar foto"}
@@ -21774,7 +21774,7 @@ function FormularioProduto({produto,pessoas,equipeToda,acoes,isMobile,aoFechar,s
             {rotulo("Quem captou")}
             <select value={f.captador_id||""} onChange={set("captador_id")} style={entrada}>
               <option value="">Eu mesmo</option>
-              {(equipeToda||pessoas).map(p=><option key={p.id} value={p.id}>{p.name}{p.role==="adm"?" (gestor)":p.role==="sdr"?" (atendente)":""}</option>)}
+              {(equipeToda||pessoas).map(p=><option key={p.id} value={p.id}>{p.name}{p.role==="corretor"?"":` (${roleParaTexto(p.role,p.cargo).toLowerCase()})`}</option>)}
             </select>
           </div>
           {!COM_UNIDADES_IMOVEL.has(f.categoria)&&<div style={grade(2)}>
@@ -22176,7 +22176,6 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
   if(!d) return null;
   const tipoNome={diretoria:"Diretoria",gerencia:"Gerência",subgerencia:"Subgerência",equipe:"Equipe",outro:"Outro"};
   const ent={fontSize:isMobile?16:13,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"7px 9px",color:C.ink,outline:"none"};
-  const papel={adm:"gestor(a)",sdr:"atendente",corretor:"corretor(a)"};
   const form=(v,set,salvar,cancelar)=><div style={{margin:"6px 0",padding:12,border:`1px solid ${C.line}`,borderRadius:12,background:"#fafcf8"}}><div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
     <input autoFocus aria-label="Nome do nível" value={v.nome} onChange={e=>set({...v,nome:e.target.value})} placeholder="Ex.: Gerência Petrolina" style={{...ent,flex:"1 1 180px"}}/>
     <select aria-label="Tipo do nível" value={v.tipo||""} onChange={e=>set({...v,tipo:e.target.value})} style={ent}><option value="">Tipo (opcional)</option>{d.tipos.map(t=><option key={t} value={t}>{tipoNome[t]}</option>)}</select>
@@ -22215,7 +22214,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
       {!verNiveis&&erro&&<div style={{color:C.hot,fontSize:12.5,marginBottom:6}}>{erro}</div>}
       <div style={{color:C.ink,fontSize:verNiveis?12.5:14,fontWeight:700,marginBottom:6,fontFamily:verNiveis?undefined:DISPLAY}}>{verNiveis?"Pessoas":"Nível e participação nos indicadores"}</div>
       {d.pessoas.map(p=><div key={p.id} style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",padding:"6px 0",borderTop:`1px solid ${C.line}`}}>
-        <span style={{flex:"1 1 160px",fontSize:13,color:C.ink}}>{p.name} <span style={{color:C.faint,fontSize:11.5}}>· {papel[p.role]||p.role}</span></span>
+        <span style={{flex:"1 1 160px",fontSize:13,color:C.ink}}>{p.name} <span style={{color:C.faint,fontSize:11.5}}>· {roleParaTexto(p.role,p.cargo)}</span></span>
         <select aria-label={`Nível de ${p.name}`} disabled={!ehGestor} value={p.nivel_id||""} onChange={e=>fazer(()=>api(`/estrutura/pessoas/${p.id}`,{method:"PATCH",body:{nivel_id:e.target.value||null}}))} style={ent}>
           <option value="">Sem nível</option>{d.niveis.map(n=><option key={n.id} value={n.id}>{n.nome}</option>)}</select>
         <select aria-label={`Indicadores de ${p.name}`} disabled={!ehGestor} value={p.participa_indicadores==null?"":String(p.participa_indicadores)} onChange={e=>fazer(()=>api(`/estrutura/pessoas/${p.id}`,{method:"PATCH",body:{participa_indicadores:e.target.value===""?null:e.target.value==="1"}}))} style={ent}>
@@ -26085,7 +26084,7 @@ function UsoDaIA({acoes,isMobile}){
             <Avatar ini={initials(p.nome)} color={COLORS[i%COLORS.length]} size={26}/>
             <div style={{flex:1,minWidth:100}}>
               <div style={{color:C.ink,fontSize:12.5,fontWeight:600}}>{p.nome}</div>
-              <div style={{color:C.faint,fontSize:10.5}}>{roleParaTexto(p.papel)} · último uso {fmtData(p.ultimo)}</div>
+              <div style={{color:C.faint,fontSize:10.5}}>{roleParaTexto(p.papel,p.cargo)} · último uso {fmtData(p.ultimo)}</div>
             </div>
             <div style={{textAlign:"right"}}>
               <div style={{fontFamily:MONO,color:C.ink,fontSize:13,fontWeight:700}}>{p.usos}</div>
@@ -27015,7 +27014,7 @@ function RelatorioParaReuniao({acoes,linha,dados,periodo,funil,org,isMobile,aoFe
           <div style={{color:C.greenDeep,fontFamily:DISPLAY,fontSize:isMobile?18:21,fontWeight:700,lineHeight:1.15}}>
             {linha.nome}</div>
           <div style={{color:C.sub,fontSize:12.5,marginTop:3}}>
-            {linha.papel==="sdr"?"Atendente (SDR)":"Corretor(a)"} · {org&&org.nome?org.nome:"a imobiliária"}</div>
+            {linha.papel==="sdr"?"Atendente (SDR)":roleParaTexto(linha.papel,linha.cargo)} · {org&&org.nome?org.nome:"a imobiliária"}</div>
           <div style={{color:C.faint,fontSize:11.5,marginTop:2}}>
             Período: <b style={{color:C.sub}}>{fmtData(dados.periodo.de)} a {fmtData(dados.periodo.ate)}</b></div>
         </div>
@@ -27496,7 +27495,7 @@ function Relatorios({acoes,session,pickable,isMobile,abrirConversa,org,embutido}
           <Avatar ini={initials(linha.nome)} color={COLORS[[...linha.id].reduce((s,c)=>s+c.charCodeAt(0),0)%COLORS.length]} size={46}/>
           <div style={{minWidth:0}}>
             <div style={{color:C.ink,fontFamily:DISPLAY,fontSize:isMobile?16:18,fontWeight:700}}>{linha.nome}</div>
-            <div style={{color:C.faint,fontSize:12}}>{linha.papel==="sdr"?"SDR":linha.papel==="adm"?"Gestão":"Corretor(a)"} · {fmtData(dados.periodo.de)} a {fmtData(dados.periodo.ate)}</div>
+            <div style={{color:C.faint,fontSize:12}}>{linha.papel==="sdr"?"SDR":roleParaTexto(linha.papel,linha.cargo)} · {fmtData(dados.periodo.de)} a {fmtData(dados.periodo.ate)}</div>
           </div>
           </div>
           {/* O relatório de reunião sai do lado do nome de quem ele descreve. */}
