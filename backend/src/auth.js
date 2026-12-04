@@ -483,30 +483,35 @@ export const podeVerLead = (user, lead) => {
 export const PAPEIS = {
   corretor: { rotulo: "Corretor(a)", precisaAprovacao: true },
   sdr:      { rotulo: "Atendente",   precisaAprovacao: true },
-  adm:      { rotulo: "Diretor(a)",  precisaAprovacao: true },
+  adm:      { rotulo: "Gestor(a)",   precisaAprovacao: true },
 };
-export const papelDoFormulario = (v) => ({ corretor: "corretor", atendente: "sdr", gestor: "adm", diretor: "adm", gerente: "adm" }[String(v || "").toLowerCase()]);
+export const papelDoFormulario = (v) => ({ corretor: "corretor", atendente: "sdr", gestor: "adm", diretor: "adm" }[String(v || "").toLowerCase()]);
 
-/* DIRETORIA x GERÊNCIA (04/12/2026, pedido do Ali). As duas são `adm` — o
-   papel que dezenas de rotas conferem continua o mesmo, e o gerente tem o
-   acesso de gestão de sempre. O `cargo` só tira do gerente o que é da
-   diretoria (`soDiretoria`). Nulo = diretoria: nenhum gestor de antes perde nada. */
-export const cargoDoFormulario = (v) => (String(v || "").toLowerCase() === "gerente" ? "gerente" : null);
-export const rotuloDe = (u) => (u && u.role === "adm" && u.cargo === "gerente") ? "Gerente" : (PAPEIS[u && u.role] || PAPEIS.corretor).rotulo;
+/* DIRETOR x GESTOR (04/12/2026, pedido do Ali). As quatro funções são
+   Diretor(a), Gestor(a), Corretor(a) e Atendente. Diretor e gestor são os dois
+   `adm` — o papel que dezenas de rotas conferem continua o mesmo; `cargo =
+   'diretor'` só dá ao diretor o que é da diretoria (`soDiretoria`). Nulo =
+   gestor, como sempre foi. Enquanto a conta não tem nenhum diretor ativo, o
+   gestor faz o que é da diretoria — senão a conta ficaria sem ninguém que
+   monte funil até alguém ser marcado como diretor. */
+export const cargoDoFormulario = (v) => (String(v || "").toLowerCase() === "diretor" ? "diretor" : null);
+export const rotuloDe = (u) => (u && u.role === "adm" && u.cargo === "diretor") ? "Diretor(a)" : (PAPEIS[u && u.role] || PAPEIS.corretor).rotulo;
 export function ehDiretoria(user) {
   if (!user || !user.id) return false;
-  const u = db.prepare("SELECT role, cargo, master FROM users WHERE id = ?").get(user.id);
+  const u = db.prepare("SELECT org_id, role, cargo, master FROM users WHERE id = ?").get(user.id);
   if (!u) return false;
-  if (u.master || (u.role === "adm" && u.cargo !== "gerente")) return true;
+  if (u.master || (u.role === "adm" && u.cargo === "diretor")) return true;
+  if (u.role === "adm") return !db.prepare(
+    "SELECT 1 FROM users WHERE org_id = ? AND role = 'adm' AND cargo = 'diretor' AND status = 'ativo' AND COALESCE(master,0) = 0").get(u.org_id);
   return ehDonoAutonomo(user);
 }
 export function soDiretoria(req, res, next) {
   if (ehDiretoria(req.user)) return next();
   res.status(403).json({ error: "Só a diretoria pode fazer isso." });
 }
-/* Diretor é o `adm` sem cargo de gerente. Um gerente não mexe na conta de um
-   diretor (aprovar, trocar função, nova senha, remover) nem cria outro. */
-export const ehUsuarioDiretor = (u) => !!u && u.role === "adm" && u.cargo !== "gerente";
+/* Um gestor não mexe na conta de um diretor (aprovar, trocar função, nova
+   senha, remover) nem cria outro. */
+export const ehUsuarioDiretor = (u) => !!u && u.role === "adm" && u.cargo === "diretor";
 
 /* QUEM UMA PORTA DE CADASTRO PODE REAPROVEITAR (14/10/2026, análise de
    segurança). As portas públicas (`/publico/comecar`, `/publico/assinar`,

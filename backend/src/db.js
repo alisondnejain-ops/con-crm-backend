@@ -3066,9 +3066,11 @@ CREATE INDEX IF NOT EXISTS idx_niveis_org ON estrutura_niveis(org_id);`);
   const u = db.prepare("PRAGMA table_info(users)").all().map(c => c.name);
   if (!u.includes("nivel_id")) db.exec("ALTER TABLE users ADD COLUMN nivel_id TEXT");
   if (!u.includes("participa_indicadores")) db.exec("ALTER TABLE users ADD COLUMN participa_indicadores INTEGER");
-  /* Diretoria x gerência (04/12/2026): só vale para `adm`. 'gerente' = gestão
-     com menos poder; nulo ou 'diretor' = diretoria (todo gestor de antes). */
+  /* Diretor x gestor (04/12/2026): só vale para `adm`. 'diretor' = diretoria;
+     nulo = gestor. O 'gerente' da primeira versão (publicada por engano no
+     mesmo dia) volta a ser gestor. */
   if (!u.includes("cargo")) db.exec("ALTER TABLE users ADD COLUMN cargo TEXT");
+  db.exec("UPDATE users SET cargo = NULL WHERE cargo = 'gerente'");
 }
 /* PERMISSÕES POR PESSOA OU POR GRUPO (28/11/2026, pedido do Fernando; services/acesso.js).
    `estrutura_niveis.responsavel_id` é o diretor/gerente do nível. `acesso_regras`
