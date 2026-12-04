@@ -143,7 +143,11 @@ function avisarEquipe({ titulo, corpo }) {
 }
 
 /* ===== CHAMADOS ===== */
-const papelTexto = (u) => (u.gestor || u.role === "adm" ? "Gestor(a)" : u.role === "sdr" ? "Atendente" : "Corretor(a)");
+const papelTexto = (u) => {
+  const c = u && u.id ? db.prepare("SELECT role, cargo FROM users WHERE id = ?").get(u.id) : null;
+  if (c && c.role === "adm" && c.cargo === "diretor") return "Diretor(a)";
+  return u.gestor || u.role === "adm" ? "Gestor(a)" : u.role === "sdr" ? "Atendente" : "Corretor(a)";
+};
 export const chamadoAberto = (userId) => db.prepare(
   "SELECT * FROM suporte_chamados WHERE user_id = ? AND status = 'aberto' ORDER BY created_at DESC LIMIT 1").get(userId) || null;
 export const mensagensDo = (chamadoId) => db.prepare(

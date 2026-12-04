@@ -195,7 +195,7 @@ r.get("/", (req, res) => {
     const porEtapa = STAGES.reduce((o, s) => (o[s] = meus.filter(l => l.stage === s).length, o), {});
 
     return {
-      id: u.id, nome: u.name, papel: u.role,
+      id: u.id, nome: u.name, papel: u.role, cargo: u.cargo || null,
       recebidos: recebidosEventos.length,
       /* Visível direto na tabela, não só no detalhe do score — pedido do
          Ali: "acrescentar a quantidade de leads que foram perdidos pelo

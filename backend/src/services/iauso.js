@@ -83,7 +83,7 @@ export function resumoDeUso(orgId, dias = 30) {
     FROM ia_uso WHERE org_id = ?`);
 
   const porPessoa = db.prepare(`
-    SELECT u.name AS nome, u.role AS papel, COUNT(*) usos,
+    SELECT u.name AS nome, u.role AS papel, u.cargo AS cargo, COUNT(*) usos,
       COALESCE(SUM(i.custo_usd),0) custo, MAX(i.created_at) ultimo
     FROM ia_uso i LEFT JOIN users u ON u.id = i.user_id
     WHERE i.org_id = ? AND i.created_at >= ?

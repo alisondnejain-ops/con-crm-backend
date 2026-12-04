@@ -312,7 +312,7 @@ function metricas(orgId, u, leads, ligacoesPorUsuario, vendasDoPeriodo, eventos,
   }
 
   return {
-    id: u.id, nome: u.name, papel: u.role,
+    id: u.id, nome: u.name, papel: u.role, cargo: u.cargo || null,
     recebidos: recebidosEventos.length,
     /* Nome com "_para_outro" de propósito: "perdidos" (abaixo) já significa
        negócio que caiu na etapa "Perdido" — isto é sobre DONO, não sobre
@@ -499,13 +499,13 @@ export function equipeDeAtendimento(orgId, de, ate, eventos = null) {
      nulo = a regra de sempre; 1 = sempre entra (o diretor que também produz);
      0 = nunca entra. */
   const corretores = db.prepare(
-    `SELECT u.id,u.name,u.role FROM users u WHERE u.org_id=? AND u.role='corretor' AND u.status='ativo' AND COALESCE(u.participa_indicadores,1)=1${semMaster("u")}`
+    `SELECT u.id,u.name,u.role,u.cargo FROM users u WHERE u.org_id=? AND u.role='corretor' AND u.status='ativo' AND COALESCE(u.participa_indicadores,1)=1${semMaster("u")}`
   ).all(orgId);
   corretores.push(...db.prepare(
-    `SELECT u.id,u.name,u.role FROM users u WHERE u.org_id=? AND u.role<>'corretor' AND u.status='ativo' AND u.participa_indicadores=1${semMaster("u")}`
+    `SELECT u.id,u.name,u.role,u.cargo FROM users u WHERE u.org_id=? AND u.role<>'corretor' AND u.status='ativo' AND u.participa_indicadores=1${semMaster("u")}`
   ).all(orgId));
   const gestores = db.prepare(
-    `SELECT u.id,u.name,u.role FROM users u WHERE u.org_id=? AND u.role='adm' AND u.status='ativo' AND u.participa_indicadores IS NULL${semMaster("u")}`
+    `SELECT u.id,u.name,u.role,u.cargo FROM users u WHERE u.org_id=? AND u.role='adm' AND u.status='ativo' AND u.participa_indicadores IS NULL${semMaster("u")}`
   ).all(orgId);
   if (gestores.length) {
     const ev = eventos || eventosDeAtribuicao(orgId);
@@ -518,7 +518,7 @@ export function equipeDeAtendimento(orgId, de, ate, eventos = null) {
   /* QUEM VENDEU SEMPRE APARECE (18/11/2026, regra do Ali: "toda venda do
      período tem que aparecer"). A atendente que registrou uma venda no nome
      dela ficava fora da tabela, e a soma por pessoa não fechava com o total. */
-  const vendeuNoPeriodo = db.prepare(`SELECT DISTINCT u.id,u.name,u.role FROM users u JOIN leads l ON l.assigned_to = u.id
+  const vendeuNoPeriodo = db.prepare(`SELECT DISTINCT u.id,u.name,u.role,u.cargo FROM users u JOIN leads l ON l.assigned_to = u.id
     WHERE u.org_id=? AND u.status='ativo' AND u.participa_indicadores IS NULL AND l.org_id=u.org_id
       AND l.sale_value IS NOT NULL AND l.sale_date BETWEEN ? AND ?${semMaster("u")}`).all(orgId, de, ate);
   for (const v of vendeuNoPeriodo) if (!corretores.some(c => c.id === v.id)) corretores.push(v);
