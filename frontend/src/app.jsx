@@ -22238,7 +22238,7 @@ const ESCOPOS_TEXTO={
   equipe:["Leads da equipe","Os leads das pessoas das equipes autorizadas, mais os dela."],
   operacao:["Leads da operação","Todos os leads da imobiliária."],
 };
-const QUEM_TEXTO={todos:"Todos do grupo",responsavel:"Só o responsável (diretor ou gerente)",gestor:"Só os gestores",corretor:"Só os corretores",atendente:"Só as atendentes"};
+const QUEM_TEXTO={todos:"Todos do grupo",responsavel:"Só o responsável do nível",diretor:"Só os diretores",gestor:"Só os gestores",corretor:"Só os corretores",atendente:"Só as atendentes"};
 function PermissoesDaEquipe({isMobile,ehGestor}){
   const [est,setEst]=useState(null), [cfg,setCfg]=useState(null), [erro,setErro]=useState(""), [ok,setOk]=useState("");
   const [modo,setModo]=useState("pessoa"), [funcao,setFuncao]=useState("corretor");
