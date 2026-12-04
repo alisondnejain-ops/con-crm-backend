@@ -23,7 +23,7 @@ import { randomUUID } from "node:crypto";
 import db from "../db.js";
 
 export const ESCOPOS = ["proprio", "equipe", "operacao"];
-export const QUEM = ["todos", "responsavel", "gestor", "corretor", "atendente"];
+export const QUEM = ["todos", "responsavel", "diretor", "gestor", "corretor", "atendente"];
 const FUNCAO_DO_PAPEL = { adm: "gestor", corretor: "corretor", sdr: "atendente" };
 
 /* As ferramentas e as ações que existem em cada uma (o resto é "—" na tela). */
@@ -71,6 +71,8 @@ export function regraDe(orgId, u) {
   const niveis = niveisDaConta(orgId);
   if (!niveis.length) return null;
   const funcao = FUNCAO_DO_PAPEL[u.role] || "corretor";
+  // Diretor é gestão: a regra "só os diretores" vale primeiro, e a de "só os gestores" também o alcança.
+  const diretor = u.role === "adm" && u.cargo === "diretor";
   // O nível dela e os de cima; e os níveis de que ela é responsável (e os de cima deles).
   const cadeia = [];
   for (const n of niveis.filter(n => n.responsavel_id === u.id)) for (const x of acima(niveis, n.id)) if (!cadeia.includes(x)) cadeia.push(x);
@@ -82,7 +84,7 @@ export function regraDe(orgId, u) {
     const ehResp = n && n.responsavel_id === u.id;
     const membro = u.nivel_id && abaixo(niveis, nivelId).has(u.nivel_id);
     const achar = (q) => regras.find(r => r.quem === q);
-    const r = (ehResp && achar("responsavel")) || (membro && achar(funcao)) || ((membro || ehResp) && achar("todos"));
+    const r = (ehResp && achar("responsavel")) || (membro && diretor && achar("diretor")) || (membro && achar(funcao)) || ((membro || ehResp) && achar("todos"));
     if (r) return formatar(r);
   }
   return null;
@@ -97,7 +99,7 @@ export function alcanceDe(user) {
   if (!user || !user.id) return { tipo: "proprio", ids: new Set(), fila: false, explicito: false };
   const c = CACHE.get(user.id);
   if (c && Date.now() - c.em < 15000) return c.valor;
-  const u = db.prepare("SELECT id, org_id, role, nivel_id, COALESCE(master,0) master FROM users WHERE id=?").get(user.id);
+  const u = db.prepare("SELECT id, org_id, role, cargo, nivel_id, COALESCE(master,0) master FROM users WHERE id=?").get(user.id);
   let valor;
   if (!u) valor = { tipo: "proprio", ids: new Set([user.id]), fila: false, explicito: false };
   else {
