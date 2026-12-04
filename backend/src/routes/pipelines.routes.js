@@ -14,7 +14,7 @@
 import { Router } from "express";
 import db from "../db.js";
 import { tirarExigencia } from "../services/etapas.js";
-import { authRequired, supervisiona, semMaster } from "../auth.js";
+import { authRequired, supervisiona, semMaster, soDiretoria } from "../auth.js";
 import {
   listarPipelines, pipelinePorId, criarPipeline, editarPipeline, duplicarPipeline, apagarPipeline,
   etapasDoPipeline, etapaPorId, criarEtapa, editarEtapa, reordenarEtapas, apagarEtapa,
@@ -82,7 +82,7 @@ r.get("/", (req, res) => {
    repasse: o lead troca de funil junto com o dono. */
 r.get("/entrada", soGestao, (req, res) => {
   res.json({
-    pessoas: db.prepare(`SELECT u.id, u.name, u.role, u.pipeline_entrada
+    pessoas: db.prepare(`SELECT u.id, u.name, u.role, u.cargo, u.pipeline_entrada
       FROM users u WHERE u.org_id = ? AND u.status = 'ativo'
         AND u.role IN ('corretor','sdr','adm')${semMaster("u")}
       ORDER BY (u.role <> 'sdr'), u.name`).all(req.user.org_id),
@@ -112,7 +112,7 @@ r.get("/:id", (req, res) => {
   res.json({ ...p, stages: etapasDoPipeline(req.user.org_id, p.id, { incluirInativas: supervisiona(req.user) }) });
 });
 
-r.post("/", soGestao, (req, res) => {
+r.post("/", soGestao, soDiretoria, (req, res) => {
   /* Duas portas na mesma rota: criar do zero, ou a partir de um modelo. O
      `template` é o caminho que a maioria vai usar — funil vazio obriga a
      inventar as etapas antes de ver o produto funcionando. */
@@ -122,12 +122,12 @@ r.post("/", soGestao, (req, res) => {
     : criarPipeline(req.user.org_id, { name, description, type, is_default }));
 });
 
-r.patch("/:id", soGestao, (req, res) => ok(res, editarPipeline(req.user.org_id, req.params.id, req.body || {})));
+r.patch("/:id", soGestao, soDiretoria, (req, res) => ok(res, editarPipeline(req.user.org_id, req.params.id, req.body || {})));
 
-r.post("/:id/duplicar", soGestao, (req, res) =>
+r.post("/:id/duplicar", soGestao, soDiretoria, (req, res) =>
   ok(res, duplicarPipeline(req.user.org_id, req.params.id, req.body?.name)));
 
-r.delete("/:id", soGestao, (req, res) => ok(res, apagarPipeline(req.user.org_id, req.params.id)));
+r.delete("/:id", soGestao, soDiretoria, (req, res) => ok(res, apagarPipeline(req.user.org_id, req.params.id)));
 
 /* ===== ETAPAS ===== */
 /* ===== TAREFAS WORKFLOW — A CADÊNCIA DA ETAPA (CETRO 10, 13/11/2026) =====
@@ -171,16 +171,17 @@ r.post("/etapas/:etapaId/cadencia/extrair", soGestao, (req, res) => {
 });
 
 
-r.post("/:id/etapas", soGestao, (req, res) =>
+r.post("/:id/etapas", soGestao, soDiretoria, (req, res) =>
   ok(res, criarEtapa(req.user.org_id, req.params.id, req.body || {})));
 
-r.patch("/etapas/:etapaId", soGestao, (req, res) =>
+r.patch("/etapas/:etapaId", soGestao, (req, res, next) =>
+  (req.body && "is_active" in req.body) ? soDiretoria(req, res, next) : next(), (req, res) =>
   ok(res, editarEtapa(req.user.org_id, req.params.etapaId, req.body || {})));
 
-r.delete("/etapas/:etapaId", soGestao, (req, res) =>
+r.delete("/etapas/:etapaId", soGestao, soDiretoria, (req, res) =>
   ok(res, apagarEtapa(req.user.org_id, req.params.etapaId)));
 
-r.post("/:id/etapas/ordem", soGestao, (req, res) => {
+r.post("/:id/etapas/ordem", soGestao, soDiretoria, (req, res) => {
   const ids = req.body?.ids;
   if (!Array.isArray(ids)) return res.status(400).json({ error: "Mande a lista de etapas na ordem nova." });
   res.json(reordenarEtapas(req.user.org_id, req.params.id, ids));

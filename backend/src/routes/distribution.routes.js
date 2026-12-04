@@ -7,7 +7,7 @@ import { filaDoLead, filaDaCatraca, pegarProximoDoLead, marcarQueRecebeuNoLead, 
 import { relatorioDasCatracas, relatorioDaCatraca } from "../services/relatorio-catracas.js";
 import db from "../db.js";
 import { vezDasAtendentes } from "../services/catraca.js";
-import { authRequired, roles, semMaster, rolesOuPermissao } from "../auth.js";
+import { authRequired, roles, semMaster, rolesOuPermissao, soDiretoria } from "../auth.js";
 import { avisar, configurado as pushConfigurado, inscricoesDe } from "../services/push.js";
 import { trocarResponsavel } from "../services/movimento.js";
 import { aplicarCorte, registrar, historico, resumoDoDia, expedienteDa,
@@ -247,7 +247,7 @@ r.patch("/catracas/:id", roles("adm"), (req, res) => {
   try { editarCatraca(req.user.org_id, req.params.id, req.body || {}); res.json({ ok: true }); }
   catch (e) { erroCatraca(res, e); }
 });
-r.delete("/catracas/:id", roles("adm"), (req, res) => {
+r.delete("/catracas/:id", roles("adm"), soDiretoria, (req, res) => {
   try { res.json({ ok: true, ...apagarCatraca(req.user.org_id, req.params.id) }); }
   catch (e) { erroCatraca(res, e); }
 });

@@ -483,9 +483,30 @@ export const podeVerLead = (user, lead) => {
 export const PAPEIS = {
   corretor: { rotulo: "Corretor(a)", precisaAprovacao: true },
   sdr:      { rotulo: "Atendente",   precisaAprovacao: true },
-  adm:      { rotulo: "Gestor(a)",   precisaAprovacao: true },
+  adm:      { rotulo: "Diretor(a)",  precisaAprovacao: true },
 };
-export const papelDoFormulario = (v) => ({ corretor: "corretor", atendente: "sdr", gestor: "adm" }[String(v || "").toLowerCase()]);
+export const papelDoFormulario = (v) => ({ corretor: "corretor", atendente: "sdr", gestor: "adm", diretor: "adm", gerente: "adm" }[String(v || "").toLowerCase()]);
+
+/* DIRETORIA x GERÊNCIA (04/12/2026, pedido do Ali). As duas são `adm` — o
+   papel que dezenas de rotas conferem continua o mesmo, e o gerente tem o
+   acesso de gestão de sempre. O `cargo` só tira do gerente o que é da
+   diretoria (`soDiretoria`). Nulo = diretoria: nenhum gestor de antes perde nada. */
+export const cargoDoFormulario = (v) => (String(v || "").toLowerCase() === "gerente" ? "gerente" : null);
+export const rotuloDe = (u) => (u && u.role === "adm" && u.cargo === "gerente") ? "Gerente" : (PAPEIS[u && u.role] || PAPEIS.corretor).rotulo;
+export function ehDiretoria(user) {
+  if (!user || !user.id) return false;
+  const u = db.prepare("SELECT role, cargo, master FROM users WHERE id = ?").get(user.id);
+  if (!u) return false;
+  if (u.master || (u.role === "adm" && u.cargo !== "gerente")) return true;
+  return ehDonoAutonomo(user);
+}
+export function soDiretoria(req, res, next) {
+  if (ehDiretoria(req.user)) return next();
+  res.status(403).json({ error: "Só a diretoria pode fazer isso." });
+}
+/* Diretor é o `adm` sem cargo de gerente. Um gerente não mexe na conta de um
+   diretor (aprovar, trocar função, nova senha, remover) nem cria outro. */
+export const ehUsuarioDiretor = (u) => !!u && u.role === "adm" && u.cargo !== "gerente";
 
 /* QUEM UMA PORTA DE CADASTRO PODE REAPROVEITAR (14/10/2026, análise de
    segurança). As portas públicas (`/publico/comecar`, `/publico/assinar`,
