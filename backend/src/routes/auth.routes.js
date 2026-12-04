@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { randomUUID, randomBytes } from "crypto";
 import db from "../db.js";
 import { cadastroPodeReaproveitar, EMAIL_EM_USO, PERMISSOES, permissoesDe } from "../auth.js";
-import { sign, authRequired, roles, supervisiona, PAPEIS, papelDoFormulario, semMaster, ehDonoAutonomo,
+import { sign, authRequired, roles, supervisiona, PAPEIS, papelDoFormulario, cargoDoFormulario, rotuloDe, ehDiretoria, ehUsuarioDiretor, semMaster, ehDonoAutonomo,
          resumoDeConvite, porConvite, encerrarSessoes } from "../auth.js";
 import { normalizePhone } from "../services/stages.js";
 import { telefoneDeCadastro } from "../services/telefone.js";
@@ -45,9 +45,9 @@ const norm = (e) => String(e || "").trim().toLowerCase();
    outra casa não troca para ela. O master não tem: ele entra pelo hub. */
 function contasDaPessoa(user) {
   if (!user || user.master) return [];
-  return db.prepare(`SELECT u.id, u.org_id, u.role, o.name AS org_nome FROM users u JOIN orgs o ON o.id = u.org_id
+  return db.prepare(`SELECT u.id, u.org_id, u.role, u.cargo, o.name AS org_nome FROM users u JOIN orgs o ON o.id = u.org_id
       WHERE u.email = ? AND u.status = 'ativo' AND COALESCE(u.master,0) = 0 ORDER BY o.name`).all(user.email)
-    .map(c => ({ org_id: c.org_id, nome: c.org_nome, papel: PAPEIS[c.role]?.rotulo || c.role, atual: c.id === user.id }));
+    .map(c => ({ org_id: c.org_id, nome: c.org_nome, papel: rotuloDe(c), atual: c.id === user.id }));
 }
 
 /* A senha é uma só para a pessoa: trocar numa conta troca em todas, e o
@@ -219,7 +219,9 @@ r.post("/register", freioDeCadastro, async (req, res) => {
 
   // Sem função informada, assume corretor — é o caso da grande maioria.
   const role = papelDoFormulario(funcao || "corretor");
-  if (!role) return res.status(400).json({ error: "Escolha se você é corretor, atendente ou gestor." });
+  if (!role) return res.status(400).json({ error: "Escolha se você é corretor, atendente, gerente ou diretor." });
+  const cargo = role === "adm" ? cargoDoFormulario(funcao) : null;
+  const rotulo = rotuloDe({ role, cargo });
 
   const org = db.prepare("SELECT * FROM orgs WHERE adm_code = ?").get(String(adm_code).trim().toUpperCase());
   if (!org) return res.status(403).json({ error: "Código da imobiliária inválido. Peça o link de cadastro à gestão da sua imobiliária." });
@@ -274,11 +276,11 @@ r.post("/register", freioDeCadastro, async (req, res) => {
     if (!bcrypt.compareSync(String(senhaAtual), ativaFora.pass_hash))
       return res.status(401).json({ ja_tem_conta: true, error: "Senha incorreta. Use a mesma senha com que você entra no CETRO." });
     zerarTentativas(chave);
-    db.prepare(`INSERT INTO users (id,org_id,name,email,pass_hash,role,available,created_at,phone,status)
-      VALUES (?,?,?,?,?,?,0,?,?,'aguardando_aprovacao')`)
-      .run("u_" + randomUUID(), org.id, String(name).trim() || ativaFora.name, mail, ativaFora.pass_hash, role, Date.now(), tel.phone || ativaFora.phone);
-    console.log(`[cadastro] ${mascararEmail(mail)} pediu acesso a mais uma conta (${PAPEIS[role].rotulo})`);
-    return res.json({ ok: true, vinculo: true, precisaAprovacao: true, funcao: PAPEIS[role].rotulo });
+    db.prepare(`INSERT INTO users (id,org_id,name,email,pass_hash,role,cargo,available,created_at,phone,status)
+      VALUES (?,?,?,?,?,?,?,0,?,?,'aguardando_aprovacao')`)
+      .run("u_" + randomUUID(), org.id, String(name).trim() || ativaFora.name, mail, ativaFora.pass_hash, role, cargo, Date.now(), tel.phone || ativaFora.phone);
+    console.log(`[cadastro] ${mascararEmail(mail)} pediu acesso a mais uma conta (${rotulo})`);
+    return res.json({ ok: true, vinculo: true, precisaAprovacao: true, funcao: rotulo });
   }
   const existing = nestaConta || linhas[0];
   if (existing && existing.status === "ativo")
@@ -295,31 +297,31 @@ r.post("/register", freioDeCadastro, async (req, res) => {
   const cleanName = String(name).trim();
 
   if (existing) {
-    db.prepare("UPDATE users SET name=?, phone=?, role=?, invite_hash=?, invite_expires=?, invite_tipo='convite' WHERE id=?")
-      .run(cleanName, tel.phone, role, resumoDeConvite(token), expires, existing.id);
+    db.prepare("UPDATE users SET name=?, phone=?, role=?, cargo=?, invite_hash=?, invite_expires=?, invite_tipo='convite' WHERE id=?")
+      .run(cleanName, tel.phone, role, cargo, resumoDeConvite(token), expires, existing.id);
   } else {
-    db.prepare(`INSERT INTO users (id,org_id,name,email,pass_hash,role,available,created_at,phone,status,invite_hash,invite_expires,invite_tipo)
-      VALUES (?,?,?,?,'',?,0,?,?,'pendente',?,?,'convite')`)
-      .run("u_" + randomUUID(), org.id, cleanName, mail, role, Date.now(), tel.phone, resumoDeConvite(token), expires);
+    db.prepare(`INSERT INTO users (id,org_id,name,email,pass_hash,role,cargo,available,created_at,phone,status,invite_hash,invite_expires,invite_tipo)
+      VALUES (?,?,?,?,'',?,?,0,?,?,'pendente',?,?,'convite')`)
+      .run("u_" + randomUUID(), org.id, cleanName, mail, role, cargo, Date.now(), tel.phone, resumoDeConvite(token), expires);
   }
 
   const link = `${siteUrl(req)}/definir-senha?token=${token}`;
   const { subject, html } = inviteEmail({ name: cleanName, link, orgName: org.name });
   const out = await sendMail({ to: mail, subject, html });
 
-  if (!out.sent) console.log(`[convite] o e-mail não saiu; link para ${mascararEmail(mail)} (${PAPEIS[role].rotulo}): ${link}`);
+  if (!out.sent) console.log(`[convite] o e-mail não saiu; link para ${mascararEmail(mail)} (${rotulo}): ${link}`);
   // Sem provedor de e-mail configurado, devolvemos o link para a ADM repassar na mão.
   res.json({
     ok: true, emailSent: out.sent,
     precisaAprovacao: PAPEIS[role].precisaAprovacao,
-    funcao: PAPEIS[role].rotulo,
+    funcao: rotulo,
     link: mailConfigured() ? undefined : link,
   });
 });
 
 // Valida o token do e-mail e devolve de quem é o convite (para a página mostrar o nome).
 r.get("/invite/:token", (req, res) => {
-  const u = porConvite(req.params.token, "name,email,role,invite_expires,invite_tipo,status");
+  const u = porConvite(req.params.token, "name,email,role,cargo,invite_expires,invite_tipo,status");
   if (!u) return res.status(404).json({ error: "Link inválido. Peça um novo cadastro." });
   const redefinicao = u.invite_tipo === "redefinicao";
   // Redefinição vale JUSTAMENTE para conta ativa — é quem esqueceu a senha.
@@ -332,7 +334,7 @@ r.get("/invite/:token", (req, res) => {
   /* O fundador não passa por aprovação, e a página precisa saber disso para
      não prometer uma espera que não existe. */
   const fundador = u.invite_tipo === "fundador";
-  res.json({ name: u.name, email: u.email, funcao: PAPEIS[u.role].rotulo, redefinicao, fundador,
+  res.json({ name: u.name, email: u.email, funcao: rotuloDe(u), redefinicao, fundador,
     precisaAprovacao: redefinicao || fundador ? false : PAPEIS[u.role].precisaAprovacao });
 });
 
@@ -360,7 +362,7 @@ r.post("/set-password", (req, res) => {
     senhaNasOutrasContas(u.id, { derrubar: true });
     const atual = db.prepare("SELECT * FROM users WHERE id = ?").get(u.id);
     if (atual.status !== "ativo")
-      return res.json({ aguardandoAprovacao: true, funcao: PAPEIS[atual.role].rotulo, user: publicUser(atual) });
+      return res.json({ aguardandoAprovacao: true, funcao: rotuloDe(atual), user: publicUser(atual) });
     return res.json({ token: sign(atual), user: publicUser(atual), redefinicao: true });
   }
 
@@ -413,7 +415,7 @@ r.post("/set-password", (req, res) => {
 
   const user = db.prepare("SELECT * FROM users WHERE id = ?").get(u.id);
   if (novoStatus === "aguardando_aprovacao")
-    return res.json({ aguardandoAprovacao: true, funcao: PAPEIS[u.role].rotulo, user: publicUser(user) });
+    return res.json({ aguardandoAprovacao: true, funcao: rotuloDe(u), user: publicUser(user) });
   /* Para o fundador, a resposta carrega o código da imobiliária e o link da
      equipe: é o momento em que ele precisa disso na mão, e é o que ele veio
      buscar aqui. */
@@ -513,7 +515,7 @@ r.post("/login", (req, res) => {
   // Só entra quem está ativo. Qualquer outro estado tem sua própria explicação.
   if (user.status !== "ativo") {
     const motivos = {
-      aguardando_aprovacao: `Seu cadastro como ${PAPEIS[user.role].rotulo} está aguardando a aprovação da gestão. Você será avisado assim que for liberado.`,
+      aguardando_aprovacao: `Seu cadastro como ${rotuloDe(user)} está aguardando a aprovação da gestão. Você será avisado assim que for liberado.`,
       recusado: "Seu acesso não foi liberado. Fale com a gestão da sua imobiliária.",
       removido: "Seu acesso foi encerrado. Fale com a gestão da sua imobiliária.",
     };
@@ -744,11 +746,11 @@ r.get("/users", authRequired, roles("adm", "sdr"), (req, res) => {
   // mesmo que ninguém tenha aberto a catraca desde ontem.
   try { aplicarCorte(req.user.org_id); } catch (e) {}
   const rows = db.prepare(`
-    SELECT u.id,u.name,u.email,u.phone,u.role,u.status,u.available,u.created_at,u.avatar_url,u.permissoes,
+    SELECT u.id,u.name,u.email,u.phone,u.role,u.cargo,u.status,u.available,u.created_at,u.avatar_url,u.permissoes,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id
         AND l.stage NOT IN ('Venda','Perdido')) AS leads_abertos
     FROM users u WHERE u.org_id = ?${semMaster("u")} ORDER BY u.created_at DESC`).all(req.user.org_id);
-  res.json(rows.map(u => ({ ...u, available: !!u.available, funcao: PAPEIS[u.role].rotulo,
+  res.json(rows.map(u => ({ ...u, available: !!u.available, funcao: rotuloDe(u),
     permissoes: u.role === "corretor" ? permissoesDe(u.id) : [] })));
 });
 
@@ -773,6 +775,7 @@ r.patch("/users/:id/permissoes", authRequired, roles("adm"), (req, res) => {
 function podeMexer(autor, alvo) {
   if (alvo.role === "adm" && autor.role !== "adm") return "Só um gestor pode alterar outro gestor.";
   if (alvo.id === autor.id) return "Você não pode alterar a própria conta por aqui.";
+  if (ehUsuarioDiretor(alvo) && !ehDiretoria(autor)) return "Só a diretoria pode alterar um diretor.";
   return null;
 }
 
@@ -787,7 +790,7 @@ r.post("/users/:id/aprovar", authRequired, roles("adm", "sdr"), (req, res) => {
   if (u.status === "ativo") return res.status(409).json({ error: "Esse cadastro já está ativo." });
   if (u.status === "pendente") return res.status(409).json({ error: "Essa pessoa ainda não confirmou o e-mail e criou a senha." });
   db.prepare("UPDATE users SET status = 'ativo' WHERE id = ?").run(u.id);
-  res.json({ ok: true, nome: u.name, funcao: PAPEIS[u.role].rotulo });
+  res.json({ ok: true, nome: u.name, funcao: rotuloDe(u) });
 });
 
 /* Link de nova senha, gerado pela gestão.
@@ -922,6 +925,8 @@ r.post("/users/:id/redefinir-senha", authRequired, roles("adm"), async (req, res
   if (!u) return res.status(404).json({ error: "Usuário não encontrado" });
   if (u.id === req.user.id)
     return res.status(400).json({ error: "Para trocar a sua própria senha, use Minha conta." });
+  if (ehUsuarioDiretor(u) && !ehDiretoria(req.user))
+    return res.status(403).json({ error: "Só a diretoria pode alterar um diretor." });
   if (u.status === "removido" || u.status === "recusado")
     return res.status(409).json({ error: "Essa pessoa não está mais na equipe. Aprove o cadastro antes." });
 
@@ -960,24 +965,27 @@ r.post("/users/:id/recusar", authRequired, roles("adm", "sdr"), (req, res) => {
 // Um atendente não pode criar nem alterar gestor — seria escalar o próprio poder.
 r.post("/users/:id/funcao", authRequired, roles("adm", "sdr"), (req, res) => {
   const novo = papelDoFormulario(req.body && req.body.funcao);
-  if (!novo) return res.status(400).json({ error: "Função inválida. Use corretor, atendente ou gestor." });
+  if (!novo) return res.status(400).json({ error: "Função inválida. Use corretor, atendente, gerente ou diretor." });
   const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(req.params.id, req.user.org_id);
   if (!u) return res.status(404).json({ error: "Usuário não encontrado" });
   const impedimento = podeMexer(req.user, u);
   if (impedimento) return res.status(403).json({ error: impedimento });
   if (novo === "adm" && req.user.role !== "adm")
     return res.status(403).json({ error: "Só um gestor pode promover alguém a gestor." });
-  if (u.role === novo) return res.json({ ok: true, funcao: PAPEIS[novo].rotulo, sem_mudanca: true });
+  const cargo = novo === "adm" ? cargoDoFormulario(req.body.funcao) : null;
+  if (novo === "adm" && !cargo && !ehDiretoria(req.user))
+    return res.status(403).json({ error: "Só a diretoria pode promover alguém a diretor." });
+  if (u.role === novo && (u.cargo || null) === cargo) return res.json({ ok: true, funcao: rotuloDe(u), sem_mudanca: true });
 
   // Gestor não entra na catraca; ao virar gestor, sai da fila de distribuição.
-  db.prepare("UPDATE users SET role = ?, available = CASE WHEN ? = 'adm' THEN 0 ELSE available END WHERE id = ?")
-    .run(novo, novo, u.id);
+  db.prepare("UPDATE users SET role = ?, cargo = ?, available = CASE WHEN ? = 'adm' THEN 0 ELSE available END WHERE id = ?")
+    .run(novo, cargo, novo, u.id);
   /* Rebaixar tem que valer AGORA. `authRequired` ja rele o papel do banco a
      cada chamada, entao o poder cai no mesmo instante; encerrar a sessao junto
      evita o resto — a tela dela continuaria montada com os botoes do papel
      antigo ate ela recarregar, oferecendo acoes que o servidor vai recusar. */
   encerrarSessoes(u.id);
-  res.json({ ok: true, nome: u.name, funcao: PAPEIS[novo].rotulo });
+  res.json({ ok: true, nome: u.name, funcao: rotuloDe({ role: novo, cargo }) });
 });
 
 // Apagar de vez. Só depois de removido — é uma porta de duas etapas de propósito.
@@ -987,6 +995,8 @@ r.delete("/users/:id", authRequired, roles("adm"), (req, res) => {
   const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(req.params.id, req.user.org_id);
   if (!u) return res.status(404).json({ error: "Usuário não encontrado" });
   if (u.id === req.user.id) return res.status(400).json({ error: "Você não pode apagar a própria conta." });
+  if (ehUsuarioDiretor(u) && !ehDiretoria(req.user))
+    return res.status(403).json({ error: "Só a diretoria pode alterar um diretor." });
   /* CONVITE QUE NUNCA VIROU CONTA some direto.
 
      A regra "remova da equipe primeiro" existe para proteger o histórico: quem
@@ -1082,7 +1092,7 @@ r.post("/users/:id/remover", authRequired, roles("adm", "sdr"), (req, res) => {
 
 function publicUser(u) {
   return { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role,
-           funcao: PAPEIS[u.role].rotulo, org_id: u.org_id, status: u.status,
+           funcao: rotuloDe(u), org_id: u.org_id, status: u.status,
            available: !!u.available, avatar_url: u.avatar_url || null,
            // Preferência de tela: a barra lateral nasce recolhida ou aberta.
            barra_recolhida: !!u.barra_recolhida,
@@ -1100,6 +1110,9 @@ function publicUser(u) {
               quem a aplica, e uma segunda dedução no navegador seria uma
               segunda verdade sobre quem pode o quê. */
            gestor: u.role === "adm" || ehDonoAutonomo({ id: u.id, org_id: u.org_id }),
+           // Diretoria x gerência (04/12/2026): o que só a diretoria faz.
+           cargo: u.role === "adm" ? (u.cargo === "gerente" ? "gerente" : "diretor") : null,
+           diretoria: ehDiretoria({ id: u.id, org_id: u.org_id }),
            // Permissões a mais que o gestor deu a este corretor (31/10/2026).
            permissoes: u.role === "corretor" ? permissoesDe(u.id) : [],
            // A própria pessoa sabe que é master; a equipe nunca a vê na lista.

@@ -88,6 +88,9 @@ let TOKEN=null;
    fio que alguém esquece. Vale a mesma solução do TOKEN: o ConCRM escreve,
    qualquer tela lê. */
 let TIPO_CONTA=null;
+/* Diretoria x gerência (04/12/2026): o ConCRM escreve, as telas leem para
+   esconder o que só a diretoria faz. Quem decide é o servidor. */
+let DIRETORIA=false;
 /* O país padrão da conta (02/11/2026): é o que vem marcado de saída no
    seletor de país do cadastro de lead, da planilha e das listas do Marketing.
    O ConCRM escreve ao trocar de conta; Configurações → Atendimento escreve ao
@@ -1675,6 +1678,8 @@ function toSession(u){
              silêncio, e o dono da conta abriria o CRM sem Configurações,
              Equipe, Conexão nem Assinatura, sem nenhum erro aparecer. */
           gestor:!!u.gestor,
+          // Diretoria x gerência (04/12/2026): o servidor decide; aqui só esconde botão.
+          cargo:u.cargo||null, diretoria:!!u.diretoria,
           // Permissões a mais que o gestor deu ao corretor (31/10/2026).
           permissoes:Array.isArray(u.permissoes)?u.permissoes:[],
           avatar:u.avatar_url||null,ini:initials(u.name),
@@ -1691,6 +1696,8 @@ const podeGerir=(s)=>!!s&&(s.role==="adm"||!!s.gestor);
 // Quem enxerga e comanda a caixa inteira, não só o próprio nome: gestor + atendente
 // (sdr). Era a mesma expressão `podeGerir(session)||session.role==="sdr"` reescrita
 // à mão em cinco componentes — juntada aqui pra não desalinhar quando um deles mudar.
+// O que só a diretoria faz (excluir catraca, montar funis, estrutura e permissões).
+const ehDiretoria=(s)=>!!s&&(!!s.diretoria||!!s.master);
 const podeSupervisionar=(s)=>!!s&&(podeGerir(s)||s.role==="sdr");
 const INTERVALO_ATUALIZACAO=10000; // busca novidades a cada 10s
 
@@ -1713,6 +1720,7 @@ function ConCRM(){
   // sempre a própria; para o master é a que ele escolheu no hub.
   const [org,setOrg]=useState(null);
   TIPO_CONTA=(org&&org.tipo)||null;
+  DIRETORIA=ehDiretoria(session);
   FILA_POR_ETAPA=!!(org&&org.fila_por_etapa);
   EMPREENDIMENTO=!!(org&&org.empreendimento);
   LEITURA_MIDIA=(org&&org.leitura_midia)||{audio:false,imagem:false};
@@ -8950,7 +8958,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
      diria isso a ele. Sem este aviso, é fácil esquecer de qual lado da conta
      você está e estranhar não se achar na lista de pessoas. */
   const ehMaster=!!session.master;
-  const roleLabel=ehMaster?"CETRO · master":roleParaTexto(role);
+  const roleLabel=ehMaster?"CETRO · master":roleParaTexto(role,session.cargo);
 
   return <div style={{fontFamily:FONT,background:C.surface,color:C.ink,width:"100%",height:"100dvh",display:"flex",flexDirection:isMobile?"column":"row",overflow:"hidden"}}>
     {/* A marca leva para a tela inicial de cada papel — Painel para quem
@@ -11564,7 +11572,7 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
   const [novoFunil,setNovoFunil]=useState({template:"",nome:""});
   const [criandoErro,setCriandoErro]=useState("");
   const [criandoOcupado,setCriandoOcupado]=useState(false);
-  const podeCriarFunil=podeSupervisionar(session);
+  const podeCriarFunil=ehDiretoria(session);
   const [novoNaEtapa,setNovoNaEtapa]=useState(null);
   // A engrenagem do prazo de cada coluna é só do gestor (30/10/2026).
   const gestorFunil=!!(session&&podeGerir(session))&&TIPO_CONTA!=="autonomo";
@@ -13381,7 +13389,7 @@ function CatracasDeProduto({acoes,isMobile,pessoas,podeEditar,versao}){
   }
   const cartao=(c)=>{
     if(editando===c.id) return <EditorDeCatraca key={c.id} inicial={c} pessoas={pessoas} isMobile={isMobile} acoes={acoes} nomesDasCatracas={nomes}
-      onSalvar={(x)=>salvar(c.id,x)} onCancelar={()=>setEditando(null)} onApagar={()=>apagar(c)}/>;
+      onSalvar={(x)=>salvar(c.id,x)} onCancelar={()=>setEditando(null)} onApagar={DIRETORIA?()=>apagar(c):null}/>;
     const f=c.fila, pos=new Map((f?f.fila:[]).map(x=>[x.id,x.posicao]));
     const membros=[...c.membros].sort((a,b)=>(pos.get(a)||99)-(pos.get(b)||99)||nomeDe(a).localeCompare(nomeDe(b)));
     return <div key={c.id} style={{border:`1px solid ${C.line}`,borderRadius:12,padding:"10px 12px",marginBottom:8,background:c.ativa?C.card:C.surface}}>
@@ -13873,7 +13881,7 @@ function Catraca({fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,podeConfig
   const botaoPeq={...BOTAO_SECUNDARIO,padding:"7px 11px",fontSize:11.5};
   const cartao=(c)=>{
     if(c&&editando===c.id) return <div key={c.id} style={{gridColumn:"1 / -1"}}><EditorDeCatraca inicial={c} pessoas={corretores} isMobile={isMobile} acoes={acoes} nomesDasCatracas={nomes}
-      onSalvar={(x)=>salvar(c.id,x)} onCancelar={()=>setEditando(null)} onApagar={()=>apagar(c)}/></div>;
+      onSalvar={(x)=>salvar(c.id,x)} onCancelar={()=>setEditando(null)} onApagar={DIRETORIA?()=>apagar(c):null}/></div>;
     const ehPrincipal=!c;
     const prox=ehPrincipal?proxPrincipal:(c.ativa&&c.fila?c.fila.proximo:null);
     const linha=ehPrincipal?"Todos os corretores · recebe o lead que não é de nenhuma catraca de produto"
@@ -20081,7 +20089,7 @@ function Recomendacao({leadId,acoes,onDirecionar,isMobile}){
   </div>;
 }
 
-const roleParaTexto=(r)=>r==="adm"?"Gestor(a)":r==="sdr"?"Atendente":"Corretor(a)";
+const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="gerente"?"Gerente":"Diretor(a)"):r==="sdr"?"Atendente":"Corretor(a)";
 
 /* ===== ENVIAR IMÓVEL PARA O LEAD =====
    O corretor escolhe o produto e o que vai junto. A localização fica DESMARCADA
@@ -21969,7 +21977,8 @@ function DetalheProduto({produto:p,acoes,isMobile,supervisor,session,aoFechar,ao
    inclusive (PAPEIS em auth.js: quem entra vê conversa de cliente). */
 // Papel interno -> valor do formulário. Os dois nomes existem de propósito: o
 // banco herdou adm/sdr, e a equipe fala gestor/atendente.
-const PAPEL_PARA_FORM={corretor:"corretor",sdr:"atendente",adm:"gestor"};
+const PAPEL_PARA_FORM={corretor:"corretor",sdr:"atendente",adm:"diretor"};
+const formaDoPapel=(u)=>u.role==="adm"&&u.cargo==="gerente"?"gerente":(PAPEL_PARA_FORM[u.role]||"corretor");
 
 const SELO_STATUS={
   aguardando_aprovacao:{t:"Aguardando sua aprovação",c:"#8a6d1f",bg:C.amberSoft},
@@ -22224,7 +22233,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
 const FERRAMENTA_DO_MENU={dashboard:"painel",funil:"funil",atendimento:"funil",catraca:"catracas",imoveis:"imoveis",cetrolab:"cetrolab",
   plantao:"plantao",gestao:"relatorios",marketing:"marketing",base:"base",equipe:"equipe",config:"configuracoes"};
 const ESCOPOS_TEXTO={
-  "":["Padrão da função","Gestor e atendente veem os leads da operação; corretor vê a carteira própria."],
+  "":["Padrão da função","Diretoria, gerência e atendente veem os leads da operação; corretor vê a carteira própria."],
   proprio:["Carteira própria","Só os leads que estão no nome da pessoa."],
   equipe:["Leads da equipe","Os leads das pessoas das equipes autorizadas, mais os dela."],
   operacao:["Leads da operação","Todos os leads da imobiliária."],
@@ -22243,10 +22252,9 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
   if(!est||!cfg) return null;
   const nomeDe=(id)=>(est.pessoas.find(p=>p.id===id)||{}).name||"—";
   const nivelDe=(id)=>(est.niveis.find(n=>n.id===id)||{}).nome||"—";
-  const resp=(tipos)=>est.niveis.filter(n=>n.responsavel_id&&tipos.includes(n.tipo)).map(n=>n.responsavel_id);
-  const FUNCOES=[["diretor","Diretor",resp(["diretoria"])],["gerente","Gerente",resp(["gerencia","subgerencia"])],
-    ["gestor","Gestor",est.pessoas.filter(p=>p.role==="adm").map(p=>p.id)],["corretor","Corretor",est.pessoas.filter(p=>p.role==="corretor").map(p=>p.id)],
-    ["atendente","Atendente",est.pessoas.filter(p=>p.role==="sdr").map(p=>p.id)]].filter(f=>f[0]!=="diretor"&&f[0]!=="gerente"||f[2].length);
+  const FUNCOES=[["diretor","Diretor",est.pessoas.filter(p=>formaDoPapel(p)==="diretor").map(p=>p.id)],["gerente","Gerente",est.pessoas.filter(p=>formaDoPapel(p)==="gerente").map(p=>p.id)],
+    ["corretor","Corretor",est.pessoas.filter(p=>p.role==="corretor").map(p=>p.id)],
+    ["atendente","Atendente",est.pessoas.filter(p=>p.role==="sdr").map(p=>p.id)]];
   const daFuncao=[...new Set((FUNCOES.find(f=>f[0]===funcao)||FUNCOES[0]||[,,[]])[2])];
   const prof=(n,k=0)=>n.pai_id&&k<10?prof(est.niveis.find(x=>x.id===n.pai_id)||{},k+1)+1:0;
   const pastilha=(on)=>({border:`1px solid ${on?C.green:"#dce4db"}`,background:on?C.greenSoft:"#fff",color:on?C.greenDeep:C.ink,borderRadius:10,padding:"7px 12px",fontSize:13,fontWeight:on?700:500,cursor:"pointer",fontFamily:FONT});
@@ -22318,7 +22326,7 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
       {cfg.regras.map(r=><div key={r.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:"1px solid #edf1e6",flexWrap:"wrap"}}>
         <span style={{flex:"1 1 200px",fontSize:13,color:C.ink}}>{descricao(r)}</span>
         <span style={{fontSize:12,color:C.sub}}>{(ESCOPOS_TEXTO[r.escopo||""]||[])[0]}{r.escopo==="equipe"&&r.equipes.length?` · ${r.equipes.map(nivelDe).join(", ")}`:""}</span>
-        <button onClick={()=>{setModo(r.alvo_tipo);if(r.alvo_tipo==="nivel")setQuem(r.quem);else{const u=est.pessoas.find(p=>p.id===r.alvo_id);setFuncao(u?{adm:"gestor",sdr:"atendente"}[u.role]||"corretor":"corretor");}setAlvo(r.alvo_id);}} style={{border:"none",background:"none",color:C.greenDeep,fontSize:12,cursor:"pointer"}}>editar</button>
+        <button onClick={()=>{setModo(r.alvo_tipo);if(r.alvo_tipo==="nivel")setQuem(r.quem);else{const u=est.pessoas.find(p=>p.id===r.alvo_id);setFuncao(u?formaDoPapel(u):"corretor");}setAlvo(r.alvo_id);}} style={{border:"none",background:"none",color:C.greenDeep,fontSize:12,cursor:"pointer"}}>editar</button>
       </div>)}
     </div>}
   </div>;
@@ -22375,7 +22383,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
   const corDe=(id)=>COLORS[[...id].reduce((s,c)=>s+c.charCodeAt(0),0)%COLORS.length];
 
   // Um gestor só é mexido por outro gestor; ninguém se remove sozinho.
-  const podeMexer=(u)=>u.id!==session.id&&(u.role!=="adm"||podeGerir(session));
+  const podeMexer=(u)=>u.id!==session.id&&(u.role!=="adm"||podeGerir(session))&&(formaDoPapel(u)!=="diretor"||ehDiretoria(session));
   const candidatos=(u)=>users.filter(p=>p.status==="ativo"&&p.id!==u.id&&(p.role==="corretor"||p.role==="sdr"));
 
   const cartao=(u,comBotoes,grade)=><div key={u.id} style={{background:C.card,border:`1px solid ${comBotoes?C.amber+"55":"#e0e7db"}`,borderRadius:14,padding:14,boxShadow:grade?SOMBRA:undefined,minWidth:0}}>
@@ -22401,11 +22409,12 @@ function Equipe({acoes,session,org,isMobile,versao}){
         {/* Trocar a função vale em qualquer estado — inclusive antes de aprovar. */}
         {/* O banco guarda corretor/sdr/adm; o seletor fala corretor/atendente/gestor.
             Sem essa tradução, quem é sdr aparecia como "Corretor(a)" na caixinha. */}
-        {u.status!=="removido"&&<select value={PAPEL_PARA_FORM[u.role]||"corretor"} onChange={e=>trocarFuncao(u.id,e.target.value)} title="Mudar a função"
+        {u.status!=="removido"&&<select value={formaDoPapel(u)} onChange={e=>trocarFuncao(u.id,e.target.value)} title="Mudar a função"
           style={{fontSize:isMobile?16:12,fontWeight:600,color:C.sub,background:C.surface,border:`1px solid ${C.line}`,borderRadius:10,padding:"7px 9px",outline:"none",cursor:"pointer"}}>
           <option value="corretor">Corretor(a)</option>
           <option value="atendente">Atendente</option>
-          {podeGerir(session)&&<option value="gestor">Gestor(a)</option>}
+          {podeGerir(session)&&<option value="gerente">Gerente</option>}
+          {(ehDiretoria(session)||formaDoPapel(u)==="diretor")&&<option value="diretor">Diretor(a)</option>}
         </select>}
         {/* Esqueceu a senha: só o gestor gera, porque com este link se entra na
             conta da pessoa. Enquanto o e-mail não está ligado, é a única saída. */}
@@ -22452,7 +22461,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
     <div style={{maxWidth:1200,margin:"0 auto"}}>
       <CabecalhoTela isMobile={isMobile} acoes={<React.Fragment>
         <button onClick={copiar} style={BOTAO_SECUNDARIO}><Icon n="link" size={13}/>{copiado?"Link copiado!":"Convidar usuário"}</button>
-        {comEstrutura&&podeGerir(session)&&<button onClick={()=>{setAba("estrutura");setPedirNivel(n=>n+1);}} style={BOTAO_PRIMARIO}>+ Criar nível / equipe</button>}
+        {comEstrutura&&ehDiretoria(session)&&<button onClick={()=>{setAba("estrutura");setPedirNivel(n=>n+1);}} style={BOTAO_PRIMARIO}>+ Criar nível / equipe</button>}
       </React.Fragment>}/>
       {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:14,clear:isMobile?undefined:"left"}}>{erro}</div>}
 
@@ -22474,9 +22483,9 @@ function Equipe({acoes,session,org,isMobile,versao}){
 
       <AbasLinha abas={abas} ativa={aba} aoMudar={setAba}/>
 
-      {aba==="estrutura"&&comEstrutura&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={podeGerir(session)} parte="niveis" pedirNovo={pedirNivel}/>}
-      {aba==="permissoes"&&comEstrutura&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={podeGerir(session)}/>}
-      {aba==="permissoes"&&comEstrutura&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={podeGerir(session)} parte="pessoas"/>}
+      {aba==="estrutura"&&comEstrutura&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="niveis" pedirNovo={pedirNivel}/>}
+      {aba==="permissoes"&&comEstrutura&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)}/>}
+      {aba==="permissoes"&&comEstrutura&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="pessoas"/>}
 
       {/* Disponibilidade da equipe: é aqui que o gestor cobra quem não se
           prontificou e ajusta o horário em que a prontidão é encerrada. */}
@@ -25100,7 +25109,7 @@ function QuemEntraOndeFunis({acoes,isMobile}){
       background:C.surface,borderRadius:10,padding:"8px 11px",marginBottom:6}}>
       <span style={{color:C.ink,fontSize:12.5,fontWeight:600,flex:"1 1 110px",minWidth:90}}>
         {u.name}
-        <span style={{color:C.faint,fontWeight:500,fontSize:11}}> · {PAPEL_PARA_FORM[u.role]||u.role}</span>
+        <span style={{color:C.faint,fontWeight:500,fontSize:11}}> · {formaDoPapel(u)}</span>
       </span>
       <select value={u.pipeline_entrada||""} disabled={ocupado===u.id}
         onChange={e=>trocar(u.id,e.target.value)}
@@ -25159,7 +25168,7 @@ function FunisConfig({acoes,session,isMobile}){
         <div style={{color:C.ink,fontSize:14,fontWeight:700,fontFamily:DISPLAY}}>Funis da operação</div>
         <div style={{color:"#85937b",fontSize:11.5,marginTop:2}}>Etapas configuráveis, prazos e ações de entrada</div>
       </div>
-      <button onClick={()=>setCriando(a=>!a)} style={BOTAO_PRIMARIO}>+ Novo funil</button>
+      {DIRETORIA&&<button onClick={()=>setCriando(a=>!a)} style={BOTAO_PRIMARIO}>+ Novo funil</button>}
     </div>
 
     {/* Os funis, em pastilhas. Quem tem um só vê um; quem tem cinco troca aqui. */}
@@ -25219,21 +25228,22 @@ function FunisConfig({acoes,session,isMobile}){
         <input value={pipe.name} onChange={e=>{
             const v=e.target.value;
             setD(x=>({...x,pipelines:x.pipelines.map(p=>p.id===pipe.id?{...p,name:v}:p)}));}}
-          onBlur={e=>acoes.editarPipeline(pipe.id,{name:e.target.value}).then(rever).catch(x=>setErro(x.message))}
+          onBlur={e=>DIRETORIA&&acoes.editarPipeline(pipe.id,{name:e.target.value}).then(rever).catch(x=>setErro(x.message))}
+          readOnly={!DIRETORIA}
           style={{...entrada,flex:1,minWidth:150,fontWeight:700,fontSize:isMobile?16:14}}/>
-        {!pipe.is_default&&<button onClick={roda("padrao",()=>acoes.editarPipeline(pipe.id,{is_default:true}))}
+        {DIRETORIA&&!pipe.is_default&&<button onClick={roda("padrao",()=>acoes.editarPipeline(pipe.id,{is_default:true}))}
           title="Lead novo passa a cair neste funil"
           style={{background:C.surface,color:C.greenDeep,border:`1px solid ${C.green}55`,borderRadius:10,
             padding:"8px 12px",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>Tornar padrão</button>}
-        <button onClick={roda("dup",()=>acoes.duplicarPipeline(pipe.id))}
+        {DIRETORIA&&<button onClick={roda("dup",()=>acoes.duplicarPipeline(pipe.id))}
           title="Copiar este funil para experimentar sem mexer no que a equipe usa"
           style={{background:C.surface,color:C.sub,border:`1px solid ${C.line}`,borderRadius:10,
-            padding:"8px 12px",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>Duplicar</button>
-        <button onClick={roda("ativo",()=>acoes.editarPipeline(pipe.id,{is_active:!pipe.is_active}))}
+            padding:"8px 12px",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>Duplicar</button>}
+        {DIRETORIA&&<button onClick={roda("ativo",()=>acoes.editarPipeline(pipe.id,{is_active:!pipe.is_active}))}
           style={{background:C.surface,color:pipe.is_active?C.hot:C.greenDeep,
             border:`1px solid ${pipe.is_active?C.hot+"44":C.green+"55"}`,borderRadius:10,
             padding:"8px 12px",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>
-          {pipe.is_active?"Desligar":"Religar"}</button>
+          {pipe.is_active?"Desligar":"Religar"}</button>}
       </div>
 
       {/* AS ETAPAS. A ordem na tela é a ordem no kanban. */}
@@ -25243,7 +25253,7 @@ function FunisConfig({acoes,session,isMobile}){
           pessoas={pessoas} funis={d.pipelines} pipelineId={pipe.id}
           aberta={editando===e.id} aoAbrir={()=>setEditando(editando===e.id?null:e.id)}
           acoes={acoes} aoMudar={rever} aoErro={setErro}
-          aoMover={(dir)=>{
+          aoMover={!DIRETORIA?null:(dir)=>{
             const ids=(pipe.stages||[]).map(x=>x.id);
             const j=i+dir; if(j<0||j>=ids.length) return;
             [ids[i],ids[j]]=[ids[j],ids[i]];
@@ -25251,9 +25261,9 @@ function FunisConfig({acoes,session,isMobile}){
           }}/>)}
       </div>
 
-      <button onClick={roda("etapa",()=>acoes.criarEtapa(pipe.id,{name:"Nova etapa"}))}
+      {DIRETORIA&&<button onClick={roda("etapa",()=>acoes.criarEtapa(pipe.id,{name:"Nova etapa"}))}
         style={{background:"transparent",border:`1px dashed ${C.line}`,borderRadius:10,padding:"10px",
-          fontSize:12.5,fontWeight:600,color:C.sub,cursor:"pointer"}}>+ Adicionar etapa</button>
+          fontSize:12.5,fontWeight:600,color:C.sub,cursor:"pointer"}}>+ Adicionar etapa</button>}
     </div>}
     </div>
 
@@ -25474,12 +25484,12 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
         </div>
       </button>
       {!isMobile&&<button onClick={aoAbrir} style={{...BOTAO_SECUNDARIO,padding:"6px 11px",fontSize:11.5,flexShrink:0}}>{aberta?"Fechar":"Configurar etapa"}</button>}
-      <div style={{display:"flex",gap:2,flexShrink:0}}>
+      {aoMover&&<div style={{display:"flex",gap:2,flexShrink:0}}>
         <button onClick={()=>aoMover(-1)} disabled={indice===0} title="Subir"
           style={{background:"transparent",border:"none",color:indice===0?C.line:C.sub,cursor:"pointer",padding:3}}>▲</button>
         <button onClick={()=>aoMover(1)} disabled={indice===total-1} title="Descer"
           style={{background:"transparent",border:"none",color:indice===total-1?C.line:C.sub,cursor:"pointer",padding:3}}>▼</button>
-      </div>
+      </div>}
     </div>
 
     {aberta&&<div style={{padding:"0 11px 11px",display:"flex",flexDirection:"column",gap:10}}>
@@ -25582,7 +25592,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
                 </optgroup>}
                 <optgroup label="Entregar sempre a">
                   {[...pessoas].sort((a,b)=>(ordem[a.role]??3)-(ordem[b.role]??3)||a.name.localeCompare(b.name))
-                    .map(p=><option key={p.id} value={p.id}>{p.name} · {roleParaTexto(p.role)}</option>)}
+                    .map(p=><option key={p.id} value={p.id}>{p.name} · {roleParaTexto(p.role,p.cargo)}</option>)}
                 </optgroup>
               </select></div>
             <div style={{flex:"1 1 200px"}}>{rot("Funil")}
@@ -25651,7 +25661,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
         </div>
       </div>}
 
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",borderTop:`1px solid ${C.line}`,paddingTop:10}}>
+      {DIRETORIA&&<div style={{display:"flex",gap:8,flexWrap:"wrap",borderTop:`1px solid ${C.line}`,paddingTop:10}}>
         <button onClick={()=>salvar({is_active:!etapa.is_active})}
           style={{background:C.card,color:etapa.is_active?C.hot:C.greenDeep,
             border:`1px solid ${etapa.is_active?C.hot+"44":C.green+"55"}`,borderRadius:10,
@@ -25660,7 +25670,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
         <button onClick={()=>setConfirmar(true)}
           style={{background:"transparent",color:C.hot,border:"none",fontSize:11.5,fontWeight:600,cursor:"pointer"}}>
           Apagar</button>
-      </div>
+      </div>}
 
       {/* Tarefas workflow da etapa (CETRO 10). */}
       <CadenciaDaEtapa etapaId={etapa.id} acoes={acoes} isMobile={isMobile}/>
@@ -27486,7 +27496,7 @@ function Relatorios({acoes,session,pickable,isMobile,abrirConversa,org,embutido}
           <Avatar ini={initials(linha.nome)} color={COLORS[[...linha.id].reduce((s,c)=>s+c.charCodeAt(0),0)%COLORS.length]} size={46}/>
           <div style={{minWidth:0}}>
             <div style={{color:C.ink,fontFamily:DISPLAY,fontSize:isMobile?16:18,fontWeight:700}}>{linha.nome}</div>
-            <div style={{color:C.faint,fontSize:12}}>{linha.papel==="sdr"?"SDR":linha.papel==="adm"?"Gestor(a)":"Corretor(a)"} · {fmtData(dados.periodo.de)} a {fmtData(dados.periodo.ate)}</div>
+            <div style={{color:C.faint,fontSize:12}}>{linha.papel==="sdr"?"SDR":linha.papel==="adm"?"Gestão":"Corretor(a)"} · {fmtData(dados.periodo.de)} a {fmtData(dados.periodo.ate)}</div>
           </div>
           </div>
           {/* O relatório de reunião sai do lado do nome de quem ele descreve. */}

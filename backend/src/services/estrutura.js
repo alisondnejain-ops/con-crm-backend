@@ -12,7 +12,7 @@ export const TIPOS = ["diretoria", "gerencia", "subgerencia", "equipe", "outro"]
 
 export function listar(orgId) {
   const niveis = db.prepare("SELECT id, nome, tipo, pai_id, ordem, responsavel_id FROM estrutura_niveis WHERE org_id=? ORDER BY ordem, created_at").all(orgId);
-  const pessoas = db.prepare(`SELECT id, name, role, nivel_id, participa_indicadores FROM users WHERE org_id=? AND status='ativo' AND COALESCE(master,0)=0 ORDER BY name`).all(orgId);
+  const pessoas = db.prepare(`SELECT id, name, role, cargo, nivel_id, participa_indicadores FROM users WHERE org_id=? AND status='ativo' AND COALESCE(master,0)=0 ORDER BY name`).all(orgId);
   return { niveis: niveis.map(n => ({ ...n, membros: pessoas.filter(p => p.nivel_id === n.id).map(p => p.id) })), pessoas, tipos: TIPOS };
 }
 
