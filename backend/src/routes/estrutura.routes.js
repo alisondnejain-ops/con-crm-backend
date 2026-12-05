@@ -7,7 +7,14 @@ import { listarRegras, salvarRegra, apagarRegra, FERRAMENTAS, ESCOPOS, QUEM, alc
 const r = Router();
 r.use(authRequired);
 const resp = (res, x) => x.erro ? res.status(x.status || 400).json({ error: x.erro }) : res.json(x);
-r.get("/", (req, res) => supervisionaOuLiberado(req) ? res.json(listar(req.user.org_id)) : res.status(403).json({ error: "A estrutura da equipe é da supervisão." }));
+r.get("/", (req, res) => {
+  if (!supervisionaOuLiberado(req)) return res.status(403).json({ error: "A estrutura da equipe é da supervisão." });
+  const e = listar(req.user.org_id), a = alcanceDe(req.user);
+  // O gerente vê só a gerência dele (e os níveis de baixo) e as pessoas dela.
+  if (!a.gerente) return res.json(e);
+  res.json({ ...e, niveis: e.niveis.filter(n => a.niveis && a.niveis.has(n.id)).map(n => ({ ...n, pai_id: a.niveis.has(n.pai_id) ? n.pai_id : null })),
+    pessoas: e.pessoas.filter(p => a.ids.has(p.id)) });
+});
 r.post("/niveis", roles("adm"), soDiretoria, (req, res) => resp(res, criar(req.user.org_id, req.body || {})));
 r.patch("/niveis/:id", roles("adm"), soDiretoria, (req, res) => resp(res, editar(req.user.org_id, req.params.id, req.body || {})));
 r.delete("/niveis/:id", roles("adm"), soDiretoria, (req, res) => resp(res, apagar(req.user.org_id, req.params.id)));

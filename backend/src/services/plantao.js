@@ -254,7 +254,7 @@ export function resumoPresenca(orgId, { de, ate }, agora = Date.now()) {
    Manhã e tarde separados: se a falta se concentra num turno, o problema é de
    escala (horário ruim, plantão vazio) e não de pessoa. Somados, essa diferença
    desaparece dentro da média e a conversa vira sobre gente. */
-export function relatorio(orgId, { de, ate, local }, agora = Date.now()) {
+export function relatorio(orgId, { de, ate, local, soDe = null }, agora = Date.now()) {
   const soUm = local !== undefined && local !== null;
   const hoje = meiaNoite(agora);
   const inicio = meiaNoite(de), fim = meiaNoite(ate);
@@ -266,7 +266,9 @@ export function relatorio(orgId, { de, ate, local }, agora = Date.now()) {
     LEFT JOIN plantao_presencas pr
       ON pr.org_id = p.org_id AND pr.dia = p.dia AND pr.turno = p.turno AND pr.user_id = p.user_id AND pr.local_id = p.local_id
     WHERE p.org_id = ? AND p.dia BETWEEN ? AND ?${soUm ? " AND p.local_id = ?" : ""}
-    ORDER BY p.dia, p.turno`).all(orgId, inicio, fim, ...(soUm ? [String(local)] : []));
+    ORDER BY p.dia, p.turno`).all(orgId, inicio, fim, ...(soUm ? [String(local)] : []))
+    // `soDe`: as pessoas que quem pergunta pode ver (o gerente, só a gerência dele).
+    .filter(l => !soDe || soDe.has(l.user_id));
 
   const zero = () => ({ turnos_escalado: 0, turnos_passados: 0, presencas: 0, faltas: 0, nao_conferidos: 0 });
   /* `aproveitamento` fica fora de `zero()` de propósito: ele é calculado no

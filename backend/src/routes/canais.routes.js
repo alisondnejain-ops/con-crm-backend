@@ -11,6 +11,7 @@
 
 import { Router } from "express";
 import db from "../db.js";
+import { alcanceDe } from "../services/acesso.js";
 import { authRequired, roles, supervisiona } from "../auth.js";
 import {
   canaisDaOrg, garantirCasa, canalDoUsuario, canalPorId,
@@ -64,15 +65,18 @@ r.get("/", async (req, res) => {
   };
 
   if (!supervisiona(req.user)) return res.json(base);
+  // O gerente vê a linha da casa e as do time dele, não as das outras gerências.
+  const a = alcanceDe(req.user);
+  const ve = (id) => !a.gerente || !id || a.ids.has(id);
   res.json({
     ...base,
-    equipe: canaisDaOrg(orgId).map(enxuto),
+    equipe: canaisDaOrg(orgId).filter(c => ve(c.user_id)).map(enxuto),
     // Quem ainda pode ganhar uma linha — a lista que o gestor usa para liberar.
     podem: db.prepare(`SELECT u.id, u.name, u.role, u.canal_liberado FROM users u
       WHERE u.org_id = ? AND u.status = 'ativo' AND u.role IN ('corretor','sdr','adm')
         AND COALESCE(u.master, 0) = 0
         AND u.id NOT IN (SELECT COALESCE(user_id,'') FROM canais WHERE org_id = ? AND ativo = 1)
-      ORDER BY u.name`).all(orgId, orgId),
+      ORDER BY u.name`).all(orgId, orgId).filter(u => ve(u.id)),
   });
 });
 

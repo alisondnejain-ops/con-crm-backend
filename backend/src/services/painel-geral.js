@@ -38,8 +38,8 @@ import { etapasDeContagem } from "./interno.js";
 import { pessoasDoNivel } from "./estrutura.js";
 import db from "../db.js";
 import { randomUUID } from "crypto";
-import { semMaster, ehDiretoria } from "../auth.js";
-import { niveisGeridos } from "./plantao-locais.js";
+import { semMaster } from "../auth.js";
+import { alcanceDe } from "./acesso.js";
 import { resolverPeriodo, pct, peneira, recebidosDaPessoa, pessoasDoFiltro, marcasSql, listaDeDonos } from "./painel.js";
 import { eventosDeAtribuicao } from "./movimento.js";
 import { semDisparo } from "./marca-disparo.js";
@@ -594,17 +594,13 @@ export function metasDoPeriodo(orgId, userId, de, ate) {
 // Tela de configuração do gestor: a meta da casa e a de cada corretor, lado a
 // lado, para não precisar abrir uma pessoa de cada vez para montar o mês.
 /* QUEM CONFIGURA O QUÊ (05/12/2026, pedido do Ali): a diretoria vê e define
-   todas as metas. O GERENTE — responsável de um nível da Estrutura, numa conta
-   com diretor — só vê a gerência dele (e os níveis abaixo) e os corretores
+   todas as metas. O GERENTE (o mesmo alcance de leads e números, services/
+   acesso.js) só vê a gerência dele (e os níveis abaixo) e os corretores
    que estão nela; a meta da operação inteira não aparece para ele. Quem não é
    diretoria nem gerente continua como antes. `null` = vê tudo. */
 export function escopoDasMetas(user) {
-  if (!user || ehDiretoria(user)) return null;
-  const geridos = niveisGeridos(user.org_id, user.id);
-  if (!geridos.size) return null;
-  const pessoas = new Set();
-  for (const id of geridos) for (const p of pessoasDoNivel(user.org_id, id)) pessoas.add(p);
-  return { niveis: geridos, pessoas };
+  const a = user ? alcanceDe(user) : null;
+  return a && a.gerente ? { niveis: a.niveis || new Set(), pessoas: a.ids } : null;
 }
 
 // O alvo da meta está no escopo de quem salva? (vazio = a operação inteira)
