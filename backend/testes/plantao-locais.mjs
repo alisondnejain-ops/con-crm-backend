@@ -99,5 +99,13 @@ await caso("10. Outra imobiliária não vê nem mexe", async () => {
   assert.equal((await X(`/plantoes/locais/${showa}`, { method: "PATCH", body: { nome: "Hack" } })).status, 404);
   assert.equal((await X("/plantoes", { method: "PUT", body: { dia: ontem, turno: "manha", user_ids: [], local: showa } })).status, 404);
 });
+await caso("11. Importar: PDF e .xls antigo recusados com o que fazer", async () => {
+  r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: Buffer.from("%PDF-1.4 x").toString("base64"), nome: "e.pdf", previa: true } });
+  assert.equal(r.status, 415); assert.match(r.body.error, /PDF/);
+  r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2]).toString("base64"), nome: "e.xls", previa: true } });
+  assert.equal(r.status, 415); assert.match(r.body.error, /\.xls/);
+  r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: Buffer.from("Data;Manhã;Tarde\n01/12/2026;Ana;Bia\n").toString("base64"), nome: "e.csv", previa: true } });
+  assert.equal(r.status, 200); assert.equal(r.body.dias, 1);
+});
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — vários plantões.");
 process.exit(falhas ? 1 : 0);
