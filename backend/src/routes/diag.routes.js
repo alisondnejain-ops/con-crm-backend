@@ -1,4 +1,5 @@
 import { pagarmeConfigurado, ambientePagarme, ambientePagarmeConfere } from "../services/pagarme.js";
+import { transcricaoConfigurada } from "../services/leitura-midia.js";
 import { Router } from "express";
 import db from "../db.js";
 import { conferirCrachaDeSessao } from "../auth.js";
@@ -161,6 +162,11 @@ r.get("/integracoes", async (_req, res) => {
        o bastante para saber se falta configurar ou se o problema é outro. */
     ia: { configurada: iaConfigurada(), modelo: iaConfigurada() ? modeloIA() : null,
       recursos: iaConfigurada() ? ["resumo da conversa", "leitura do print da Caixa"] : [] },
+    /* Áudio (05/12/2026): o Autoatendimento ler o áudio do cliente e o gestor
+       falar com o Claude por voz dependem da TRANSCRICAO_API_KEY (ou
+       OPENAI_API_KEY). Sem ela o microfone nem aparece. A chave nunca sai. */
+    transcricao_audio: { configurada: transcricaoConfigurada(),
+      falta: transcricaoConfigurada() ? null : "Coloque TRANSCRICAO_API_KEY (chave da OpenAI) nas variáveis do Railway." },
     arquivos: { modo: modoArmazenamento(), r2: usandoR2(), conferencia: conferirR2(), ultima_falha: falhaR2(),
       /* O endereço público do R2 abre? Se não, os arquivos novos estão indo
          para o disco (ver conferirPublicoR2 em services/storage.js). */
