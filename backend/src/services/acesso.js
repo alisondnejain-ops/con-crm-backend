@@ -26,20 +26,70 @@ export const ESCOPOS = ["proprio", "equipe", "operacao"];
 export const QUEM = ["todos", "responsavel", "diretor", "gestor", "corretor", "atendente"];
 const FUNCAO_DO_PAPEL = { adm: "gestor", corretor: "corretor", sdr: "atendente" };
 
-/* As ferramentas e as ações que existem em cada uma (o resto é "—" na tela). */
+/* As ferramentas e as ações que existem em cada uma (o resto é "—" na tela).
+
+   PARTES (05/12/2026, pedido do Ali: "configurações tem muuuita função
+   dentro"): cada ferramenta pode se abrir em partes, cada uma com as próprias
+   ações. Na tabela salva, a parte mora na chave "ferramenta.parte"; a chave da
+   ferramenta continua existindo, com cada ação marcada quando alguma parte a
+   tem — é ela que o menu lê e que vale para as tabelas salvas antes das partes.
+
+   `herda`: a ação da ferramenta que a parte copia quando a tabela salva não tem
+   a parte ainda (apagar mensagem era "editar" do funil antes de ter parte).
+   `soRestringe`: marcar não dá a quem a função não dá — só desmarcar tira.
+   Transferir lead é assim porque a rota da supervisão não confere de quem é o
+   lead; liberar para um corretor seria deixá-lo repassar o lead de qualquer um. */
 export const FERRAMENTAS = [
   { id: "painel", nome: "Painel e indicadores", acoes: ["consultar"] },
   { id: "relatorios", nome: "Relatórios e Score", acoes: ["consultar", "exportar"] },
-  { id: "funil", nome: "Funil e ficha", acoes: ["consultar", "criar", "editar", "excluir"] },
-  { id: "catracas", nome: "Catracas", acoes: ["consultar", "criar", "editar", "excluir"] },
-  { id: "imoveis", nome: "Imóveis", acoes: ["consultar", "criar", "editar", "excluir"] },
+  { id: "funil", nome: "Funil e ficha", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
+    { id: "leads", nome: "Leads, conversa e ficha", acoes: ["consultar", "criar", "editar"] },
+    { id: "etapa", nome: "Mover etapa e funil", acoes: ["editar"] },
+    { id: "repasse", nome: "Transferir lead", acoes: ["editar"], soRestringe: true },
+    { id: "venda", nome: "Registrar venda", acoes: ["editar"] },
+    { id: "dados", nome: "Temperatura, tags e observações", acoes: ["editar"] },
+    { id: "apagar", nome: "Apagar mensagem", acoes: ["excluir"], herda: { excluir: "editar" } },
+    { id: "pessoal", nome: "Conversa pessoal", acoes: ["excluir"], herda: { excluir: "editar" } },
+    { id: "excluir", nome: "Excluir lead e LGPD", acoes: ["excluir"] } ] },
+  { id: "catracas", nome: "Catracas", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
+    { id: "config", nome: "Criar e configurar", acoes: ["consultar", "criar", "editar"] },
+    { id: "relatorio", nome: "Relatório das catracas", acoes: ["consultar"] },
+    { id: "excluir", nome: "Excluir catraca", acoes: ["excluir"] } ] },
+  { id: "imoveis", nome: "Imóveis", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
+    { id: "cadastro", nome: "Cadastrar e editar", acoes: ["consultar", "criar", "editar", "excluir"] },
+    { id: "situacao", nome: "Aprovar e mudar situação", acoes: ["editar"] },
+    { id: "documentos", nome: "Documentos do proprietário", acoes: ["consultar", "criar", "excluir"], herda: { criar: "editar" } },
+    { id: "importar", nome: "Importar catálogo", acoes: ["criar"] },
+    { id: "portais", nome: "Portais", acoes: ["consultar", "editar"], herda: { consultar: "consultar", editar: "editar" }, de: "configuracoes" } ] },
   { id: "cetrolab", nome: "Cetrolab", acoes: ["consultar", "editar"] },
-  { id: "plantao", nome: "Plantão", acoes: ["consultar", "criar", "editar", "excluir"] },
-  { id: "marketing", nome: "Marketing", acoes: ["consultar", "criar", "editar", "excluir"] },
-  { id: "base", nome: "Base de leads", acoes: ["consultar", "editar", "exportar"] },
-  { id: "equipe", nome: "Equipe", acoes: ["consultar", "criar", "editar", "excluir"] },
-  { id: "configuracoes", nome: "Configurações", acoes: ["consultar", "editar"] },
+  { id: "plantao", nome: "Plantão", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
+    { id: "escala", nome: "Escala", acoes: ["consultar", "criar", "editar", "excluir"] },
+    { id: "presenca", nome: "Conferir presença", acoes: ["editar"] } ] },
+  { id: "marketing", nome: "Marketing", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
+    { id: "disparos", nome: "Disparos em massa", acoes: ["consultar", "criar", "editar"] },
+    { id: "fluxos", nome: "Fluxos", acoes: ["consultar", "criar", "editar", "excluir"] },
+    { id: "redes", nome: "Redes sociais", acoes: ["consultar", "criar", "editar", "excluir"] },
+    { id: "formularios", nome: "Formulários", acoes: ["consultar", "editar"], de: "configuracoes" },
+    { id: "contatos", nome: "Listas de contatos e bloqueio", acoes: ["consultar", "criar", "editar"] },
+    { id: "config", nome: "Termo, número e ritmo", acoes: ["consultar", "editar"] } ] },
+  { id: "base", nome: "Base de leads", acoes: ["consultar", "editar", "exportar"], partes: [
+    { id: "importar", nome: "Importar planilha", acoes: ["editar"] },
+    { id: "lote", nome: "Ações em lote", acoes: ["editar"] },
+    { id: "arrumar", nome: "Arrumar a base", acoes: ["consultar", "editar"] } ] },
+  { id: "equipe", nome: "Equipe", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
+    { id: "pessoas", nome: "Pessoas", acoes: ["consultar", "editar", "excluir"] },
+    { id: "estrutura", nome: "Estrutura", acoes: ["consultar", "criar", "editar", "excluir"] },
+    { id: "permissoes", nome: "Permissões", acoes: ["consultar", "editar", "excluir"] } ] },
+  { id: "configuracoes", nome: "Configurações", acoes: ["consultar", "editar"], partes: [
+    { id: "atendimento", nome: "Atendimento (prazo, aviso, expediente)", acoes: ["consultar", "editar"] },
+    { id: "funis", nome: "Funis e etapas", acoes: ["consultar", "editar"] },
+    { id: "campos", nome: "Campos e tags", acoes: ["consultar", "editar"] },
+    { id: "mensagens", nome: "Mensagens prontas", acoes: ["consultar", "editar"] },
+    { id: "autoatendimento", nome: "Autoatendimento (IA)", acoes: ["consultar", "editar"] },
+    { id: "conexao", nome: "Conexão do WhatsApp", acoes: ["consultar", "editar"] },
+    { id: "anuncios", nome: "Anúncios do Meta", acoes: ["consultar", "editar"] } ] },
 ];
+const PARTES = new Map(FERRAMENTAS.flatMap(f => (f.partes || []).map(p => [`${f.id}.${p.id}`, { ...p, ferramenta: f }])));
 export const ACOES = ["consultar", "criar", "editar", "excluir", "exportar"];
 
 const json = (t, d) => { try { const v = JSON.parse(t || ""); return v ?? d; } catch { return d; } };
@@ -155,19 +205,46 @@ export function limitarResponsavel(user, atual, { leituraEquipe = false } = {}) 
 /* ===== Leitura e gravação das regras (tela Equipe → Permissões) ===== */
 
 export function listarRegras(orgId) {
-  return db.prepare("SELECT * FROM acesso_regras WHERE org_id=? ORDER BY atualizado_em DESC").all(orgId).map(formatar);
+  // Para a TELA, a tabela salva antes das partes já vem com elas preenchidas. A conferência
+  // (regraDe) lê a tabela como foi salva: até o gestor salvar de novo, vale o que valia.
+  return db.prepare("SELECT * FROM acesso_regras WHERE org_id=? ORDER BY atualizado_em DESC").all(orgId)
+    .map(r => { const f = formatar(r); return { ...f, ferramentas: completarPartes(f.ferramentas) }; });
+}
+
+/* Tabela salva antes das partes: cada parte nasce com o que a ferramenta
+   tinha (`herda`/`de` dizem de onde), para a tela mostrar o que já valia. */
+function completarPartes(f) {
+  if (!f || typeof f !== "object") return f;
+  const out = { ...f };
+  for (const [k, p] of PARTES) {
+    if (out[k]) continue;
+    const pai = f[p.de || p.ferramenta.id] || {};
+    out[k] = Object.fromEntries(p.acoes.map(a => [a, !!pai[(p.herda && p.herda[a]) || a]]));
+  }
+  return out;
+}
+
+/* Cada ação da ferramenta fica marcada quando alguma parte dela a tem (é o que
+   o menu lê); ação que nenhuma parte tem fica como veio. */
+function agregar(out, f) {
+  for (const t of FERRAMENTAS) {
+    const a = {};
+    for (const ac of t.acoes) {
+      const com = (t.partes || []).filter(p => p.acoes.includes(ac));
+      a[ac] = com.length ? com.some(p => out[`${t.id}.${p.id}`][ac]) : !!(f[t.id] && f[t.id][ac]);
+    }
+    out[t.id] = a;
+  }
+  return out;
 }
 
 function limparFerramentas(f) {
   // Nulo ou vazio = "padrão da função" (a tela só manda a tabela quando o gestor liga "Personalizar").
   if (!f || typeof f !== "object" || !Object.keys(f).length) return null;
+  const comPartes = completarPartes(f);
   const out = {};
-  for (const t of FERRAMENTAS) {
-    const v = f[t.id];
-    const a = {}; for (const ac of t.acoes) a[ac] = !!(v && v[ac]);
-    out[t.id] = a;
-  }
-  return out;
+  for (const [k, p] of PARTES) { const v = comPartes[k] || {}; out[k] = Object.fromEntries(p.acoes.map(a => [a, !!v[a]])); }
+  return agregar(out, f);
 }
 
 export function salvarRegra(orgId, b, quemSalvou) {
@@ -209,19 +286,34 @@ export function apagarRegra(orgId, id) {
 
    PADRAO é o que cada função faz hoje — é ele que a tela mostra marcado quando
    ainda não há tabela, para salvar sem tirar nada sem querer. */
-const tudo = () => Object.fromEntries(FERRAMENTAS.map(f => [f.id, Object.fromEntries(f.acoes.map(a => [a, true]))]));
+const tudo = () => agregar(Object.fromEntries([...PARTES].map(([k, p]) => [k, Object.fromEntries(p.acoes.map(a => [a, true]))])), {});
+/* O padrão de cada parte é o que a função faz hoje: do que a ferramenta dá,
+   menos o que a rota da parte recusa àquela função. */
+const PADRAO_PARTES = {
+  sdr: { "funil.leads": ["consultar", "criar", "editar"], "funil.etapa": ["editar"], "funil.repasse": ["editar"], "funil.venda": ["editar"],
+    "funil.dados": ["editar"], "funil.apagar": ["excluir"], "funil.pessoal": ["excluir"],
+    "catracas.config": ["consultar"], "catracas.relatorio": ["consultar"],
+    "imoveis.cadastro": ["consultar", "criar", "editar"], "imoveis.situacao": ["editar"], "imoveis.documentos": ["consultar", "criar"],
+    "plantao.escala": ["consultar", "editar"], "plantao.presenca": ["editar"],
+    "equipe.pessoas": ["consultar"], "equipe.estrutura": ["consultar"],
+    "configuracoes.funis": ["consultar", "editar"], "configuracoes.campos": ["consultar", "editar"], "configuracoes.mensagens": ["consultar", "editar"],
+    "configuracoes.autoatendimento": ["consultar", "editar"], "configuracoes.conexao": ["consultar"] },
+  corretor: { "funil.leads": ["consultar", "criar", "editar"], "funil.etapa": ["editar"], "funil.repasse": ["editar"], "funil.venda": ["editar"],
+    "funil.dados": ["editar"], "funil.apagar": ["excluir"], "funil.pessoal": ["excluir"],
+    "imoveis.cadastro": ["consultar", "criar", "editar"], "imoveis.situacao": ["editar"], "imoveis.documentos": ["consultar", "criar"],
+    "plantao.escala": ["consultar"] },
+};
 export function padraoFerramentas(role) {
   if (role === "adm") return tudo();
-  const m = (o) => Object.fromEntries(FERRAMENTAS.map(f => [f.id, Object.fromEntries(f.acoes.map(a => [a, !!(o[f.id] || []).includes(a)]))]));
-  if (role === "sdr") return m({ painel: ["consultar"], relatorios: ["consultar"], funil: ["consultar", "criar", "editar"],
-    catracas: ["consultar"], imoveis: ["consultar", "criar", "editar"], plantao: ["consultar", "editar"], equipe: ["consultar"],
-    configuracoes: ["consultar", "editar"] });
-  return m({ painel: ["consultar"], relatorios: ["consultar"], funil: ["consultar", "criar", "editar"],
-    imoveis: ["consultar", "criar", "editar"], plantao: ["consultar"] });
+  const o = PADRAO_PARTES[role === "sdr" ? "sdr" : "corretor"];
+  const out = Object.fromEntries([...PARTES].map(([k, p]) => [k, Object.fromEntries(p.acoes.map(a => [a, (o[k] || []).includes(a)]))]));
+  // Ferramentas sem partes e ações que nenhuma parte tem.
+  const soPai = { painel: ["consultar"], relatorios: ["consultar"] };
+  return agregar(out, Object.fromEntries(FERRAMENTAS.map(f => [f.id, Object.fromEntries(f.acoes.map(a => [a, (soPai[f.id] || []).includes(a)]))])));
 }
 
 /* De qual ferramenta e ação é este pedido; null = a tabela não decide. */
-export function ferramentaDaRota(metodo, caminho) {
+function ferramentaAntiga(metodo, caminho) {
   const M = String(metodo || "GET").toUpperCase(), c = String(caminho || "").split("?")[0].replace(/\/+$/, "") || "/";
   const porMetodo = (exato) => M === "GET" ? "consultar" : M === "DELETE" ? "excluir" : (M === "POST" && exato) ? "criar" : "editar";
   const pre = (p) => c === p || c.startsWith(p + "/");
@@ -246,6 +338,70 @@ export function ferramentaDaRota(metodo, caminho) {
   return null;
 }
 
+/* De qual PARTE é este pedido: ["ferramenta.parte", ação]. Ação nula = a
+   parte não confere este pedido (vale a ferramenta, como antes) — é o caso das
+   leituras de Configurações, Equipe e Imóveis que alimentam telas do dia a dia
+   (mensagens prontas, etapas, lista de pessoas, o imóvel enviado na conversa). */
+function parteDaRota(M, c) {
+  const G = M === "GET", pre = (p) => c === p || c.startsWith(p + "/");
+  const porMetodo = (exato) => G ? "consultar" : M === "DELETE" ? "excluir" : (M === "POST" && exato) ? "criar" : "editar";
+  if (c === "/leads/export") return null;
+  if (c === "/leads/import") return ["base.importar", "editar"];
+  if (pre("/leads/lote/acao")) return ["base.lote", "editar"];
+  if (pre("/leads/lote")) return ["base.arrumar", G ? "consultar" : "editar"];
+  if (/^\/leads\/[^/]+\/(stage|sugestao-etapa)$/.test(c) && !G) return ["funil.etapa", "editar"];
+  if (/^\/leads\/[^/]+\/venda$/.test(c) && !G) return ["funil.venda", "editar"];
+  if (/^\/leads\/[^/]+\/(temperatura|observacoes(\/[^/]+)?|tags\/[^/]+)$/.test(c) && !G) return ["funil.dados", "editar"];
+  if (/^\/leads\/[^/]+\/messages\/[^/]+$/.test(c) && M === "DELETE") return ["funil.apagar", "excluir"];
+  if (/^\/triagem\/leads\/[^/]+\/pessoal$/.test(c) && M === "POST") return ["funil.pessoal", "excluir"];
+  if ((/^\/leads\/[^/]+$/.test(c) && M === "DELETE") || /^\/leads\/[^/]+\/lgpd\/anonimizar$/.test(c)) return ["funil.excluir", "excluir"];
+  if (["/distribution/transfer", "/distribution/next", "/distribution/handoff", "/distribution/assumir", "/distribution/devolver", "/distribution/catraca-do-lead"].includes(c) && !G)
+    return ["funil.repasse", "editar"];
+  if (pre("/leads") || pre("/tarefas")) return ["funil.leads", G ? "consultar" : (c === "/leads" && M === "POST") ? "criar" : "editar"];
+  if (c === "/distribution/catracas/relatorio" || /^\/distribution\/catracas\/[^/]+\/relatorio$/.test(c)) return ["catracas.relatorio", "consultar"];
+  if (/^\/distribution\/catracas\/[^/]+$/.test(c) && M === "DELETE") return ["catracas.excluir", "excluir"];
+  if (pre("/distribution/catracas")) return ["catracas.config", porMetodo(c === "/distribution/catracas")];
+  if (["/distribution/prazo", "/distribution/leitura", "/distribution/pais", "/distribution/sem-resposta", "/distribution/expediente"].includes(c) || pre("/config/formulario-site"))
+    return ["configuracoes.atendimento", G ? null : "editar"];
+  if (c === "/produtos/importar/tokko") return ["imoveis.importar", "criar"];
+  if (/^\/produtos\/[^/]+\/status$/.test(c)) return ["imoveis.situacao", "editar"];
+  if (/^\/produtos\/[^/]+\/documentos/.test(c)) return ["imoveis.documentos", G ? "consultar" : M === "DELETE" ? "excluir" : "criar"];
+  if (pre("/produtos")) return ["imoveis.cadastro", G ? null : porMetodo(c === "/produtos")];
+  if (pre("/portais")) return ["imoveis.portais", G ? "consultar" : "editar"];
+  if (c === "/plantoes/presenca") return ["plantao.presenca", G ? null : "editar"];
+  if (pre("/plantoes")) return ["plantao.escala", porMetodo(true)];
+  if (pre("/marketing/campanhas")) return ["marketing.disparos", porMetodo(c === "/marketing/campanhas")];
+  if (pre("/marketing/publico")) return ["marketing.disparos", G ? "consultar" : "criar"];
+  if (pre("/marketing/fluxos") || c === "/marketing/modelos-meta") return ["marketing.fluxos", porMetodo(c === "/marketing/fluxos")];
+  if (pre("/marketing/listas") || pre("/marketing/bloqueio")) return ["marketing.contatos", porMetodo(c === "/marketing/listas" || c === "/marketing/bloqueio")];
+  if (pre("/marketing/termo") || pre("/marketing/numero")) return ["marketing.config", G ? "consultar" : "editar"];
+  if (pre("/redes")) return ["marketing.redes", porMetodo(c === "/redes/posts" || c === "/redes/automacoes")];
+  if (pre("/anuncios-meta/formularios")) return ["marketing.formularios", G ? "consultar" : "editar"];
+  if (/^\/auth\/users\/[^/]+\/permissoes$/.test(c) || pre("/estrutura/permissoes")) return ["equipe.permissoes", G ? "consultar" : M === "DELETE" ? "excluir" : "editar"];
+  if (pre("/auth/users")) return ["equipe.pessoas", G ? null : M === "DELETE" ? "excluir" : "editar"];
+  if (pre("/estrutura") && c !== "/estrutura/meu-alcance") return ["equipe.estrutura", G ? null : porMetodo(c === "/estrutura/niveis")];
+  const cfg = (k) => ["configuracoes." + k, G ? null : "editar"];
+  if (c === "/config/conexao/recebimento") return ["configuracoes.conexao", G ? null : "consultar"];
+  if (pre("/config/conexao")) return cfg("conexao");
+  if (pre("/config/mensagens")) return cfg("mensagens");
+  if (pre("/config/robo")) return cfg("autoatendimento");
+  if (pre("/pipelines/campos") || pre("/tags")) return cfg("campos");
+  if (pre("/pipelines")) return cfg("funis");
+  if (pre("/anuncios-meta")) return cfg("anuncios");
+  return null;
+}
+
+/* De qual ferramenta e ação é este pedido; null = a tabela não decide.
+   `id`/`acao` são a conta de antes das partes (vale para a tabela salva antes
+   delas); `parte`/`acaoParte` valem quando a tabela já tem a parte. */
+export function ferramentaDaRota(metodo, caminho) {
+  const M = String(metodo || "GET").toUpperCase(), c = String(caminho || "").split("?")[0].replace(/\/+$/, "") || "/";
+  const antiga = ferramentaAntiga(M, c);
+  const p = parteDaRota(M, c);
+  if (!antiga && !(p && p[1])) return null;
+  return { id: antiga ? antiga.id : null, acao: antiga ? antiga.acao : null, parte: p ? p[0] : null, acaoParte: p ? p[1] : null };
+}
+
 /* A tabela de quem pergunta, ou null (vale o papel). Usa o cache do alcance. */
 export function ferramentasDe(user) {
   if (!user || !user.id) return null;
@@ -260,6 +416,12 @@ export function conferirFerramenta(user, metodo, caminho) {
   if (!f) return { permitido: true, liberado: false };
   const tab = ferramentasDe(user);
   if (!tab) return { permitido: true, liberado: false };
+  if (f.parte && f.acaoParte && tab[f.parte]) {
+    const p = PARTES.get(f.parte);
+    const ok = !!tab[f.parte][f.acaoParte];
+    return { permitido: ok, liberado: ok && !p.soRestringe, nome: `${p.ferramenta.nome} → ${p.nome}`, acao: f.acaoParte };
+  }
+  if (!f.id) return { permitido: true, liberado: false };
   const ok = !!(tab[f.id] && tab[f.id][f.acao]);
   const nome = (FERRAMENTAS.find(x => x.id === f.id) || {}).nome || f.id;
   return { permitido: ok, liberado: ok, nome, acao: f.acao };
