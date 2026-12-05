@@ -108,7 +108,13 @@ await caso("9. Rodízio: o próximo da vez do gerente é sempre da gerência del
   r = await GA("/leads/queue"); assert.ok(!r.body.some(l => l.id === lFila), "a fila da casa não aparece para o gerente");
   r = await D("/leads/queue"); assert.ok(r.body.some(l => l.id === lFila));
 });
-await caso("10. Sem diretor na conta, o gestor volta a ver tudo", async () => {
+await caso("10. Anúncios da Meta: ficam com a diretoria", async () => {
+  for (const rota of ["/anuncios-meta", "/anuncios-meta/desempenho", "/anuncios-meta/formularios", "/anuncios-meta/contas-anuncio"])
+    assert.equal((await GA(rota)).status, 403, rota);
+  assert.notEqual((await D("/anuncios-meta")).status, 403);
+  r = await GA("/painel/campanhas?periodo=mes"); assert.equal(r.status, 200, "os leads das campanhas da gerência continuam");
+});
+await caso("11. Sem diretor na conta, o gestor volta a ver tudo", async () => {
   db.prepare("UPDATE users SET cargo=NULL WHERE email='d@m.com'").run(); limparCache();
   r = await GA("/painel/metas"); assert.ok(r.body.operacao); assert.equal(r.body.corretores.length, 2);
   r = await GA("/leads"); assert.ok(r.body.some(l => l.id === lCaio));
