@@ -28410,7 +28410,7 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
       <div style={{padding:"14px 16px",borderBottom:`1px solid ${C.line}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{flex:1}}>
           <div style={{color:C.ink,fontSize:15,fontWeight:700}}>Metas de {mesLegivel(mes)}</div>
-          <div style={{color:C.faint,fontSize:11.5}}>{d&&!d.operacao?"Sua gerência e os corretores dela.":"A da operação vale para o gestor e a atendente. Cada corretor tem a própria."}</div>
+          <div style={{color:C.faint,fontSize:11.5}}>{d&&!d.operacao?"Sua gerência e os corretores dela.":"A da operação vale para a imobiliária inteira. Cada corretor tem a própria."}</div>
         </div>
         <button onClick={aoFechar} style={{border:"none",background:"transparent",color:C.faint,fontSize:22,cursor:"pointer",lineHeight:1}}>×</button>
       </div>
@@ -28418,7 +28418,7 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
         {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:12}}>{erro}</div>}
         {!d&&!erro&&<div style={{color:C.faint,fontSize:13,textAlign:"center",padding:20}}>Carregando…</div>}
         {d&&<React.Fragment>
-          {d.operacao&&<LinhaMeta alvo="" nome="Operação inteira (gestor e atendente)" valores={form[""]} status={status[""]}
+          {d.operacao&&<LinhaMeta alvo="" nome="Operação inteira" valores={form[""]} status={status[""]}
             onCampo={mudar} onSalvar={salvar} isMobile={isMobile}/>}
           {/* Metas por diretoria/gerência (27/11/2026): valem no Painel quando o
               filtro marca o nível. Vazio = a soma das metas de quem está nele. */}
