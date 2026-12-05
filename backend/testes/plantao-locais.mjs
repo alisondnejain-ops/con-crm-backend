@@ -99,9 +99,29 @@ await caso("10. Outra imobiliária não vê nem mexe", async () => {
   assert.equal((await X(`/plantoes/locais/${showa}`, { method: "PATCH", body: { nome: "Hack" } })).status, 404);
   assert.equal((await X("/plantoes", { method: "PUT", body: { dia: ontem, turno: "manha", user_ids: [], local: showa } })).status, 404);
 });
-await caso("11. Importar: PDF e .xls antigo recusados com o que fazer", async () => {
-  r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: Buffer.from("%PDF-1.4 x").toString("base64"), nome: "e.pdf", previa: true } });
-  assert.equal(r.status, 415); assert.match(r.body.error, /PDF/);
+/* Um PDF pequeno feito à mão: cada texto numa posição, como o Excel exporta
+   (título centralizado no cabeçalho, nome encostado à esquerda da célula). */
+const pdfDe = (textos) => {
+  const fluxo = textos.map(([x, y, t]) => `BT /F1 10 Tf ${x} ${y} Td (${t}) Tj ET`).join("\n");
+  const obj = [`<< /Type /Catalog /Pages 2 0 R >>`, `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
+    `<< /Length ${fluxo.length} >>\nstream\n${fluxo}\nendstream`, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`];
+  let out = "%PDF-1.4\n"; const pos = [];
+  obj.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${obj.length + 1}\n0000000000 65535 f \n` + pos.map(p => String(p).padStart(10, "0") + " 00000 n \n").join("")
+    + `trailer\n<< /Size ${obj.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(out, "latin1").toString("base64");
+};
+await caso("11. Importar: PDF com tabela é lido; PDF sem texto e .xls antigo recusados", async () => {
+  const ok = pdfDe([[200, 360, "ESCALA DE DEZEMBRO"], [60, 320, "Data"], [180, 320, "Manha"], [300, 320, "Tarde"],
+    [40, 300, "01/12/2026"], [150, 300, "Ana"], [270, 300, "Bia"],
+    [40, 285, "02/12/2026"], [150, 285, "Bia"], [270, 285, "Ana"]]);
+  r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: ok, nome: "escala.pdf", previa: true } });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.dias, 2); assert.equal(r.body.escalados, 4);
+  assert.deepEqual(r.body.amostra[0].manha, ["Ana"]); assert.deepEqual(r.body.amostra[0].tarde, ["Bia"]);
+  r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: pdfDe([]), nome: "foto.pdf", previa: true } });
+  assert.equal(r.status, 400); assert.match(r.body.error, /não tem texto/);
   r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2]).toString("base64"), nome: "e.xls", previa: true } });
   assert.equal(r.status, 415); assert.match(r.body.error, /\.xls/);
   r = await G("/plantoes/importar-arquivo", { method: "POST", body: { base64: Buffer.from("Data;Manhã;Tarde\n01/12/2026;Ana;Bia\n").toString("base64"), nome: "e.csv", previa: true } });

@@ -3144,7 +3144,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar:podeEditarGeral}){
       <CabecalhoTela isMobile={isMobile} acoes={podeEditar||locais.pode_criar?<React.Fragment>
         {locais.pode_criar&&<button onClick={()=>setGerindo(true)} style={BOTAO_SECUNDARIO}><Icon n="calendar" size={14}/>Plantões</button>}
         {podeEditar&&<React.Fragment>
-        <input ref={arquivo} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={lerPlanilha} style={{display:"none"}}/>
+        <input ref={arquivo} type="file" accept=".xlsx,.csv,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf" onChange={lerPlanilha} style={{display:"none"}}/>
         <button onClick={()=>{setConfirmando(true);setRecado("");}} disabled={apagando} style={{...BOTAO_SECUNDARIO,color:C.hot}}>
           <Icon n="trash" size={14}/>Apagar escala</button>
         <button onClick={()=>arquivo.current.click()} disabled={importando} style={BOTAO_PRIMARIO}>
@@ -3177,7 +3177,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar:podeEditarGeral}){
       </div>
       {todos&&temLocais&&algumEditavel&&aba!=="relatorio"&&<div style={{color:C.sub,fontSize:12,margin:"-6px 0 12px"}}>Para montar a escala, escolha um plantão.</div>}
       {podeEditar&&!pendente&&aba!=="relatorio"&&<div style={{color:C.sub,fontSize:12,margin:"-6px 0 12px"}}>
-        Importar escala: planilha <b>Excel (.xlsx)</b> ou <b>CSV</b>, com a coluna <b>Data</b> e as colunas <b>Manhã</b>, <b>Tarde</b> e, se tiver, <b>Noite</b> com os nomes. PDF e Excel antigo (.xls) não são lidos.</div>}
+        Importar escala: <b>Excel (.xlsx)</b>, <b>CSV</b> ou <b>PDF</b>, com a coluna <b>Data</b> e as colunas <b>Manhã</b>, <b>Tarde</b> e, se tiver, <b>Noite</b> com os nomes. PDF escaneado (foto) e Excel antigo (.xls) não são lidos.</div>}
 
       {/* Apagar é a única ação da tela que não dá para desfazer clicando de
           novo — daí a confirmação escrita, dizendo o mês e quantos dias vão

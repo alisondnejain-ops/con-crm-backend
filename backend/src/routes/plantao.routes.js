@@ -13,6 +13,7 @@ import { localDe, podeEscalar, pessoasDoLocal, listarLocais, criarLocal, editarL
 import { escala, doDia, definirTurno, limpar, importarEscala, marcarPresenca, relatorio,
   meiaNoite, lerDia, TURNOS } from "../services/plantao.js";
 import { lerXlsx, lerCSV } from "../services/xlsx.js";
+import { lerTabelaPdf } from "../services/pdf-tabela.js";
 
 const r = Router();
 r.use(authRequired);
@@ -202,7 +203,9 @@ r.post("/importar", noPlantao, (req, res) => {
    Aceitar o .xlsx direto importa mais do que parece: a gestão monta a escala
    no Excel. Exigir "salve como CSV" antes é um passo a mais todo mês, e é onde
    se perde acento, se troca o separador e a planilha chega quebrada. */
-r.post("/importar-arquivo", noPlantao, (req, res) => {
+// async (o PDF é lido assim): erro depois do await vai para o Express, não fica pendurado.
+r.post("/importar-arquivo", noPlantao, (req, res, next) => importarArquivo(req, res).catch(next));
+async function importarArquivo(req, res) {
   const { base64, nome } = req.body || {};
   if (!base64) return res.status(400).json({ error: "Envie o arquivo." });
 
@@ -210,15 +213,20 @@ r.post("/importar-arquivo", noPlantao, (req, res) => {
   try {
     const buf = Buffer.from(String(base64).replace(/^data:[^;]+;base64,/, ""), "base64");
     if (buf.length > 8 * 1024 * 1024) return res.status(413).json({ error: "Arquivo muito grande." });
-    /* Os formatos aceitos são .xlsx e .csv. PDF e o .xls antigo (Excel 97–2003)
-       eram lidos como texto e voltavam "não achei o cabeçalho" — agora a
-       recusa diz o que fazer. */
-    if (buf.slice(0, 4).toString("latin1") === "%PDF")
-      return res.status(415).json({ error: "PDF não dá para ler. Abra a escala no Excel e salve como .xlsx (ou exporte como .csv)." });
-    if (buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0)
+    /* Os formatos aceitos são .xlsx, .csv e PDF com texto (05/12/2026: o PDF
+       tem a tabela remontada pela posição do texto — services/pdf-tabela.js).
+       O .xls antigo (Excel 97–2003) era lido como texto e voltava "não achei o
+       cabeçalho" — agora a recusa diz o que fazer. */
+    if (buf.slice(0, 4).toString("latin1") === "%PDF") {
+      try {
+        matriz = await lerTabelaPdf(buf, { ehCabecalho: (t) => t.some(c => c.startsWith("data"))
+          && t.some(c => c.includes("manha") || c.includes("tarde") || c.includes("noite")) });
+      } catch (e) { return res.status(400).json({ error: "Não consegui ler o PDF: " + e.message + "." }); }
+    }
+    else if (buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0)
       return res.status(415).json({ error: "Este é o Excel antigo (.xls). Abra no Excel e salve como .xlsx." });
     // PK\x03\x04 é a assinatura do ZIP, e todo .xlsx é um ZIP.
-    matriz = (buf[0] === 0x50 && buf[1] === 0x4b) ? lerXlsx(buf) : lerCSV(buf.toString("utf8"));
+    else matriz = (buf[0] === 0x50 && buf[1] === 0x4b) ? lerXlsx(buf) : lerCSV(buf.toString("utf8"));
   } catch (e) {
     return res.status(400).json({ error: "Não consegui ler o arquivo: " + e.message });
   }
@@ -247,7 +255,7 @@ r.post("/importar-arquivo", noPlantao, (req, res) => {
   res.json({ ...importarEscala(req.user.org_id, linhas, req.user.id,
       { ref: refDe(req.body), simular: !!req.body.previa, local: req.plantao.id, permitidos: req.permitidos }),
     arquivo: nome || null, lidas: linhas.length });
-});
+}
 
 /* Acha o cabeçalho em qualquer linha das primeiras 15.
 
