@@ -154,5 +154,23 @@ await caso("7. Ninguém mais disponível: fica", async () => {
   assert.equal(donoDe(sozinho).assigned_to, marina);
 });
 
+await caso("8. 'Passa ao gerente': vai para o responsável do nível do corretor e conta como perda", async () => {
+  const gerente = user("Gerente", "adm");
+  const nivel = "n_" + randomUUID();
+  db.prepare("INSERT INTO estrutura_niveis (id,org_id,nome,tipo,pai_id,ordem,created_at,responsavel_id) VALUES (?,?,?,?,?,?,?,?)").run(nivel, org, "Gerência", "gerencia", null, 1, Date.now(), gerente);
+  db.prepare("UPDATE users SET nivel_id = ? WHERE id = ?").run(nivel, marina);
+  const rr = await req(tGestor, "PATCH", "/distribution/catracas/" + catId, { tempo_acao: "gerente" });
+  assert.equal(rr.status, 200);
+  const ger = lead("Pro gerente", marina, Date.now() + 3000);
+  await agirSemResposta(org, Date.now() + 60 * M);
+  assert.equal(donoDe(ger).assigned_to, gerente, "foi para o gerente");
+  const t = db.prepare("SELECT trigger_reason FROM lead_transfers WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1").get(ger);
+  assert.equal(t.trigger_reason, "ao_gerente");
+  await agirSemResposta(org, Date.now() + 120 * M);
+  assert.equal(donoDe(ger).assigned_to, gerente, "uma vez só: com o gerente, a regra não age de novo");
+  await req(tGestor, "PATCH", "/distribution/catracas/" + catId, { tempo_acao: "proximo" });
+  db.prepare("UPDATE users SET nivel_id = NULL WHERE id = ?").run(marina);
+});
+
 console.log(falhas ? `\n${falhas} falha(s).` : "\nTudo certo.");
 process.exit(falhas ? 1 : 0);

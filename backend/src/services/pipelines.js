@@ -361,7 +361,7 @@ export function editarEtapa(orgId, id, dados) {
   let prazoAcao = atual.prazo_acao || null;
   if (dados.prazo_acao !== undefined) {
     prazoAcao = dados.prazo_acao === null || dados.prazo_acao === "" ? null : String(dados.prazo_acao);
-    if (prazoAcao && !["marcar", "proximo_corretor", "atendente", "tarefa"].includes(prazoAcao))
+    if (prazoAcao && !["marcar", "proximo_corretor", "atendente", "tarefa", "gerente"].includes(prazoAcao))
       return { erro: "Escolha o que acontece quando o prazo vence." };
   }
 

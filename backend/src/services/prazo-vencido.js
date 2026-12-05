@@ -37,11 +37,11 @@
 import { randomUUID } from "crypto";
 import db from "../db.js";
 import { trocarResponsavel } from "./movimento.js";
-import { filaDoLead, marcarQueRecebeuNoLead } from "./catracas.js";
+import { filaDoLead, marcarQueRecebeuNoLead, gerenteDe } from "./catracas.js";
 import { proximoAtendente } from "./catraca.js";
 import { avisar } from "./push.js";
 
-export const ACOES = ["marcar", "proximo_corretor", "atendente", "tarefa"];
+export const ACOES = ["marcar", "proximo_corretor", "atendente", "tarefa", "gerente"];
 /* Cada etapa pode ter a própria ação (pipeline_stages.prazo_acao, 30/10/2026,
    áudio do Fernando); nula segue a da conta. 'tarefa' não tira o lead de
    ninguém: cria para o dono a tarefa "falar com o cliente", que aparece
@@ -152,9 +152,13 @@ export async function agirNosVencidos(orgId, agora = Date.now()) {
       // Para a "atendente" que for o próprio dono (não acontece: dono é
       // corretor), ou ninguém ativo: o lead fica onde está.
       if (destino === l.assigned_to) destino = null;
+    } else if (l.acao === "gerente") {
+      // O gerente do corretor (05/12/2026). Conta como perda do corretor.
+      destino = gerenteDe(orgId, l.assigned_to);
     }
     if (!destino) continue;
-    const r = trocarResponsavel(l, destino, null, "prazo_vencido", { manterFunil: true });
+    const ehGerente = l.acao === "gerente";
+    const r = trocarResponsavel(l, destino, null, ehGerente ? "ao_gerente" : "prazo_vencido", { manterFunil: true });
     if (!r) continue;
     db.prepare("UPDATE leads SET prazo_repasses = ?, prazo_repasse_em = ? WHERE id = ?")
       .run(l.seguidos + 1, agora, l.id);
@@ -163,14 +167,16 @@ export async function agirNosVencidos(orgId, agora = Date.now()) {
     const novo = db.prepare("SELECT name FROM users WHERE id = ?").get(destino);
     // Os avisos ficam fora do caminho: push que demora não segura a regra.
     avisar(destino, { titulo: "Lead para você", corpo: `${l.name} — o prazo da etapa ${l.etapa_nome} venceu com ${l.dono_nome}.`, leadId: l.id }).catch(() => {});
-    avisar(l.assigned_to, { titulo: "Lead repassado", corpo: `${l.name} foi para ${novo?.name || "outra pessoa"}: o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }).catch(() => {});
+    avisar(l.assigned_to, ehGerente
+      ? { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente (${novo?.name || "gerente"}): o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }
+      : { titulo: "Lead repassado", corpo: `${l.name} foi para ${novo?.name || "outra pessoa"}: o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }).catch(() => {});
   }
   return feitos;
 }
 
 export async function agirNosVencidosEmTodas(agora = Date.now()) {
-  const orgs = db.prepare(`SELECT id FROM orgs WHERE prazo_acao IN ('proximo_corretor','atendente','tarefa')
-    OR id IN (SELECT org_id FROM pipeline_stages WHERE is_active = 1 AND prazo_acao IN ('proximo_corretor','atendente','tarefa'))`).all();
+  const orgs = db.prepare(`SELECT id FROM orgs WHERE prazo_acao IN ('proximo_corretor','atendente','tarefa','gerente')
+    OR id IN (SELECT org_id FROM pipeline_stages WHERE is_active = 1 AND prazo_acao IN ('proximo_corretor','atendente','tarefa','gerente'))`).all();
   for (const o of orgs) {
     try { await agirNosVencidos(o.id, agora); }
     catch (e) { console.error("[prazo] erro na conta", o.id, e.message); }

@@ -38,11 +38,28 @@ import { proximoAtendente } from "./catraca.js";
    Nulo = o de antes — no nascimento a atendente da vez, no repasse a
    principal. Nunca aponta para outra catraca, então não há laço possível. */
 export const FALLBACKS = ["principal", "atendente", "gestor", "fila"];
-export const ACOES_TEMPO = ["proximo", "aguardar", "notificar"];
+export const ACOES_TEMPO = ["proximo", "aguardar", "notificar", "gerente"];
 export const REPETIDOS = ["atual", "origem", "gestor", "etapa"];
 export function gestorDaConta(orgId) {
   return db.prepare(`SELECT id FROM users u WHERE u.org_id = ? AND u.role = 'adm' AND u.status = 'ativo'${semMaster("u")}
     ORDER BY u.created_at LIMIT 1`).get(orgId)?.id || null;
+}
+/* O GERENTE DO CORRETOR (05/12/2026, pedido do Ali): o responsável do nível
+   em que a pessoa está na Estrutura; nível sem responsável (ou em que ela
+   mesma é a responsável) sobe para o de cima. Sem Estrutura, o gestor da
+   conta, como sempre. Nunca devolve a própria pessoa. */
+export function gerenteDe(orgId, userId) {
+  const u = db.prepare("SELECT nivel_id FROM users WHERE id = ? AND org_id = ?").get(userId, orgId);
+  let nivel = u?.nivel_id || null;
+  for (let i = 0; nivel && i < 20; i++) {
+    const n = db.prepare("SELECT pai_id, responsavel_id FROM estrutura_niveis WHERE id = ? AND org_id = ?").get(nivel, orgId);
+    if (!n) break;
+    if (n.responsavel_id && n.responsavel_id !== userId
+      && db.prepare("SELECT 1 FROM users WHERE id = ? AND org_id = ? AND status = 'ativo'").get(n.responsavel_id, orgId)) return n.responsavel_id;
+    nivel = n.pai_id;
+  }
+  const g = gestorDaConta(orgId);
+  return g && g !== userId ? g : null;
 }
 function reservaDaCatraca(orgId, c, padrao) {
   const f = (c && c.fallback) || padrao;

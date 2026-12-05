@@ -13844,7 +13844,8 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
       {tempo.trim()!==""&&<select aria-label="Ao vencer" value={tempoAcao} onChange={e=>setTempoAcao(e.target.value)} style={{...caixa,width:"auto",flex:"0 0 auto"}}>
         <option value="proximo">passa ao próximo disponível</option>
         <option value="aguardar">fica e avisa o corretor</option>
-        <option value="notificar">fica e avisa o gestor</option></select>}
+        <option value="notificar">fica e avisa o gerente</option>
+        <option value="gerente">passa ao gerente do corretor</option></select>}
       {tempo.trim()!==""&&tempoAcao==="proximo"&&<React.Fragment>
         <span style={{color:C.sub,fontSize:12}}>·</span>
         <select aria-label="Voltas" value={voltas} onChange={e=>setVoltas(Number(e.target.value))} style={{...caixa,width:"auto",flex:"0 0 auto"}}>
@@ -13853,7 +13854,7 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
       </React.Fragment>}
     </div>
     <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>
-      {tempo.trim()!==""?<>Conta de quando o lead chegou ao corretor até a primeira mensagem ou ligação dele. Vencido: {tempoAcao==="proximo"?"o lead vai para o próximo disponível desta catraca":tempoAcao==="aguardar"?"o lead fica e o corretor é avisado (uma vez)":"o lead fica e o gestor é avisado (uma vez)"}. {tempoAcao==="proximo"&&<> Uma volta é passar por todos os corretores da catraca{voltas?"; depois, fica com quem está":"; sem limite, gira enquanto houver alguém disponível"}.</>} Lead já pego não é tirado. Não é o prazo da etapa nem a cadência de tarefas.</>
+      {tempo.trim()!==""?<>Conta de quando o lead chegou ao corretor até a primeira mensagem ou ligação dele. Vencido: {tempoAcao==="proximo"?"o lead vai para o próximo disponível desta catraca":tempoAcao==="aguardar"?"o lead fica e o corretor é avisado (uma vez)":tempoAcao==="gerente"?"o lead vai para o gerente do corretor, e o corretor é avisado de que perdeu o lead (conta como perda dele)":"o lead fica e o gerente do corretor é avisado (uma vez)"}. {tempoAcao==="proximo"&&<> Uma volta é passar por todos os corretores da catraca{voltas?"; depois, fica com quem está":"; sem limite, gira enquanto houver alguém disponível"}.</>} Lead já pego não é tirado. Não é o prazo da etapa nem a cadência de tarefas.</>
         :"Em branco, sem prazo para pegar: o lead fica com quem recebeu."}</div>
 
     {/* LEAD REPETIDO (CETRO 11.5). */}
@@ -22677,6 +22678,7 @@ const ACOES_PRAZO=[
   ["proximo_corretor","Passar para o próximo corretor","Vai para o próximo disponível da catraca do lead (ou da principal), na vez dela."],
   ["atendente","Devolver para a atendente","Volta para a atendente da vez. Sem nenhuma ativa, fica com o corretor."],
   ["tarefa","Criar uma tarefa para o corretor","O lead fica com ele, e aparece a tarefa “falar com o cliente”, já atrasada, na caixa e no funil."],
+  ["gerente","Passar para o gerente do corretor","Vai para o responsável do nível do corretor na Estrutura (sem Estrutura, o gestor). O corretor é avisado de que perdeu o lead, e conta como perda dele nos relatórios."],
 ];
 /* O PRAZO E A CONSEQUÊNCIA DE UMA ETAPA (30/10/2026, áudio do Fernando: "a
    etapa X tem que ter a sua consequência"). Usado na engrenagem da coluna do
