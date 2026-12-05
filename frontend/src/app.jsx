@@ -12600,6 +12600,10 @@ function AnexosDoLead({lead,acoes,session}){
 }
 const mimeDoNome=(n)=>({pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",odt:"application/vnd.oasis.opendocument.text",ods:"application/vnd.oasis.opendocument.spreadsheet",rtf:"application/rtf",txt:"text/plain",csv:"text/csv",zip:"application/zip",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic"})[String(n).split(".").pop().toLowerCase()]||"";
 
+/* Lembrete antes da tarefa (05/12/2026): minutos antes; 0 = sem lembrete.
+   Mesma lista do servidor (routes/tarefas.routes.js → LEMBRETES). */
+const LEMBRETES_TAREFA=[[0,"Sem lembrete"],[15,"15 min antes"],[30,"30 min antes"],[60,"1 h antes"],[120,"2 h antes"],[1440,"1 dia antes"]];
+const rotuloLembrete=(m)=>(LEMBRETES_TAREFA.find(x=>x[0]===m)||[0,""])[1];
 function TarefasDoLead({lead,acoes,isMobile,abrirCom,embutido=false,extra}){
   const [lista,setLista]=useState(lead.listaTarefas||[]);
   const [titulo,setTitulo]=useState("");
@@ -12607,6 +12611,7 @@ function TarefasDoLead({lead,acoes,isMobile,abrirCom,embutido=false,extra}){
   const [tipo,setTipo]=useState("");
   const [produtoId,setProdutoId]=useState("");
   const [dono,setDono]=useState("");
+  const [lembrar,setLembrar]=useState("");
   const [abrindo,setAbrindo]=useState(false);
   const [erro,setErro]=useState("");
   const [ocupado,setOcupado]=useState("");
@@ -12640,10 +12645,10 @@ function TarefasDoLead({lead,acoes,isMobile,abrirCom,embutido=false,extra}){
     if(!texto) return setErro("Escreva o que precisa ser feito.");
     if(!quando) return setErro("Escolha o dia e a hora.");
     setAvisoAgenda("");
-    await roda("nova",async()=>{ const r=await acoes.criarTarefa(lead.id,{titulo:texto.slice(0,120),quando:new Date(quando).toISOString(),meet,tipo:tipo||null,produto_id:produtoId||null,user_id:dono||null});
+    await roda("nova",async()=>{ const r=await acoes.criarTarefa(lead.id,{titulo:texto.slice(0,120),quando:new Date(quando).toISOString(),meet,tipo:tipo||null,produto_id:produtoId||null,user_id:dono||null,...(lembrar!==""?{lembrar_min:Number(lembrar)}:{})});
       if(r&&r.agenda&&r.agenda.erro) setAvisoAgenda("Marcado, mas não entrou no Google Agenda: "+r.agenda.erro);
       return r; });
-    setTitulo(""); setQuando(""); setMeet(false); setProdutoId(""); setDono(""); setAbrindo(false);
+    setTitulo(""); setQuando(""); setMeet(false); setProdutoId(""); setDono(""); setLembrar(""); setAbrindo(false);
   }
 
   const abertas=lista.filter(t=>!t.feito_em), feitas=lista.filter(t=>t.feito_em);
@@ -12663,6 +12668,7 @@ function TarefasDoLead({lead,acoes,isMobile,abrirCom,embutido=false,extra}){
           {atrasada?"venceu ":""}{fmtTarefa(t.quando)}
           {t.de_quem?` · ${first(t.de_quem)}`:""}
           {t.na_agenda?" · na agenda":""}
+          {t.lembrar_min&&!atrasada?` · lembrete ${rotuloLembrete(t.lembrar_min)}`:""}
         </div>
         {t.produto_titulo&&!String(t.titulo).includes(t.produto_titulo)&&<div style={{color:C.sub,fontSize:10.5,marginTop:1}}>Imóvel: {t.produto_titulo}</div>}
         {t.da_cadencia?<div style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap",marginTop:3}}>
@@ -12689,6 +12695,10 @@ function TarefasDoLead({lead,acoes,isMobile,abrirCom,embutido=false,extra}){
         <select value={produtoId} onChange={e=>setProdutoId(e.target.value)} style={{...campo,flex:"1 1 160px"}}>
           <option value="">{imoveis===null?"Carregando imóveis…":"Imóvel (opcional)"}</option>
           {(imoveis||[]).map(p=><option key={p.id} value={p.id}>{p.titulo}{(p.referencia||p.codigo)?` · ${p.referencia||p.codigo}`:""}</option>)}
+        </select>
+        <select value={lembrar} onChange={e=>setLembrar(e.target.value)} aria-label="Lembrar antes" style={{...campo,flex:"1 1 140px"}}>
+          <option value="">{tipo?"Lembrar: 1 h antes (padrão)":"Lembrar: padrão da etapa"}</option>
+          {LEMBRETES_TAREFA.map(([v,t])=><option key={v} value={v}>{v?`Lembrar ${t}`:t}</option>)}
         </select>
         {pessoas&&pessoas.length>1&&<select value={dono} onChange={e=>setDono(e.target.value)} style={{...campo,flex:"1 1 140px"}}>
           <option value="">{lead.assignedName?`Com ${first(lead.assignedName)} (quem está com o lead)`:"Quem está com o lead"}</option>
@@ -25686,6 +25696,12 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
             onChange={e=>{setF({...f,avisar_vencido:e.target.checked});salvar({avisar_vencido:e.target.checked});}}
             style={{width:16,height:16,accentColor:C.green,cursor:"pointer"}}/>
           Avisar o corretor no celular quando o prazo vencer</label></div>:null}
+      <div>
+        {rot("Lembrete das tarefas criadas nesta etapa","O aviso no celular antes da hora da tarefa (ex.: Agendamento, 1 h antes da visita). Quem cria a tarefa ainda pode trocar.")}
+        <select value={f.lembrete_min||""} onChange={e=>{const v=e.target.value?Number(e.target.value):null; setF({...f,lembrete_min:v}); salvar({lembrete_min:v||0});}} style={entrada}>
+          <option value="">Sem padrão (visita e videochamada: 1 h antes)</option>
+          {LEMBRETES_TAREFA.filter(x=>x[0]).map(([v,t])=><option key={v} value={v}>{t}</option>)}
+        </select></div>
 
       {/* A separação entre conversão e trabalho administrativo, decidida aqui e
           não na hora de desenhar o gráfico. */}

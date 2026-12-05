@@ -2381,6 +2381,14 @@ if (!db.prepare("PRAGMA table_info(leads)").all().some(c => c.name === "prazo_av
   db.exec("ALTER TABLE leads ADD COLUMN prazo_avisado_em INTEGER");
 if (!db.prepare("PRAGMA table_info(tarefas)").all().some(c => c.name === "vencida_avisada_em"))
   db.exec("ALTER TABLE tarefas ADD COLUMN vencida_avisada_em INTEGER");
+/* Lembrete antes da tarefa (05/12/2026): minutos antes da hora; o padrão da etapa vale
+   para as tarefas criadas com o lead nela. */
+if (!db.prepare("PRAGMA table_info(tarefas)").all().some(c => c.name === "lembrar_min"))
+  db.exec("ALTER TABLE tarefas ADD COLUMN lembrar_min INTEGER");
+if (!db.prepare("PRAGMA table_info(tarefas)").all().some(c => c.name === "lembrete_enviado_em"))
+  db.exec("ALTER TABLE tarefas ADD COLUMN lembrete_enviado_em INTEGER");
+if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name === "lembrete_min"))
+  db.exec("ALTER TABLE pipeline_stages ADD COLUMN lembrete_min INTEGER");
 /* CHIABAI: "Atendimento" conta como Qualificado, em QUALQUER funil, SDR
    inclusive (05/12/2026, pedido explícito do Ali: "se o lead estiver na etapa
    Atendimento ele já é considerado qualificado e ponto"). Roda a cada start,
