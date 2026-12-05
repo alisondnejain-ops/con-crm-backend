@@ -320,7 +320,9 @@ export function apagarRegra(orgId, id) {
 const FECHADO_AO_GERENTE = (k) => k.startsWith("marketing.") || k.startsWith("configuracoes.");
 export function padraoDoGerente() {
   const out = Object.fromEntries([...PARTES].map(([k, p]) => [k, Object.fromEntries(p.acoes.map(a =>
-    [a, !FECHADO_AO_GERENTE(k) && !(k === "catracas.config" && a !== "consultar") && !(k === "catracas.excluir")]))]));
+    [a, !FECHADO_AO_GERENTE(k) && !(k === "catracas.config" && a !== "consultar") && !(k === "catracas.excluir")
+      // Escala do plantão desmarcada (05/12/2026, pedido do Ali): ele monta só a do time dele, pela regra do plantão.
+      && !(k === "plantao.escala" && a !== "consultar")]))]));
   // Ferramentas sem partes (Painel, Relatórios, Cetrolab): abertas, como para a gestão.
   return agregar(out, Object.fromEntries(FERRAMENTAS.map(t => [t.id, Object.fromEntries(t.acoes.map(a => [a, true]))])));
 }
@@ -460,7 +462,12 @@ export function conferirFerramenta(user, metodo, caminho) {
   const tab = ferramentasDe(user);
   if (!tab) return { permitido: true, liberado: false };
   const r = conferirNaTabela(f, tab);
-  return alcanceDe(user).so_fecha ? { ...r, liberado: false } : r;
+  const a = alcanceDe(user);
+  /* Escala do plantão DESMARCADA para o gerente não o tira da escala do time
+     dele: a rota decide (services/plantao-locais.js → podeEscalar). Marcada
+     pela diretoria, abre também o plantão geral e os dos outros times. */
+  if (a.gerente && f.parte === "plantao.escala" && !r.permitido) return { permitido: true, liberado: false };
+  return a.so_fecha ? { ...r, liberado: false } : r;
 }
 function conferirNaTabela(f, tab) {
   if (f.parte && f.acaoParte && tab[f.parte]) {
