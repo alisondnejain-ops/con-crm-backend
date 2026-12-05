@@ -1687,7 +1687,7 @@ function toSession(u){
              Equipe, Conexão nem Assinatura, sem nenhum erro aparecer. */
           gestor:!!u.gestor,
           // Diretor x gestor (04/12/2026): o servidor decide; aqui só esconde botão.
-          cargo:u.cargo||null, diretoria:!!u.diretoria,
+          cargo:u.cargo||null, diretoria:!!u.diretoria, gerente:!!u.gerente,
           // Permissões a mais que o gestor deu ao corretor (31/10/2026).
           permissoes:Array.isArray(u.permissoes)?u.permissoes:[],
           avatar:u.avatar_url||null,ini:initials(u.name),
@@ -9154,7 +9154,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
           <div style={{maxWidth:1100,margin:"0 auto"}}><MensagensAutomaticas acoes={acoes} session={session} isMobile={isMobile}/></div></div>}
         {/* Gestor e atendente. Só o gestor mexe no horário de encerramento da
             prontidão — é regra da casa, não da operação do dia. */}
-        {(supervisor||liberou("catracas"))&&view==="catraca"&&<Catraca {...{fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,leads,openLead,podeConfigurarExpediente:podeGerir(session),podeEditarCatracas:podeGerir(session)||liberou("catracas.config","editar")}}/>}
+        {(supervisor||liberou("catracas"))&&view==="catraca"&&<Catraca {...{fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,leads,openLead,podeConfigurarExpediente:podeGerir(session),podeEditarCatracas:(podeGerir(session)&&!session.gerente)||liberou("catracas.config","editar")}}/>}
         {supervisor&&view.startsWith("catraca:")&&<TelaDaCatraca key={view} id={view.slice(8)} {...{leads,pessoas,toggleAvail,acoes,isMobile,openLead}}
           catracas={catracasMenu} podeEditar={podeGerir(session)} irParaConfig={()=>setView("catraca")}/>}
         {/* Gestor e atendente compartilham as telas de supervisão. */}

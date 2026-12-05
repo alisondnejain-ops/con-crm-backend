@@ -12,7 +12,7 @@
 
 import { Router } from "express";
 import { authRequired, roles, supervisiona, veRelatoriosDaEquipe } from "../auth.js";
-import { alcanceDe, limitarResponsavel } from "../services/acesso.js";
+import { alcanceDe, limitarResponsavel, pessoasNoAlcance } from "../services/acesso.js";
 import { metasDoFunil, salvarMetas } from "../services/metas-conversao.js";
 import { painel, funil, campanhas, opcoesDeFiltro, atividades, resolverPeriodo, listaDeDonos, pessoasDoFiltro } from "../services/painel.js";
 import { conferenciaDoFunil, funilDeConversao } from "../services/conversao.js";
@@ -68,11 +68,11 @@ r.get("/", soGestao, (req, res) => {
   res.json(d);
 });
 
-r.get("/opcoes", soGestao, (req, res) => res.json(opcoesDeFiltro(req.user.org_id)));
+r.get("/opcoes", soGestao, (req, res) => { const o = opcoesDeFiltro(req.user.org_id); res.json({ ...o, pessoas: pessoasNoAlcance(req.user, o.pessoas) }); });
 
 r.get("/equipe", soGestao, (req, res) => {
   const f = filtros(req);
-  res.json({ periodo: resolverPeriodo(f), equipe: atividades(req.user.org_id, resolverPeriodo(f), f) });
+  res.json({ periodo: resolverPeriodo(f), equipe: pessoasNoAlcance(req.user, atividades(req.user.org_id, resolverPeriodo(f), f)) });
 });
 
 /* O FUNIL É A EXCEÇÃO DESTA PÁGINA — o corretor vê o DELE (08/09/2026).

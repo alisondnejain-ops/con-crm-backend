@@ -12,6 +12,7 @@ import { authRequired, supervisiona } from "../auth.js";
 import { localDe, podeEscalar, pessoasDoLocal, listarLocais, criarLocal, editarLocal, apagarLocal, ErroPlantao } from "../services/plantao-locais.js";
 import { escala, doDia, definirTurno, limpar, importarEscala, marcarPresenca, relatorio,
   meiaNoite, lerDia, TURNOS } from "../services/plantao.js";
+import { alcanceDe } from "../services/acesso.js";
 import { lerXlsx, lerCSV } from "../services/xlsx.js";
 import { lerTabelaPdf } from "../services/pdf-tabela.js";
 
@@ -135,7 +136,8 @@ r.get("/relatorio", (req, res, next) => {
     : new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getTime();
   if (!isFinite(de) || !isFinite(ate)) return res.status(400).json({ error: "Período inválido." });
   if (de > ate) return res.status(400).json({ error: "A data inicial é depois da final." });
-  res.json(relatorio(req.user.org_id, { de, ate, local: req.query.local !== undefined ? String(req.query.local) : undefined }));
+  const a = alcanceDe(req.user);
+  res.json(relatorio(req.user.org_id, { de, ate, local: req.query.local !== undefined ? String(req.query.local) : undefined, soDe: a.gerente ? a.ids : null }));
 });
 
 // Define quem fica num turno. Substitui a lista daquele dia+turno.

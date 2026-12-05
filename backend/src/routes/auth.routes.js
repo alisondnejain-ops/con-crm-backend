@@ -16,7 +16,7 @@ import { marcaDaOrg } from "../services/marca.js";
 import { trocarResponsavel } from "../services/movimento.js";
 import { podeTentar, zerarTentativas, faltamSegundos, ipDe, semSegredo, mascararEmail } from "../seguranca.js";
 import { mapaDeRecursos } from "../services/recursos.js";
-import { tabelaLibera } from "../services/acesso.js";
+import { tabelaLibera, pessoasNoAlcance, alcanceDe } from "../services/acesso.js";
 import { codigoAtual, acessosDaConta, encerrarAcessos, contaPedeCodigo, ACESSO_HORAS, ACESSO_LIVRE_HORAS, acessoLivre, usadoHoje } from "../services/acesso-master.js";
 import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/leitura-midia.js";
 
@@ -754,7 +754,7 @@ r.get("/users", authRequired, comCatraca, roles("adm", "sdr"), (req, res) => {
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id
         AND l.stage NOT IN ('Venda','Perdido')) AS leads_abertos
     FROM users u WHERE u.org_id = ?${semMaster("u")} ORDER BY u.created_at DESC`).all(req.user.org_id);
-  res.json(rows.map(u => ({ ...u, available: !!u.available, funcao: rotuloDe(u),
+  res.json(pessoasNoAlcance(req.user, rows).map(u => ({ ...u, available: !!u.available, funcao: rotuloDe(u),
     permissoes: u.role === "corretor" ? permissoesDe(u.id) : [] })));
 });
 
@@ -1117,6 +1117,8 @@ function publicUser(u) {
            // Diretor x gestor (04/12/2026): o que só a diretoria faz.
            cargo: u.role === "adm" ? (u.cargo === "diretor" ? "diretor" : "gestor") : null,
            diretoria: ehDiretoria({ id: u.id, org_id: u.org_id }),
+           // Gerente (05/12/2026): vê só a gerência dele (services/acesso.js).
+           gerente: !!alcanceDe({ id: u.id, org_id: u.org_id }).gerente,
            // Permissões a mais que o gestor deu a este corretor (31/10/2026).
            permissoes: u.role === "corretor" ? permissoesDe(u.id) : [],
            // A própria pessoa sabe que é master; a equipe nunca a vê na lista.

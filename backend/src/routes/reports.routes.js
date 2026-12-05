@@ -42,7 +42,7 @@ r.get("/ponto", (req, res) => {
   const linhas = ponto(req.user.org_id, {
     de, ate, roles: ["sdr"], userId: soMinha ? req.user.id : null,
   });
-  res.json({ de, ate, periodo: req.query.periodo || "semana", pessoas: linhas });
+  res.json({ de, ate, periodo: req.query.periodo || "semana", pessoas: noAlcance(req.user, linhas) });
 });
 
 // Produtividade por atendente num período.
@@ -348,6 +348,14 @@ r.get("/sdr", (req, res) => {
   /* Com a fila pela primeira etapa ligada (só nas contas que o master liga),
      vai também o resultado CONSOLIDADO — um bloco só, com a lista de leads
      por trás de cada número (services/fila-etapa.js). */
+  /* O gerente não vê o pré-atendimento da casa (fila, IA, atendentes de fora
+     da gerência): só as atendentes que estão na gerência dele, se houver. */
+  if (alcanceDe(req.user).gerente) {
+    const pp = noAlcance(req.user, base.por_pessoa || []);
+    const soma = (k) => pp.reduce((n, p) => n + (p[k] || 0), 0);
+    return res.json({ ...base, por_pessoa: pp, por_origem: [], tem_atendente: pp.length > 0,
+      total: Object.fromEntries(Object.keys(base.total || {}).map(k => [k, soma(k)])) });
+  }
   if (filaPorEtapaLigada(req.user.org_id)) base.consolidado = sdrConsolidado(req.user.org_id, de, ate);
   res.json(base);
 });
@@ -478,7 +486,7 @@ r.get("/recomendacao/:leadId", (req, res) => {
 // Painel de recomendações: o que merece decisão do gestor agora.
 r.get("/recomendacoes", (req, res) => {
   if (!supervisiona(req.user)) return res.status(403).json({ error: "Sem permissão" });
-  res.json(recomendacoes(req.user.org_id, Number(req.query.limite) || 8));
+  res.json(recomendacoes(req.user.org_id, Number(req.query.limite) || 8, alcanceDe(req.user)));
 });
 
 export default r;

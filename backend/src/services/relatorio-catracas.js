@@ -38,13 +38,16 @@ export function periodoDoRelatorio(q = {}) {
   return resolverPeriodo(q);
 }
 
-function leadsDoPeriodo(orgId, de, ate, filtro = "", args = []) {
-  return db.prepare(
+/* `soDe` (o gerente, services/acesso.js): só os leads que estão com as pessoas
+   da gerência dele — os de outros times e os da fila ficam fora da conta. */
+function leadsDoPeriodo(orgId, de, ate, filtro = "", args = [], soDe = null) {
+  const out = db.prepare(
     `SELECT l.id, l.catraca_id, l.assigned_to, l.assigned_at, l.created_at, l.first_resp_at, l.closed_at, l.sale_date, l.sale_value,
             COALESCE(l.robo_msgs,0) AS robo_msgs, l.stage, l.stage_id, l.origem, l.source,
             s.status_type, s.name AS etapa_nome
        FROM leads l LEFT JOIN pipeline_stages s ON s.id = l.stage_id
       WHERE l.org_id = ? AND l.created_at BETWEEN ? AND ?${filtro}`).all(orgId, de, ate, ...args);
+  return soDe ? out.filter(l => l.assigned_to && soDe.has(l.assigned_to)) : out;
 }
 
 const perdido = (l) => l.status_type === "perdido" || (!l.status_type && l.stage === "Perdido");
@@ -77,9 +80,9 @@ function catracasDaConta(orgId) {
 }
 
 /* A tabela de comparação: a principal, cada catraca, e o total da conta. */
-export function relatorioDasCatracas(orgId, q = {}) {
+export function relatorioDasCatracas(orgId, q = {}, soDe = null) {
   const p = periodoDoRelatorio(q);
-  const leads = leadsDoPeriodo(orgId, p.de, p.ate);
+  const leads = leadsDoPeriodo(orgId, p.de, p.ate, "", [], soDe);
   const cats = catracasDaConta(orgId);
   const conhecidas = new Set(cats.map(c => c.id));
   const principal = leads.filter(l => !l.catraca_id || !conhecidas.has(l.catraca_id));
@@ -96,16 +99,16 @@ export function relatorioDasCatracas(orgId, q = {}) {
 
 /* Uma catraca por dentro: os números, por corretor (o dono de hoje), por
    origem e por etapa. */
-export function relatorioDaCatraca(orgId, catracaId, q = {}) {
+export function relatorioDaCatraca(orgId, catracaId, q = {}, soDe = null) {
   const p = periodoDoRelatorio(q);
   let c = null, leads;
   if (catracaId === "principal") {
     const ids = catracasDaConta(orgId).map(x => x.id);
-    leads = leadsDoPeriodo(orgId, p.de, p.ate).filter(l => !l.catraca_id || !ids.includes(l.catraca_id));
+    leads = leadsDoPeriodo(orgId, p.de, p.ate, "", [], soDe).filter(l => !l.catraca_id || !ids.includes(l.catraca_id));
   } else {
     c = db.prepare("SELECT id, nome, entrega, ativa, created_at FROM catracas WHERE id = ? AND org_id = ?").get(String(catracaId), orgId);
     if (!c) return null;
-    leads = leadsDoPeriodo(orgId, p.de, p.ate, " AND l.catraca_id = ?", [c.id]);
+    leads = leadsDoPeriodo(orgId, p.de, p.ate, " AND l.catraca_id = ?", [c.id], soDe);
   }
   const nomes = new Map(db.prepare("SELECT id, name FROM users WHERE org_id = ?").all(orgId).map(u => [u.id, u.name]));
   const agrupar = (chave) => {

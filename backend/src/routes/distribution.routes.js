@@ -8,7 +8,7 @@ import { relatorioDasCatracas, relatorioDaCatraca } from "../services/relatorio-
 import db from "../db.js";
 import { vezDasAtendentes } from "../services/catraca.js";
 import { authRequired, roles, semMaster, rolesOuPermissao, soDiretoria, supervisiona, podeVerLead } from "../auth.js";
-import { tabelaLibera } from "../services/acesso.js";
+import { tabelaLibera, alcanceDe } from "../services/acesso.js";
 import { avisar, configurado as pushConfigurado, inscricoesDe } from "../services/push.js";
 import { trocarResponsavel } from "../services/movimento.js";
 import { aplicarCorte, registrar, historico, resumoDoDia, expedienteDa,
@@ -174,9 +174,12 @@ r.get("/disponibilidade/historico", (req, res) => {
   const userId = supervisiona ? (req.query.user_id || null) : req.user.id;
   if (!supervisiona && req.query.user_id && req.query.user_id !== req.user.id)
     return res.status(403).json({ error: "Você vê apenas o seu próprio histórico." });
+  // O gerente vê só o histórico das pessoas da gerência dele.
+  const a = alcanceDe(req.user), ve = (id) => !a.gerente || a.ids.has(id);
+  if (userId && !ve(userId)) return res.status(403).json({ error: "Essa pessoa é de outra gerência." });
   res.json({
-    eventos: historico(req.user.org_id, { dias: req.query.dias, userId }),
-    resumo: supervisiona ? resumoDoDia(req.user.org_id) : null,
+    eventos: historico(req.user.org_id, { dias: req.query.dias, userId }).filter(e => ve(e.user_id)),
+    resumo: supervisiona ? resumoDoDia(req.user.org_id).filter(p => ve(p.id)) : null,
     expediente_fim: expedienteDa(req.user.org_id) || null,
   });
 });
@@ -241,21 +244,38 @@ const erroCatraca = (res, e) => e instanceof ErroCatraca
   ? res.status(e.status).json({ error: e.message })
   : (console.error("[catracas]", e), res.status(500).json({ error: "Não consegui salvar a catraca." }));
 
-r.get("/catracas", roles("sdr", "adm"), (req, res) => res.json(listarCatracas(req.user.org_id)));
+/* O GERENTE (services/acesso.js → gerente) vê as catracas só com os
+   corretores do time dele; montar e mudar a catraca, que reparte a operação
+   inteira, fica com a diretoria. */
+function recortarFila(f, ids) {
+  if (!f) return f;
+  const fila = (f.fila || []).filter(u => ids.has(u.id));
+  return { ...f, fila, disponiveis: fila.filter(u => u.disponivel).length,
+    proximo: f.proximo && ids.has(f.proximo.id) ? f.proximo : null };
+}
+const naoGerente = (req, res, next) => alcanceDe(req.user).gerente
+  ? res.status(403).json({ error: "A catraca reparte os leads da operação inteira: montar e mudar é com a diretoria." }) : next();
+r.get("/catracas", roles("sdr", "adm"), (req, res) => {
+  const d = listarCatracas(req.user.org_id), a = alcanceDe(req.user);
+  if (!a.gerente) return res.json(d);
+  res.json({ ...d, so_leitura: true, principal: recortarFila(d.principal, a.ids),
+    catracas: d.catracas.map(c => ({ ...c, membros: c.membros.filter(id => a.ids.has(id)), fila: recortarFila(c.fila, a.ids) })) });
+});
 /* O relatório das catracas (12/10/2026): a comparação de todas, inclusive as
    desativadas, e cada uma por dentro. Registrado antes de qualquer
    "/catracas/:id" que viesse a ser GET. */
-r.get("/catracas/relatorio", roles("sdr", "adm"), (req, res) => res.json(relatorioDasCatracas(req.user.org_id, req.query)));
+r.get("/catracas/relatorio", roles("sdr", "adm"), (req, res) => res.json(relatorioDasCatracas(req.user.org_id, req.query, alcanceDe(req.user).gerente ? alcanceDe(req.user).ids : null)));
 r.get("/catracas/:id/relatorio", roles("sdr", "adm"), (req, res) => {
-  const d = relatorioDaCatraca(req.user.org_id, req.params.id, req.query);
+  const a = alcanceDe(req.user);
+  const d = relatorioDaCatraca(req.user.org_id, req.params.id, req.query, a.gerente ? a.ids : null);
   if (!d) return res.status(404).json({ error: "Catraca não encontrada." });
   res.json(d);
 });
-r.post("/catracas", roles("adm"), (req, res) => {
+r.post("/catracas", roles("adm"), naoGerente, (req, res) => {
   try { res.json({ ok: true, id: criarCatraca(req.user.org_id, req.user.id, req.body || {}) }); }
   catch (e) { erroCatraca(res, e); }
 });
-r.patch("/catracas/:id", roles("adm"), (req, res) => {
+r.patch("/catracas/:id", roles("adm"), naoGerente, (req, res) => {
   try { editarCatraca(req.user.org_id, req.params.id, req.body || {}); res.json({ ok: true }); }
   catch (e) { erroCatraca(res, e); }
 });

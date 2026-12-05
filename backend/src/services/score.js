@@ -709,7 +709,10 @@ export function recomendar(orgId, lead, contas = {}) {
 export const GANHO_MINIMO = 10;   // pontos de conversão
 const ESPERA_ALERTA = 60;         // minutos sem primeira resposta
 
-export function recomendacoes(orgId, limite = 8) {
+/* `alcance` (services/acesso.js): o gerente só recebe recomendação de lead da
+   gerência dele, e nunca a sugestão de um corretor de fora dela. */
+export function recomendacoes(orgId, limite = 8, alcance = null) {
+  const ve = (id) => !alcance || !alcance.ids || alcance.ids.has(id);
   const abertos = db.prepare(
     `SELECT * FROM leads WHERE org_id=? AND closed_at IS NULL
        AND stage NOT IN ('Venda','Perdido') ORDER BY created_at DESC LIMIT 200`
@@ -721,6 +724,7 @@ export function recomendacoes(orgId, limite = 8) {
   const itens = [];
   const contas = {};   // o ranking é calculado uma vez para os 200 (ver `recomendar`)
   for (const lead of abertos) {
+    if (alcance && alcance.ids && (lead.assigned_to ? !ve(lead.assigned_to) : !alcance.fila)) continue;
     const agora = Date.now();
 
     // 1) Esperando primeira resposta há tempo demais. É o mais urgente: lead
@@ -736,6 +740,8 @@ export function recomendacoes(orgId, limite = 8) {
     }
 
     const r = recomendar(orgId, lead, contas);
+    const sug = r.sugerido && (r.sugerido.id || r.sugerido.user_id || r.sugerido);
+    if (sug && typeof sug === "string" && !ve(sug)) continue;
     // 2) Sem corretor: quem deve pegar.
     if (r.situacao === "ok" && r.ganho >= GANHO_MINIMO)
       itens.push({ tipo: "direcionar", urgencia: 2, lead_id: lead.id, lead: lead.name,

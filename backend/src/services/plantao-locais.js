@@ -12,7 +12,12 @@
    geral continua só da supervisão. */
 import { randomUUID } from "node:crypto";
 import db from "../db.js";
-import { supervisiona, semMaster } from "../auth.js";
+import { supervisiona as supervisionaPapel, semMaster } from "../auth.js";
+import { alcanceDe } from "./acesso.js";
+
+/* O gerente (gestor responsável de um nível, numa conta com diretor) não é
+   supervisão aqui: ele só mexe nos plantões do time dele. */
+const supervisiona = (user) => supervisionaPapel(user) && !alcanceDe(user).gerente;
 
 export class ErroPlantao extends Error { constructor(m, status = 400) { super(m); this.status = status; } }
 
@@ -62,7 +67,10 @@ export function listarLocais(orgId, user) {
   const niveis = niveisDa(orgId), nomeNivel = new Map(niveis.map(n => [n.id, n.nome]));
   const geridos = user ? niveisGeridos(orgId, user.id) : new Set();
   const sup = user && supervisiona(user);
-  const locais = db.prepare("SELECT id, nome, nivel_id, ativo FROM plantao_locais WHERE org_id=? ORDER BY ativo DESC, nome").all(orgId);
+  // O gerente só vê os plantões do time dele (e dos de baixo).
+  const gerente = user && alcanceDe(user).gerente;
+  const locais = db.prepare("SELECT id, nome, nivel_id, ativo FROM plantao_locais WHERE org_id=? ORDER BY ativo DESC, nome").all(orgId)
+    .filter(l => !gerente || (l.nivel_id && geridos.has(l.nivel_id)));
   return {
     locais: locais.map(l => ({ ...l, ativo: !!l.ativo, time: l.nivel_id ? nomeNivel.get(l.nivel_id) || null : null,
       pode_editar: !!(sup || (l.nivel_id && geridos.has(l.nivel_id))),

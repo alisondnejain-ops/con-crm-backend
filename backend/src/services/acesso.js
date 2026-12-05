@@ -159,26 +159,49 @@ export function alcanceDe(user) {
     const dono = org.tipo === "autonomo" && org.dono_user_id === u.id;
     const regra = (dono || u.master) ? null : regraDe(orgId, u);
     const sup = u.role === "adm" || u.role === "sdr" || dono || !!u.master;
-    const tipo = regra && regra.escopo ? regra.escopo : (sup ? "operacao" : "proprio");
+    /* GERENTE (05/12/2026, pedido do Ali): o gestor que é responsável de um
+       nível da Estrutura, numa conta com diretor, vê só a gerência dele — leads,
+       números e pessoas. A visão da operação inteira é da diretoria. Regra
+       explícita da aba Permissões continua valendo por cima. */
+    const gerente = !(regra && regra.escopo) && gerenteRestrito(orgId, u);
+    const tipo = regra && regra.escopo ? regra.escopo : gerente ? "equipe" : (sup ? "operacao" : "proprio");
     if (tipo === "operacao") valor = { tipo, ids: null, fila: true, explicito: !!(regra && regra.escopo), ferramentas: (regra && regra.ferramentas) || null };
     else {
       const ids = new Set([u.id]);
+      let niveisVistos = null;
       if (tipo === "equipe") {
         const niveis = niveisDaConta(orgId);
-        let base = (regra.equipes || []).filter(id => niveis.some(n => n.id === id));
+        let base = ((regra && regra.equipes) || []).filter(id => niveis.some(n => n.id === id));
+        if (!base.length && gerente) base = niveis.filter(n => n.responsavel_id === u.id).map(n => n.id);
         if (!base.length) base = [...niveis.filter(n => n.responsavel_id === u.id).map(n => n.id), ...(u.nivel_id ? [u.nivel_id] : [])];
         const todosNiveis = new Set(); for (const b of base) for (const x of abaixo(niveis, b)) todosNiveis.add(x);
+        niveisVistos = todosNiveis;
         if (todosNiveis.size) {
           const lista = [...todosNiveis];
           for (const p of db.prepare(`SELECT id FROM users WHERE org_id=? AND nivel_id IN (${lista.map(() => "?").join(",")})`).all(orgId, ...lista)) ids.add(p.id);
           for (const n of niveis) if (todosNiveis.has(n.id) && n.responsavel_id) ids.add(n.responsavel_id);
         }
       }
-      valor = { tipo, ids, fila: u.role === "sdr", explicito: !!(regra && regra.escopo), ferramentas: (regra && regra.ferramentas) || null };
+      valor = { tipo, ids, fila: u.role === "sdr", explicito: !!(regra && regra.escopo) || !!gerente, gerente: !!gerente, niveis: niveisVistos, ferramentas: (regra && regra.ferramentas) || null };
     }
   }
   CACHE.set(user.id, { em: Date.now(), valor });
   return valor;
+}
+
+/* Gestor (não diretor, não master) responsável de algum nível, numa conta
+   que tem diretor ativo. Sem diretor na conta, o gestor faz o que é da
+   diretoria (regra das quatro funções) e continua vendo tudo. */
+function gerenteRestrito(orgId, u) {
+  if (u.role !== "adm" || u.master || u.cargo === "diretor") return false;
+  if (!db.prepare("SELECT 1 FROM estrutura_niveis WHERE org_id=? AND responsavel_id=? LIMIT 1").get(orgId, u.id)) return false;
+  return !!db.prepare("SELECT 1 FROM users WHERE org_id=? AND role='adm' AND cargo='diretor' AND status='ativo' AND COALESCE(master,0)=0 LIMIT 1").get(orgId);
+}
+
+/* Uma lista de pessoas ({id,…}) cortada ao alcance de quem pergunta. */
+export function pessoasNoAlcance(user, lista) {
+  const a = alcanceDe(user);
+  return a.ids ? lista.filter(p => a.ids.has(p.id)) : lista;
 }
 
 /* O lead cabe no alcance? (o org_id é conferido por quem chama) */
