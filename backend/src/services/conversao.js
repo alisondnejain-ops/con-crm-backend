@@ -148,6 +148,17 @@ export function configDoFunil(orgId, pipelineId) {
   }
   let entrada = ativas.find(e => e.entrada_comercial && e.status_type !== "perdido") || null;
   const configurada = !!entrada;
+  /* MARCO ESCOLHIDO NA ETAPA VALE MAIS QUE O INÍCIO MARCADO (05/12/2026,
+     Chiabai: "Atendimento" marcada como Qualificado, mas antes da etapa
+     marcada como início comercial — sumia do funil e dos cartões). Quem
+     escolheu o marco disse que aquela etapa conta; o início desce até ela. */
+  if (entrada) {
+    const escolhidaAntes = conversao.find(e => e.marco && e.marco !== "nenhum" && pos.get(e.id) < pos.get(entrada.id));
+    if (escolhidaAntes) {
+      avisos.push(`"${escolhidaAntes.name}" tem marco escolhido e vem antes do início marcado ("${entrada.name}"): o funil começa nela.`);
+      entrada = escolhidaAntes;
+    }
+  }
   if (!entrada && conversao.length) {
     entrada = conversao[0];
     avisos.push(`O início do processo comercial não está marcado neste funil: a conta começa em "${entrada.name}", a primeira etapa que conta como conversão.`);
