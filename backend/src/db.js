@@ -2374,6 +2374,13 @@ if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name ===
    sempre (services/marcos.js → marcoDoNome); preenchido, vale mais que o nome. */
 if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name === "marco"))
   db.exec("ALTER TABLE pipeline_stages ADD COLUMN marco TEXT");
+/* Avisos de vencimento para o corretor (05/12/2026, services/avisos-vencimento.js). */
+if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name === "avisar_vencido"))
+  db.exec("ALTER TABLE pipeline_stages ADD COLUMN avisar_vencido INTEGER");
+if (!db.prepare("PRAGMA table_info(leads)").all().some(c => c.name === "prazo_avisado_em"))
+  db.exec("ALTER TABLE leads ADD COLUMN prazo_avisado_em INTEGER");
+if (!db.prepare("PRAGMA table_info(tarefas)").all().some(c => c.name === "vencida_avisada_em"))
+  db.exec("ALTER TABLE tarefas ADD COLUMN vencida_avisada_em INTEGER");
 /* CHIABAI: "Atendimento" conta como Qualificado, em QUALQUER funil, SDR
    inclusive (05/12/2026, pedido explícito do Ali: "se o lead estiver na etapa
    Atendimento ele já é considerado qualificado e ponto"). Roda a cada start,

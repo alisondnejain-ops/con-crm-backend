@@ -64,6 +64,8 @@ export const formatarEtapa = (e) => e && ({
   prazo_acao: e.prazo_acao || null,
   // Nulo = o marco sai do nome da etapa (services/marcos.js → marcoDaEtapa).
   marco: e.marco || null,
+  // Avisar o dono do lead quando o prazo da etapa vencer (services/avisos-vencimento.js).
+  avisar_vencido: !!e.avisar_vencido,
 });
 
 export const formatarPipeline = (p) => p && ({
@@ -391,6 +393,7 @@ export function editarEtapa(orgId, id, dados) {
     db.prepare("UPDATE pipeline_stages SET entrada_comercial = ? WHERE id = ?").run(entrada ? 1 : 0, id);
     db.prepare("UPDATE pipeline_stages SET prazo_acao = ? WHERE id = ?").run(prazoAcao, id);
     db.prepare("UPDATE pipeline_stages SET marco = ? WHERE id = ?").run(marco, id);
+    if (dados.avisar_vencido !== undefined) db.prepare("UPDATE pipeline_stages SET avisar_vencido = ? WHERE id = ?").run(dados.avisar_vencido ? 1 : null, id);
     if (entrada && !atual.entrada_comercial) soUmaEntrada(atual.pipeline_id, id);
     db.prepare(`UPDATE pipeline_stages SET name = ?, ordem = ?, color = ?, status_type = ?, is_active = ?,
       counts_as_conversion = ?, sla_minutes = ?, warning_before_minutes = ?, required_fields = ?,
