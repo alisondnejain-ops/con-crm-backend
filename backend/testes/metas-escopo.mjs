@@ -133,6 +133,14 @@ await caso("11. Marketing, Configurações e catraca: fechados, até a diretoria
   assert.notEqual((await GA("/config/mensagens", { method: "POST", body: { titulo: "x", texto: "y" } })).status, 403);
   assert.equal((await GA("/marketing/fluxos", { method: "POST", body: { nome: "x" } })).status, 403, "o resto continua fechado");
   r = await GA("/leads"); assert.ok(!r.body.some(l => l.id === lCaio), "liberar ferramenta não abre os leads de fora");
+  // A escala do plantão vem desmarcada: personalizar não abre o plantão geral.
+  assert.equal(tab["plantao.escala"].editar, false);
+  const ontem = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  assert.equal((await GA("/plantoes", { method: "PUT", body: { dia: ontem, turno: "tarde", user_ids: [ana] } })).status, 403, "plantão geral continua fechado");
+  // A do time dele ele continua montando.
+  const nivelA = db.prepare("SELECT id FROM estrutura_niveis WHERE nome='Gerência A' AND org_id=?").get(org).id;
+  r = await GA("/plantoes/locais", { method: "POST", body: { nome: "Estande A", nivel_id: nivelA } }); assert.equal(r.status, 201);
+  assert.equal((await GA("/plantoes", { method: "PUT", body: { dia: ontem, turno: "tarde", user_ids: [ana], local: r.body.local.id } })).status, 200);
 });
 await caso("12. Sem diretor na conta, o gestor volta a ver tudo", async () => {
   db.prepare("UPDATE users SET cargo=NULL WHERE email='d@m.com'").run(); limparCache();
