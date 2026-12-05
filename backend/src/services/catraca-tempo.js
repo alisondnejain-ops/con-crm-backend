@@ -87,7 +87,7 @@ export async function agirSemResposta(orgId, agora = Date.now()) {
       const g = gerenteDe(orgId, l.assigned_to);
       if (!g || !trocarResponsavel(l, g, null, "ao_gerente", { manterFunil: true })) continue;
       feitos.push({ lead_id: l.id, de: l.assigned_to, para: g });
-      avisar(g, { titulo: "Lead para você", corpo: `${l.name} — ${l.dono_nome} não falou com o cliente em ${l.tempo_resposta_min} min (catraca ${l.catraca_nome}).`, leadId: l.id }).catch(() => {});
+      avisar(g, { titulo: "Lead da sua equipe para você", corpo: `${l.name} estava com ${l.dono_nome}, que não falou com o cliente em ${l.tempo_resposta_min} min (catraca ${l.catraca_nome}). Agora está com você.`, leadId: l.id }).catch(() => {});
       avisar(l.assigned_to, { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente: ninguém falou com o cliente em ${l.tempo_resposta_min} min.`, leadId: l.id }).catch(() => {});
       continue;
     }

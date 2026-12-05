@@ -21,6 +21,8 @@ process.env.DB_PATH = path.join(os.tmpdir(), "concrm-teste-prazo-vencido.db");
 process.env.JWT_SECRET = "teste";
 process.env.PORT = "4641";
 process.env.PRAZO_AGENDADOR = "0";
+process.env.PUSH_REGISTRAR = "1";
+const PUSHES = []; const _log = console.log; console.log = (...a) => { if (String(a[0]).startsWith("[push-aviso]")) PUSHES.push(String(a[0])); _log(...a); };
 for (const s of ["", "-wal", "-shm"]) { try { fs.unlinkSync(process.env.DB_PATH + s); } catch (e) {} }
 
 const { default: db } = await import("../src/db.js");
@@ -176,6 +178,9 @@ assert.equal(dg.assigned_to, gerente, "foi para o gerente da Marina");
 assert.equal(dg.stage_id, etapa, "não muda de etapa");
 const trG = db.prepare("SELECT trigger_reason motivo FROM lead_transfers WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1").get(praGerente);
 assert.equal(trG.motivo, "ao_gerente", "fica registrado como perda para o gerente");
+await new Promise(r => setTimeout(r, 50));
+assert.ok(PUSHES.some(x => x.includes(gerente) && x.includes("Lead da sua equipe para você") && x.includes("Marina")), "o gerente é avisado, com o motivo e de quem veio");
+assert.ok(PUSHES.some(x => x.includes(marina) && x.includes("Você perdeu um lead")), "a corretora é avisada da perda");
 const R = await (await req(tGestor, "GET", "/reports?periodo=hoje")).json();
 const linhaM = (R.atendentes || []).find(x => x.id === marina);
 assert.ok(linhaM, "Marina está no relatório");
