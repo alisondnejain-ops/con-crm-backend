@@ -545,8 +545,8 @@ CREATE TABLE IF NOT EXISTS plantoes (
   created_at INTEGER NOT NULL
 );
 
--- Duas pessoas no mesmo turno é normal; a MESMA pessoa duas vezes, não.
-CREATE UNIQUE INDEX IF NOT EXISTS idx_plantao_unico ON plantoes(org_id, dia, turno, user_id);
+-- Duas pessoas no mesmo turno é normal; a MESMA pessoa duas vezes no mesmo
+-- plantão, não (a chave única com o plantão é criada no fim deste arquivo).
 CREATE INDEX IF NOT EXISTS idx_plantao_dia ON plantoes(org_id, dia);
 
 --
@@ -574,7 +574,6 @@ CREATE TABLE IF NOT EXISTS plantao_presencas (
   marcado_por TEXT,
   marcado_em INTEGER NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_presenca_unica ON plantao_presencas(org_id, dia, turno, user_id);
 CREATE INDEX IF NOT EXISTS idx_presenca_dia ON plantao_presencas(org_id, dia);
 CREATE INDEX IF NOT EXISTS idx_presenca_user ON plantao_presencas(user_id, dia);
 CREATE INDEX IF NOT EXISTS idx_disp_org ON disponibilidade_log(org_id, created_at);
@@ -2791,6 +2790,34 @@ CREATE TABLE IF NOT EXISTS produto_documentos (
 );
 CREATE INDEX IF NOT EXISTS idx_produto_docs ON produto_documentos(produto_id);
 `);
+
+/* VÁRIOS PLANTÕES NA MESMA IMOBILIÁRIA (05/12/2026, pedido do Ali: "ela pode
+   ter vários plantões, vários estandes"). Cada plantão tem nome (Showa, Taj) e
+   um time da Estrutura; a escala e a presença guardam de qual plantão são.
+   `local_id = ''` é o plantão geral, o de sempre — toda linha antiga cai nele e
+   nada muda para quem não criar plantão nenhum. A mesma pessoa pode estar em
+   dois plantões no mesmo turno (decisão do Ali), por isso o plantão entra na
+   chave única. */
+db.exec(`CREATE TABLE IF NOT EXISTS plantao_locais (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  nivel_id TEXT,
+  ativo INTEGER NOT NULL DEFAULT 1,
+  criado_por TEXT,
+  created_at INTEGER NOT NULL
+)`);
+db.exec("CREATE INDEX IF NOT EXISTS idx_plantao_locais_org ON plantao_locais(org_id)");
+{
+  const pl = db.prepare("PRAGMA table_info(plantoes)").all().map(c => c.name);
+  if (!pl.includes("local_id")) db.exec("ALTER TABLE plantoes ADD COLUMN local_id TEXT NOT NULL DEFAULT ''");
+  db.exec("DROP INDEX IF EXISTS idx_plantao_unico");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_plantao_unico_local ON plantoes(org_id, local_id, dia, turno, user_id)");
+  const pp = db.prepare("PRAGMA table_info(plantao_presencas)").all().map(c => c.name);
+  if (!pp.includes("local_id")) db.exec("ALTER TABLE plantao_presencas ADD COLUMN local_id TEXT NOT NULL DEFAULT ''");
+  db.exec("DROP INDEX IF EXISTS idx_presenca_unica");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_presenca_unica_local ON plantao_presencas(org_id, local_id, dia, turno, user_id)");
+}
 
 export default db;
 

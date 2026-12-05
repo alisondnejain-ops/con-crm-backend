@@ -135,18 +135,20 @@ export function lerDia(valor, ref = Date.now()) {
 
 // A escala de um período, já com o nome de quem está escalado e com a
 // conferência de presença, quando ela existe.
-export function escala(orgId, { de, ate }) {
+export function escala(orgId, { de, ate, local }) {
+  const soUm = local !== undefined && local !== null;
   return db.prepare(`
-    SELECT p.id, p.dia, p.turno, p.user_id, u.name AS nome, u.role,
+    SELECT p.id, p.dia, p.turno, p.user_id, p.local_id, COALESCE(l.nome, 'Plantão geral') AS local_nome, u.name AS nome, u.role,
            pr.presente, pr.obs AS presenca_obs, pr.marcado_em, pr.marcado_por,
            a.name AS conferido_por
     FROM plantoes p
     LEFT JOIN users u ON u.id = p.user_id
     LEFT JOIN plantao_presencas pr
-      ON pr.org_id = p.org_id AND pr.dia = p.dia AND pr.turno = p.turno AND pr.user_id = p.user_id
+      ON pr.org_id = p.org_id AND pr.dia = p.dia AND pr.turno = p.turno AND pr.user_id = p.user_id AND pr.local_id = p.local_id
     LEFT JOIN users a ON a.id = pr.marcado_por
-    WHERE p.org_id = ? AND p.dia BETWEEN ? AND ?
-    ORDER BY p.dia, p.turno, u.name`).all(orgId, meiaNoite(de), meiaNoite(ate));
+    LEFT JOIN plantao_locais l ON l.id = p.local_id
+    WHERE p.org_id = ? AND p.dia BETWEEN ? AND ?${soUm ? " AND p.local_id = ?" : ""}
+    ORDER BY p.dia, p.turno, u.name`).all(orgId, meiaNoite(de), meiaNoite(ate), ...(soUm ? [String(local)] : []));
 }
 
 /* ===== QUEM VEIO AO PLANTÃO =====
@@ -166,7 +168,8 @@ export function escala(orgId, { de, ate }) {
    3. DÁ PARA DESMARCAR. `presente = null` apaga a conferência e o turno volta
       a ser "não conferido". Clique errado precisa ter volta, e voltar não pode
       significar registrar o contrário. */
-export function marcarPresenca(orgId, { dia, turno, userId, presente, obs = null, autorId = null, agora = Date.now() }) {
+export function marcarPresenca(orgId, { dia, turno, userId, presente, obs = null, autorId = null, agora = Date.now(), local = "" }) {
+  local = String(local || "");
   if (!TURNOS.includes(turno)) return { ok: false, error: "Turno inválido." };
   const d = lerDia(dia);
   if (!isFinite(d)) return { ok: false, error: "Data inválida." };
@@ -174,23 +177,23 @@ export function marcarPresenca(orgId, { dia, turno, userId, presente, obs = null
     return { ok: false, error: "Esse plantão ainda não aconteceu — dá para conferir a partir do próprio dia." };
 
   const escalado = db.prepare(
-    "SELECT 1 FROM plantoes WHERE org_id=? AND dia=? AND turno=? AND user_id=?").get(orgId, d, turno, userId);
+    "SELECT 1 FROM plantoes WHERE org_id=? AND dia=? AND turno=? AND user_id=? AND local_id=?").get(orgId, d, turno, userId, local);
   if (!escalado) return { ok: false, error: "Essa pessoa não está escalada nesse turno." };
 
   if (presente === null || presente === undefined || presente === "") {
-    db.prepare("DELETE FROM plantao_presencas WHERE org_id=? AND dia=? AND turno=? AND user_id=?")
-      .run(orgId, d, turno, userId);
+    db.prepare("DELETE FROM plantao_presencas WHERE org_id=? AND dia=? AND turno=? AND user_id=? AND local_id=?")
+      .run(orgId, d, turno, userId, local);
     return { ok: true, dia: d, turno, user_id: userId, presente: null };
   }
 
   const veio = (presente === true || presente === 1 || presente === "1" || presente === "veio") ? 1 : 0;
   const texto = String(obs || "").trim().slice(0, 200) || null;
-  db.prepare(`INSERT INTO plantao_presencas (id,org_id,dia,turno,user_id,presente,obs,marcado_por,marcado_em)
-     VALUES (?,?,?,?,?,?,?,?,?)
-     ON CONFLICT(org_id,dia,turno,user_id) DO UPDATE SET
+  db.prepare(`INSERT INTO plantao_presencas (id,org_id,dia,turno,user_id,presente,obs,marcado_por,marcado_em,local_id)
+     VALUES (?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(org_id,local_id,dia,turno,user_id) DO UPDATE SET
        presente=excluded.presente, obs=excluded.obs,
        marcado_por=excluded.marcado_por, marcado_em=excluded.marcado_em`)
-    .run("pp_" + randomUUID(), orgId, d, turno, userId, veio, texto, autorId, Date.now());
+    .run("pp_" + randomUUID(), orgId, d, turno, userId, veio, texto, autorId, Date.now(), local);
   return { ok: true, dia: d, turno, user_id: userId, presente: veio, obs: texto };
 }
 
@@ -209,7 +212,7 @@ export function resumoPresenca(orgId, { de, ate }, agora = Date.now()) {
     SELECT p.user_id, p.dia, pr.presente
     FROM plantoes p
     LEFT JOIN plantao_presencas pr
-      ON pr.org_id = p.org_id AND pr.dia = p.dia AND pr.turno = p.turno AND pr.user_id = p.user_id
+      ON pr.org_id = p.org_id AND pr.dia = p.dia AND pr.turno = p.turno AND pr.user_id = p.user_id AND pr.local_id = p.local_id
     WHERE p.org_id = ? AND p.dia BETWEEN ? AND ?`).all(orgId, meiaNoite(de), meiaNoite(ate));
 
   const por = new Map();
@@ -251,7 +254,8 @@ export function resumoPresenca(orgId, { de, ate }, agora = Date.now()) {
    Manhã e tarde separados: se a falta se concentra num turno, o problema é de
    escala (horário ruim, plantão vazio) e não de pessoa. Somados, essa diferença
    desaparece dentro da média e a conversa vira sobre gente. */
-export function relatorio(orgId, { de, ate }, agora = Date.now()) {
+export function relatorio(orgId, { de, ate, local }, agora = Date.now()) {
+  const soUm = local !== undefined && local !== null;
   const hoje = meiaNoite(agora);
   const inicio = meiaNoite(de), fim = meiaNoite(ate);
 
@@ -260,9 +264,9 @@ export function relatorio(orgId, { de, ate }, agora = Date.now()) {
     FROM plantoes p
     LEFT JOIN users u ON u.id = p.user_id
     LEFT JOIN plantao_presencas pr
-      ON pr.org_id = p.org_id AND pr.dia = p.dia AND pr.turno = p.turno AND pr.user_id = p.user_id
-    WHERE p.org_id = ? AND p.dia BETWEEN ? AND ?
-    ORDER BY p.dia, p.turno`).all(orgId, inicio, fim);
+      ON pr.org_id = p.org_id AND pr.dia = p.dia AND pr.turno = p.turno AND pr.user_id = p.user_id AND pr.local_id = p.local_id
+    WHERE p.org_id = ? AND p.dia BETWEEN ? AND ?${soUm ? " AND p.local_id = ?" : ""}
+    ORDER BY p.dia, p.turno`).all(orgId, inicio, fim, ...(soUm ? [String(local)] : []));
 
   const zero = () => ({ turnos_escalado: 0, turnos_passados: 0, presencas: 0, faltas: 0, nao_conferidos: 0 });
   /* `aproveitamento` fica fora de `zero()` de propósito: ele é calculado no
@@ -329,7 +333,8 @@ export function doDia(orgId, dia = Date.now()) {
 /* Define QUEM fica num turno. Substitui a lista inteira daquele dia+turno —
    é como a gestão pensa ("hoje de manhã são fulano e beltrano"), e evita o
    vaivém de adicionar e remover um a um. */
-export function definirTurno(orgId, { dia, turno, userIds, autorId }) {
+export function definirTurno(orgId, { dia, turno, userIds, autorId, local = "", permitidos = null }) {
+  local = String(local || "");
   if (!TURNOS.includes(turno)) return { ok: false, error: "Turno inválido." };
   const d = lerDia(dia);
   if (!isFinite(d)) return { ok: false, error: "Data inválida." };
@@ -339,6 +344,8 @@ export function definirTurno(orgId, { dia, turno, userIds, autorId }) {
   const validos = new Set(db.prepare(
     `SELECT u.id FROM users u WHERE u.org_id = ? AND u.status = 'ativo'
      AND u.role IN ('corretor','sdr')${semMaster("u")}`).all(orgId).map(u => u.id));
+  // O plantão de um time só aceita as pessoas do time (services/plantao-locais.js).
+  if (permitidos) for (const id of [...validos]) if (!permitidos.has(id)) validos.delete(id);
 
   const pedidos = [...new Set(userIds || [])];
   const escolhidos = pedidos.filter(id => validos.has(id));
@@ -351,10 +358,10 @@ export function definirTurno(orgId, { dia, turno, userIds, autorId }) {
      usa, isso é exatamente "a escala não está salvando". */
   const recusados = pedidos.filter(id => !validos.has(id));
   const gravar = db.transaction(() => {
-    db.prepare("DELETE FROM plantoes WHERE org_id = ? AND dia = ? AND turno = ?").run(orgId, d, turno);
+    db.prepare("DELETE FROM plantoes WHERE org_id = ? AND dia = ? AND turno = ? AND local_id = ?").run(orgId, d, turno, local);
     for (const id of escolhidos)
-      db.prepare(`INSERT INTO plantoes (id,org_id,dia,turno,user_id,criado_por,created_at)
-                  VALUES (?,?,?,?,?,?,?)`).run("pl_" + randomUUID(), orgId, d, turno, id, autorId, Date.now());
+      db.prepare(`INSERT INTO plantoes (id,org_id,dia,turno,user_id,criado_por,created_at,local_id)
+                  VALUES (?,?,?,?,?,?,?,?)`).run("pl_" + randomUUID(), orgId, d, turno, id, autorId, Date.now(), local);
   });
   gravar();
   const nomes = recusados.length
@@ -365,15 +372,16 @@ export function definirTurno(orgId, { dia, turno, userIds, autorId }) {
     recusados: nomes.map(n => ({
       nome: n.name,
       motivo: n.status !== "ativo" ? "não está mais ativo na equipe"
+        : (n.role === "corretor" || n.role === "sdr") ? "não é do time deste plantão"
         : "só corretor e atendente entram na escala",
     })),
   };
 }
 
 // Limpa um período inteiro. Usado antes de subir uma escala nova do mês.
-export function limpar(orgId, { de, ate }) {
-  const info = db.prepare("DELETE FROM plantoes WHERE org_id = ? AND dia BETWEEN ? AND ?")
-    .run(orgId, meiaNoite(de), meiaNoite(ate));
+export function limpar(orgId, { de, ate, local = "" }) {
+  const info = db.prepare("DELETE FROM plantoes WHERE org_id = ? AND dia BETWEEN ? AND ? AND local_id = ?")
+    .run(orgId, meiaNoite(de), meiaNoite(ate), String(local || ""));
   return info.changes;
 }
 
@@ -387,10 +395,11 @@ export function limpar(orgId, { de, ate }) {
 const chave = (t) => String(t || "").trim().toLowerCase()
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-export function importarEscala(orgId, linhas, autorId, { ref = Date.now(), simular = false } = {}) {
+export function importarEscala(orgId, linhas, autorId, { ref = Date.now(), simular = false, local = "", permitidos = null } = {}) {
+  local = String(local || "");
   const pessoas = db.prepare(
     `SELECT u.id, u.name FROM users u WHERE u.org_id = ? AND u.status = 'ativo'
-     AND u.role IN ('corretor','sdr')${semMaster("u")}`).all(orgId);
+     AND u.role IN ('corretor','sdr')${semMaster("u")}`).all(orgId).filter(p => !permitidos || permitidos.has(p.id));
 
   /* O CASAMENTO DOS NOMES, EM DUAS PASSADAS.
 
@@ -461,15 +470,15 @@ export function importarEscala(orgId, linhas, autorId, { ref = Date.now(), simul
            mas subir a de outubro com setembro aberto na tela apagaria setembro
            em silêncio, e o número "30 dias importados" pareceria vitória. */
         substitui += db.prepare(
-          "SELECT COUNT(*) n FROM plantoes WHERE org_id=? AND dia=? AND turno=?").get(orgId, d, turno).n;
+          "SELECT COUNT(*) n FROM plantoes WHERE org_id=? AND dia=? AND turno=? AND local_id=?").get(orgId, d, turno, local).n;
         const unicos = [...new Set(ids)];
         for (const id of unicos) doDiaAmostra[turno].push(nomeDe.get(id) || "?");
         escalados += unicos.length;
         if (simular) continue;
-        db.prepare("DELETE FROM plantoes WHERE org_id = ? AND dia = ? AND turno = ?").run(orgId, d, turno);
+        db.prepare("DELETE FROM plantoes WHERE org_id = ? AND dia = ? AND turno = ? AND local_id = ?").run(orgId, d, turno, local);
         for (const id of unicos)
-          db.prepare(`INSERT INTO plantoes (id,org_id,dia,turno,user_id,criado_por,created_at)
-                      VALUES (?,?,?,?,?,?,?)`).run("pl_" + randomUUID(), orgId, d, turno, id, autorId, Date.now());
+          db.prepare(`INSERT INTO plantoes (id,org_id,dia,turno,user_id,criado_por,created_at,local_id)
+                      VALUES (?,?,?,?,?,?,?,?)`).run("pl_" + randomUUID(), orgId, d, turno, id, autorId, Date.now(), local);
       }
       // Uns poucos dias inteiros na prévia: total sem conteúdo não dá para
       // conferir, e é justamente conferir que o botão Salvar existe para permitir.
@@ -516,7 +525,7 @@ export async function avisarPlantaoDeHoje(orgId, agora = Date.now()) {
   for (const t of TURNOS)
     for (const p of escalados[t]) {
       if (!porPessoa.has(p.user_id)) porPessoa.set(p.user_id, []);
-      porPessoa.get(p.user_id).push(ROTULO_TURNO[t]);
+      if (!porPessoa.get(p.user_id).includes(ROTULO_TURNO[t])) porPessoa.get(p.user_id).push(ROTULO_TURNO[t]); // dois plantões no mesmo turno: um aviso só
     }
 
   // Marca ANTES de enviar: push que falha não pode virar aviso repetido no

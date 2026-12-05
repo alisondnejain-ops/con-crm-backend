@@ -2352,7 +2352,10 @@ function ConCRM(){
     trocarLinha:(leadId,para)=>api(`/leads/${leadId}/canal`,{method:"POST",body:{para}}),
     definirPlantao:(dados)=>api("/plantoes",{method:"PUT",body:dados}),
     importarEscala:(linhas)=>api("/plantoes/importar",{method:"POST",body:{linhas}}),
-    subirEscala:(base64,nome,mes,previa)=>api("/plantoes/importar-arquivo",{method:"POST",body:{base64,nome,mes,previa:!!previa}}),
+    subirEscala:(base64,nome,mes,previa,local="")=>api("/plantoes/importar-arquivo",{method:"POST",body:{base64,nome,mes,previa:!!previa,local}}),
+    plantaoLocais:()=>api("/plantoes/locais"),
+    salvarPlantaoLocal:(id,dados)=>id?api(`/plantoes/locais/${id}`,{method:"PATCH",body:dados}):api("/plantoes/locais",{method:"POST",body:dados}),
+    apagarPlantaoLocal:(id)=>api(`/plantoes/locais/${id}`,{method:"DELETE"}),
     marcarPresenca:(dados)=>api("/plantoes/presenca",{method:"PUT",body:dados}),
     // Presenças e faltas do período, por pessoa, por turno e por dia. Só
     // supervisão: o servidor recusa para o corretor, e a aba nem aparece.
@@ -2680,14 +2683,14 @@ const DIA_SEMANA = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sáb
    conferência nenhuma ele é "—", nunca 0% — zero por cento lê-se como "não
    apareceu nenhuma vez", que é a acusação mais grave que esta tela pode fazer,
    e estaria sendo feita justamente onde não se sabe de nada. */
-function RelatorioPlantao({acoes,isMobile,de,ate}){
+function RelatorioPlantao({acoes,isMobile,de,ate,local}){
   const [d,setD]=useState(null);
   const [erro,setErro]=useState("");
   useEffect(()=>{
     let vivo=true; setD(null); setErro("");
-    acoes.relatorioPlantao({de,ate}).then(r=>vivo&&setD(r)).catch(e=>vivo&&setErro(e.message));
+    acoes.relatorioPlantao(local==null?{de,ate}:{de,ate,local}).then(r=>vivo&&setD(r)).catch(e=>vivo&&setErro(e.message));
     return()=>{vivo=false;};
-  },[de,ate]);
+  },[de,ate,local]);
 
   if(erro) return <div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"11px 13px"}}>{erro}</div>;
   if(!d) return <div style={{color:C.faint,fontSize:13,padding:22,display:"flex",gap:8,alignItems:"center"}}>
@@ -2807,7 +2810,7 @@ function RelatorioPlantao({acoes,isMobile,de,ate}){
   </div>;
 }
 
-function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
+function Plantao({acoes,session,pessoas,isMobile,podeEditar:podeEditarGeral}){
   const hoje=new Date(); hoje.setHours(0,0,0,0);
   const [mes,setMes]=useState(()=>({ano:hoje.getFullYear(),mes:hoje.getMonth()}));
   /* O calendário do mês é a tela do protótipo (27/11/2026); no celular, onde
@@ -2827,21 +2830,30 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
   const [confirmando,setConfirmando]=useState(false);
   const [apagando,setApagando]=useState(false);
   const [recado,setRecado]=useState("");
-  /* Plantão por time (27/11/2026, protótipo CETRO): escolher uma diretoria,
-     gerência ou equipe da Estrutura mostra só quem é dela. É só leitura — o
-     editor de cada turno continua gravando a lista INTEIRA, senão salvar com o
-     filtro ligado apagaria quem está escondido. */
-  const est=usarEstrutura();
-  const [time,setTime]=useState("");
+  /* VÁRIOS PLANTÕES (05/12/2026, pedido do Ali): Showa, Taj… cada um com o
+     próprio time. Um painel só: "Todos os plantões" mostra tudo junto, e
+     escolher um mostra só a escala dele. A escala se monta com um plantão
+     escolhido, e a lista de quem pode entrar é a do time daquele plantão.
+     "*" = todos · "" = o plantão geral, o de sempre · id = um plantão. */
+  const [locais,setLocais]=useState(null);
+  const [local,setLocal]=useState("*");
+  const [gerindo,setGerindo]=useState(false);
+  const reverLocais=()=>acoes.plantaoLocais().then(setLocais)
+    .catch(()=>setLocais({locais:[],geral:{pode_editar:!!podeEditarGeral},times:[],pode_criar:false}));
+  useEffect(()=>{reverLocais();},[]);
+  const ativos=((locais&&locais.locais)||[]).filter(l=>l.ativo);
+  const temLocais=ativos.length>0;
+  const localEf=!temLocais?"":(local==="*"||local===""||ativos.some(l=>l.id===local))?local:"*";
+  const todos=localEf==="*";
 
   const iso=(dt)=>new Date(dt-new Date(dt).getTimezoneOffset()*60000).toISOString().slice(0,10);
   const primeiro=new Date(mes.ano,mes.mes,1).getTime();
   const ultimo=new Date(mes.ano,mes.mes+1,0).getTime();
 
-  const rever=()=>acoes.plantoes({de:iso(primeiro),ate:iso(ultimo)}).then(setD).catch(e=>setErro(e.message));
-  useEffect(()=>{rever();},[mes.ano,mes.mes]);
+  const rever=()=>acoes.plantoes({de:iso(primeiro),ate:iso(ultimo),...(todos?{}:{local:localEf})}).then(setD).catch(e=>setErro(e.message));
+  useEffect(()=>{ if(locais) rever(); },[mes.ano,mes.mes,localEf,!!locais]);
 
-  if(!d) return <div style={{height:"100%",display:"flex",alignItems:"center",justifyContent:"center",color:C.faint,fontSize:13,gap:8}}><Icon n="loader" size={16} spin/> Carregando a escala…</div>;
+  if(!d||!locais) return <div style={{height:"100%",display:"flex",alignItems:"center",justifyContent:"center",color:C.faint,fontSize:13,gap:8}}><Icon n="loader" size={16} spin/> Carregando a escala…</div>;
 
   /* A escala é indexada pela DATA (dia/mês/ano), não pelo carimbo de tempo.
 
@@ -2852,8 +2864,12 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
   const ymd=(ms)=>{const x=new Date(ms);return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;};
   const porDia=new Map(d.dias.map(x=>[ymd(x.dia),x]));
   const doDia=(ms)=>porDia.get(ymd(ms))||{dia:ms,manha:[],tarde:[],noite:[]};
-  const doTime=time&&est?new Set(membrosDoNivel(est,time)):null;
-  const noTime=(l)=>doTime?l.filter(x=>doTime.has(x.id)):l;
+  const sel=todos?null:localEf===""?{id:"",nome:"Plantão geral",pode_editar:locais.geral.pode_editar,pessoas:null}:ativos.find(l=>l.id===localEf);
+  // Quem monta a escala DESTE plantão: a supervisão, o gerente do time dele ou quem a gestão liberou.
+  const podeEditar=!!sel&&(podeEditarGeral||sel.pode_editar);
+  const algumEditavel=podeEditarGeral||!!locais.geral.pode_editar||ativos.some(l=>l.pode_editar);
+  const noTime=(l)=>l;
+  const comPlantao=(x)=>todos&&temLocais?`${first(x.nome||"—")} · ${x.local_nome}`:first(x.nome||"—");
   const nomeMes=new Date(mes.ano,mes.mes,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
   // "agosto de 2026" -> "Agosto de 2026". O capitalize do CSS deixaria "De".
   const nomeMesCap=nomeMes.charAt(0).toUpperCase()+nomeMes.slice(1);
@@ -2865,7 +2881,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
   async function salvarTurno(dia,turno,ids){
     setSalvando(true); setErro("");
     try{
-      const r=await acoes.definirPlantao({dia:iso(dia),turno,user_ids:ids});
+      const r=await acoes.definirPlantao({dia:iso(dia),turno,user_ids:ids,local:localEf});
       /* QUEM O SERVIDOR RECUSOU É DITO AQUI.
 
          Só corretor e atendente entram na escala, e o servidor filtrava sem
@@ -2910,7 +2926,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
          escala do mês seguinte fosse montada no mês anterior, que é quando ela
          é montada. */
       const mesRef=iso(primeiro);
-      const previa=await acoes.subirEscala(base64,f.name,mesRef,true);
+      const previa=await acoes.subirEscala(base64,f.name,mesRef,true,localEf);
       setPendente({base64,nome:f.name,mes:mesRef,previa});
     }catch(e){ setErro(e.message); }
     finally{ setImportando(false); }
@@ -2921,7 +2937,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
     if(!pendente) return;
     setErro(""); setImportando(true);
     try{
-      const r=await acoes.subirEscala(pendente.base64,pendente.nome,pendente.mes,false);
+      const r=await acoes.subirEscala(pendente.base64,pendente.nome,pendente.mes,false,localEf);
       setResultado(r); setPendente(null); await rever();
     }catch(e){ setErro(e.message); }
     finally{ setImportando(false); }
@@ -2934,7 +2950,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
   async function conferir(dia,turno,userId,presente,obs){
     setErro("");
     try{
-      await acoes.marcarPresenca({dia:iso(dia),turno,user_id:userId,presente,obs:obs||null});
+      await acoes.marcarPresenca({dia:iso(dia),turno,user_id:userId,presente,obs:obs||null,local:localEf});
       await rever();
     }catch(e){ setErro(e.message); }
   }
@@ -2949,7 +2965,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
   async function apagarMes(){
     setApagando(true); setErro("");
     try{
-      const r=await acoes.apagarEscala({de:iso(primeiro),ate:iso(ultimo)});
+      const r=await acoes.apagarEscala({de:iso(primeiro),ate:iso(ultimo),local:localEf});
       setResultado(null); setConfirmando(false);
       setRecado(r.apagados?`Escala de ${nomeMes} apagada.`:`Não havia escala em ${nomeMes} para apagar.`);
       await rever();
@@ -3026,7 +3042,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
       </div>}
       {!(podeConferir&&lista.length>0)&&(editandoEste
         ?<div style={{display:"flex",flexDirection:"column",gap:5}}>
-          {pessoas.filter(p=>!doTime||doTime.has(p.id)).map(p=>{
+          {(sel&&sel.pessoas?sel.pessoas:pessoas).map(p=>{
             const marcado=listaToda.some(x=>x.id===p.id);
             return <button key={p.id} onClick={()=>{
               const ids=marcado?listaToda.filter(x=>x.id!==p.id).map(x=>x.id):[...listaToda.map(x=>x.id),p.id];
@@ -3041,10 +3057,10 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
         </div>
         :lista.length
         ?<div style={{display:"flex",flexWrap:"wrap",gap:5}}>
-          {lista.map(x=><span key={x.id} style={{display:"flex",alignItems:"center",gap:5,background:C.card,
+          {lista.map(x=><span key={x.id+(x.local_id||"")} style={{display:"flex",alignItems:"center",gap:5,background:C.card,
             border:`1px solid ${x.presente===false?C.hot+"66":x.id===session.id?C.green:C.line}`,borderRadius:999,padding:"3px 9px 3px 3px"}}>
             <Avatar ini={initials(x.nome||"?")} color={x.id===session.id?C.greenDeep:COLORS[[...x.id].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length]} size={18}/>
-            <span style={{color:C.ink,fontSize:11.5,fontWeight:x.id===session.id?700:500}}>{first(x.nome||"—")}</span>
+            <span style={{color:C.ink,fontSize:11.5,fontWeight:x.id===session.id?700:500}}>{comPlantao(x)}</span>
             {/* O corretor vê a própria conferência — o número vai para o
                 relatório dele, e descobrir uma falta só na reunião é o jeito
                 mais rápido de a conferência virar briga. */}
@@ -3112,9 +3128,9 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
               <span style={{flex:1}}/>
               {podeEditar&&<span style={{color:C.greenMid,fontSize:10.5,fontWeight:700}}>+ Plantão</span>}
             </div>
-            {turnos.map(([t,l])=><div key={t} title={`${TURNOS_ROT[t]}: ${l.map(x=>first(x.nome||"—")).join(", ")}`}
+            {turnos.map(([t,l])=><div key={t} title={`${TURNOS_ROT[t]}: ${l.map(comPlantao).join(", ")}`}
               style={{fontSize:10.5,color:C.sub,lineHeight:1.35,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
-              <b style={{color:C.ink,fontWeight:700}}>{TURNOS_ROT[t]}</b> · {l.map(x=>first(x.nome||"—")).join(", ")}</div>)}
+              <b style={{color:C.ink,fontWeight:700}}>{TURNOS_ROT[t]}</b> · {l.map(comPlantao).join(", ")}</div>)}
             {faltas>0&&<span style={{color:C.hot,fontSize:10,fontWeight:700}}>{faltas} falta(s)</span>}
           </div>;
         })}
@@ -3125,13 +3141,15 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
 
   return <div style={{height:"100%",overflowY:"auto",padding:isMobile?14:"28px 32px"}}>
     <div style={{maxWidth:1200,margin:"0 auto"}}>
-      <CabecalhoTela isMobile={isMobile} acoes={podeEditar?<React.Fragment>
+      <CabecalhoTela isMobile={isMobile} acoes={podeEditar||locais.pode_criar?<React.Fragment>
+        {locais.pode_criar&&<button onClick={()=>setGerindo(true)} style={BOTAO_SECUNDARIO}><Icon n="calendar" size={14}/>Plantões</button>}
+        {podeEditar&&<React.Fragment>
         <input ref={arquivo} type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={lerPlanilha} style={{display:"none"}}/>
         <button onClick={()=>{setConfirmando(true);setRecado("");}} disabled={apagando} style={{...BOTAO_SECUNDARIO,color:C.hot}}>
           <Icon n="trash" size={14}/>Apagar escala</button>
         <button onClick={()=>arquivo.current.click()} disabled={importando} style={BOTAO_PRIMARIO}>
           <Icon n={importando?"loader":"userplus"} size={14} spin={importando}/>{importando?"Lendo…":"Importar escala"}</button>
-      </React.Fragment>:null}/>
+      </React.Fragment>}</React.Fragment>:null}/>
       {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:12,clear:"both"}}>{erro}</div>}
 
       {/* O próprio plantão da pessoa, em primeiro lugar. É a informação que ela
@@ -3145,24 +3163,26 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
             lista ordenada por falta. Mesma régua do ranking do score — número
             que vira cobrança em reunião não circula pela equipe. O corretor vê
             os números DELE no relatório individual dele. */}
-        {[["mes","Mês"],["semana","Semana"],["hoje","Hoje"],...(podeEditar?[["relatorio","Relatório"]]:[])].map(([k,t])=>
+        {[["mes","Mês"],["semana","Semana"],["hoje","Hoje"],...(algumEditavel?[["relatorio","Relatório"]]:[])].map(([k,t])=>
           <button key={k} onClick={()=>setAba(k)}
             style={{fontSize:12,fontWeight:aba===k?700:500,padding:"10px 14px",border:"none",borderBottom:`2px solid ${aba===k?C.green:"transparent"}`,cursor:"pointer",
               background:"transparent",color:aba===k?C.greenMid:"#7c8b7d"}}>{t}</button>)}
         <span style={{flex:1}}/>
-        {aba!=="relatorio"&&est&&est.niveis&&est.niveis.length>0&&<select value={time} onChange={e=>setTime(e.target.value)} aria-label="Equipes do plantão"
-          style={{fontSize:isMobile?16:12,height:36,border:`1px solid ${time?C.green:"#dce4db"}`,borderRadius:10,padding:"0 10px",background:"#fff",color:C.ink,maxWidth:220}}>
-          <option value="">Equipes do plantão · Todos</option>
-          {est.niveis.map(n=><option key={n.id} value={n.id}>{n.nome}</option>)}
+        {temLocais&&<select value={localEf} onChange={e=>{setLocal(e.target.value);setEditando(null);setPendente(null);setResultado(null);}} aria-label="Plantão"
+          style={{fontSize:isMobile?16:12.5,height:36,border:`1px solid ${!todos?C.green:"#dce4db"}`,borderRadius:10,padding:"0 10px",background:"#fff",color:C.ink,fontWeight:!todos?700:500,maxWidth:240}}>
+          <option value="*">Todos os plantões</option>
+          <option value="">Plantão geral</option>
+          {ativos.map(l=><option key={l.id} value={l.id}>{l.nome}{l.time?` · ${l.time}`:""}</option>)}
         </select>}
       </div>
+      {todos&&temLocais&&algumEditavel&&aba!=="relatorio"&&<div style={{color:C.sub,fontSize:12,margin:"-6px 0 12px"}}>Para montar a escala, escolha um plantão.</div>}
 
       {/* Apagar é a única ação da tela que não dá para desfazer clicando de
           novo — daí a confirmação escrita, dizendo o mês e quantos dias vão
           embora. Subir a planilha errada e não conseguir limpar era o jeito
           mais fácil de deixar o mês inteiro bagunçado. */}
       {confirmando&&<div style={{background:C.hotSoft,border:`1px solid ${C.hot}44`,borderRadius:12,padding:12,marginBottom:12}}>
-        <div style={{color:C.hot,fontSize:13,fontWeight:700,marginBottom:3}}>Apagar a escala de {nomeMes}?</div>
+        <div style={{color:C.hot,fontSize:13,fontWeight:700,marginBottom:3}}>Apagar a escala de {nomeMes}{temLocais&&sel?` · ${sel.nome}`:""}?</div>
         <div style={{color:C.sub,fontSize:12,lineHeight:1.5,marginBottom:9}}>
           {d.dias.length
             ?<React.Fragment>São <b>{d.dias.length} dia(s)</b> escalados. Some para todo mundo, e só volta subindo a planilha de novo.</React.Fragment>
@@ -3291,7 +3311,9 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
           <button onClick={()=>setMes(m=>m.mes===11?{ano:m.ano+1,mes:0}:{ano:m.ano,mes:m.mes+1})}
             style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:10,padding:"6px 11px",cursor:"pointer",color:C.sub,display:"flex"}}><Icon n="chevron" size={14}/></button>
         </div>
-        <RelatorioPlantao acoes={acoes} isMobile={isMobile} de={iso(primeiro)} ate={iso(ultimo)}/>
+        {todos&&!podeEditarGeral
+          ?<div style={{color:C.sub,fontSize:12.5}}>Escolha um plantão para ver o relatório dele.</div>
+          :<RelatorioPlantao acoes={acoes} isMobile={isMobile} de={iso(primeiro)} ate={iso(ultimo)} local={todos?null:localEf}/>}
       </React.Fragment>}
 
       {aba==="mes"&&<React.Fragment>
@@ -3324,6 +3346,55 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar}){
           <div style={{padding:16}}>{linhaDoDia(diaAberto,true)}</div>
         </div>
       </div>}
+      {gerindo&&<PlantoesDaImobiliaria locais={locais} acoes={acoes} isMobile={isMobile}
+        fechar={()=>setGerindo(false)} aoMudar={(novo)=>{reverLocais(); if(novo) setLocal(novo);}}/>}
+    </div>
+  </div>;
+}
+
+/* Os plantões da imobiliária (Showa, Taj…): criar, renomear, trocar o time e
+   tirar. Cada um tem um time da Estrutura; a escala dele só aceita as pessoas
+   desse time. O gerente cria e mexe nos plantões do time dele. */
+function PlantoesDaImobiliaria({locais,acoes,isMobile,fechar,aoMudar}){
+  const [form,setForm]=useState(null);   // {id?, nome, nivel_id}
+  const [erro,setErro]=useState(""), [salvando,setSalvando]=useState(false);
+  const ativos=(locais.locais||[]).filter(l=>l.ativo);
+  const ent={fontSize:isMobile?16:13,border:"1px solid #dce4db",background:"#fff",borderRadius:10,padding:"0 10px",height:38,color:C.ink,outline:"none",width:"100%",boxSizing:"border-box"};
+  const salvar=async()=>{ setErro(""); setSalvando(true);
+    try{ const r=await acoes.salvarPlantaoLocal(form.id,{nome:form.nome,nivel_id:form.nivel_id}); setForm(null); aoMudar(form.id?null:r.local&&r.local.id); }
+    catch(e){ setErro(e.message); } finally{ setSalvando(false); } };
+  const tirar=async(l)=>{ if(!confirm(`Tirar o plantão ${l.nome}? A escala que já existe fica guardada no relatório.`)) return;
+    setErro(""); try{ await acoes.apagarPlantaoLocal(l.id); aoMudar(null); }catch(e){ setErro(e.message); } };
+  return <div onClick={fechar} style={{position:"fixed",inset:0,background:"rgba(10,45,36,.45)",zIndex:60,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+    <div onClick={e=>e.stopPropagation()} style={{background:C.card,borderRadius:16,width:"100%",maxWidth:560,maxHeight:"88vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(10,45,36,.25)"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,padding:"16px 18px",borderBottom:`1px solid ${C.line}`}}>
+        <span style={{flex:1,color:C.ink,fontFamily:DISPLAY,fontSize:15,fontWeight:700}}>Plantões da imobiliária</span>
+        <button onClick={fechar} aria-label="Fechar" style={{border:`1px solid ${C.line}`,background:C.card,borderRadius:10,width:32,height:32,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:C.sub}}><Icon n="x" size={15}/></button>
+      </div>
+      <div style={{padding:16,display:"flex",flexDirection:"column",gap:8}}>
+        {ativos.length===0&&!form&&<div style={{color:C.sub,fontSize:12.5}}>Nenhum plantão criado. A escala de hoje fica no plantão geral.</div>}
+        {ativos.map(l=><div key={l.id} style={{display:"flex",alignItems:"center",gap:10,border:`1px solid ${C.line}`,borderRadius:12,padding:"10px 12px"}}>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{color:C.ink,fontSize:13.5,fontWeight:700}}>{l.nome}</div>
+            <div style={{color:C.sub,fontSize:11.5}}>{l.time||"sem time"} · {l.pessoas.length} pessoa(s)</div>
+          </div>
+          {l.pode_editar&&<React.Fragment>
+            <button className="botao-relevo" onClick={()=>setForm({id:l.id,nome:l.nome,nivel_id:l.nivel_id||""})} style={{...BOTAO_SECUNDARIO,height:32,padding:"0 12px"}}>Editar</button>
+            <button onClick={()=>tirar(l)} aria-label={`Tirar ${l.nome}`} style={{border:"none",background:"none",color:C.hot,cursor:"pointer",display:"flex"}}><Icon n="trash" size={15}/></button>
+          </React.Fragment>}
+        </div>)}
+        {form?<div style={{border:`1px solid ${C.green}55`,background:"#f7fbf4",borderRadius:12,padding:12,display:"flex",flexDirection:"column",gap:8}}>
+          <input autoFocus value={form.nome} onChange={e=>setForm({...form,nome:e.target.value})} placeholder="Nome do plantão (ex.: Showa)" aria-label="Nome do plantão" style={ent}/>
+          <select value={form.nivel_id} onChange={e=>setForm({...form,nivel_id:e.target.value})} aria-label="Time do plantão" style={ent}>
+            <option value="">Escolha o time</option>{(locais.times||[]).map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}</select>
+          {!(locais.times||[]).length&&<div style={{color:C.amber,fontSize:12}}>Crie os times em Equipe → Estrutura primeiro.</div>}
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={salvar} disabled={salvando} style={BOTAO_PRIMARIO}>{salvando?"Salvando…":form.id?"Salvar":"Criar plantão"}</button>
+            <button onClick={()=>{setForm(null);setErro("");}} style={BOTAO_SECUNDARIO}>Cancelar</button>
+          </div>
+        </div>:locais.pode_criar&&<button onClick={()=>setForm({nome:"",nivel_id:""})} style={{...BOTAO_PRIMARIO,alignSelf:"flex-start"}}><Icon n="plus" size={14}/>Novo plantão</button>}
+        {erro&&<div style={{color:C.hot,fontSize:12.5}}>{erro}</div>}
+      </div>
     </div>
   </div>;
 }

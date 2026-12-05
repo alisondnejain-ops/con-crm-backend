@@ -8,7 +8,8 @@
 
 import { Router } from "express";
 import db from "../db.js";
-import { authRequired, roles } from "../auth.js";
+import { authRequired, supervisiona } from "../auth.js";
+import { localDe, podeEscalar, pessoasDoLocal, listarLocais, criarLocal, editarLocal, apagarLocal, ErroPlantao } from "../services/plantao-locais.js";
 import { escala, doDia, definirTurno, limpar, importarEscala, marcarPresenca, relatorio,
   meiaNoite, lerDia, TURNOS } from "../services/plantao.js";
 import { lerXlsx, lerCSV } from "../services/xlsx.js";
@@ -17,6 +18,29 @@ const r = Router();
 r.use(authRequired);
 
 const DIA = 86400000;
+
+/* QUAL PLANTÃO (05/12/2026): `local` na query ou no corpo; vazio = o plantão
+   geral. Montar a escala, conferir presença, limpar e importar são de quem
+   pode escalar AQUELE plantão: a supervisão, o gerente do time dele, ou quem
+   a gestão liberou na aba Permissões. A lista de pessoas aceitas vem junto. */
+const qualLocal = (req) => String((req.body && req.body.local) ?? req.query.local ?? "");
+const noPlantao = (req, res, next) => {
+  const local = localDe(req.user.org_id, qualLocal(req));
+  if (!local) return res.status(404).json({ error: "Plantão não encontrado." });
+  if (!podeEscalar(req.user, local) && !req.liberadoPorFerramenta) return res.status(403).json({ error: "Este plantão é de outro time." });
+  req.plantao = local;
+  req.permitidos = local.nivel_id ? new Set(pessoasDoLocal(req.user.org_id, local).map(p => p.id)) : null;
+  next();
+};
+const trata = (fn) => (req, res) => { try { fn(req, res); } catch (e) {
+  if (e instanceof ErroPlantao) return res.status(e.status).json({ error: e.message });
+  console.error("[plantao] erro:", e); res.status(500).json({ error: "Não consegui concluir. Tente de novo." }); } };
+
+// Os plantões da imobiliária. A lista é aberta a todos (o filtro da tela).
+r.get("/locais", (req, res) => res.json(listarLocais(req.user.org_id, req.user)));
+r.post("/locais", trata((req, res) => res.status(201).json({ local: criarLocal(req.user.org_id, req.user, req.body || {}) })));
+r.patch("/locais/:id", trata((req, res) => res.json({ local: editarLocal(req.user.org_id, req.user, req.params.id, req.body || {}) })));
+r.delete("/locais/:id", trata((req, res) => res.json(apagarLocal(req.user.org_id, req.user, req.params.id))));
 
 /* O MÊS QUE A TELA ESTÁ MOSTRANDO, para as datas que vêm sem ano.
 
@@ -39,7 +63,8 @@ r.get("/", (req, res) => {
     : new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getTime();
   if (!isFinite(de) || !isFinite(ate)) return res.status(400).json({ error: "Período inválido." });
 
-  const linhas = escala(req.user.org_id, { de, ate });
+  // Sem `local` na query, todos os plantões juntos (o painel único); com ele, só aquele.
+  const linhas = escala(req.user.org_id, { de, ate, local: req.query.local !== undefined ? String(req.query.local) : undefined });
   /* Agrupado por dia já daqui: a tela mostra a escala em forma de calendário,
      e montar isso no navegador para 31 dias seria repetir a mesma conta em
      todo aparelho da equipe. */
@@ -47,7 +72,7 @@ r.get("/", (req, res) => {
   for (const l of linhas) {
     if (!porDia.has(l.dia)) porDia.set(l.dia, { dia: l.dia, manha: [], tarde: [], noite: [] });
     porDia.get(l.dia)[l.turno].push({
-      id: l.user_id, nome: l.nome,
+      id: l.user_id, nome: l.nome, local_id: l.local_id, local_nome: l.local_nome,
       // null = ninguém conferiu ainda, que NÃO é o mesmo que não ter vindo.
       presente: l.presente === null || l.presente === undefined ? null : !!l.presente,
       presenca_obs: l.presenca_obs || null,
@@ -96,7 +121,12 @@ r.get("/hoje", (req, res) => res.json({
 
    O corretor não fica sem: os números DELE aparecem no relatório individual
    dele, que é onde ele pode conferir e reclamar se estiver errado. */
-r.get("/relatorio", roles("adm", "sdr"), (req, res) => {
+r.get("/relatorio", (req, res, next) => {
+  // Sem plantão escolhido, o relatório da imobiliária inteira é da supervisão.
+  if (req.query.local === undefined && !supervisiona(req.user) && !req.liberadoPorFerramenta) return res.status(403).json({ error: "Sem permissão" });
+  if (req.query.local === undefined) return next();
+  return noPlantao(req, res, next);
+}, (req, res) => {
   const hoje = new Date();
   const de = req.query.de ? new Date(req.query.de + "T12:00:00").getTime()
     : new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime();
@@ -104,13 +134,13 @@ r.get("/relatorio", roles("adm", "sdr"), (req, res) => {
     : new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getTime();
   if (!isFinite(de) || !isFinite(ate)) return res.status(400).json({ error: "Período inválido." });
   if (de > ate) return res.status(400).json({ error: "A data inicial é depois da final." });
-  res.json(relatorio(req.user.org_id, { de, ate }));
+  res.json(relatorio(req.user.org_id, { de, ate, local: req.query.local !== undefined ? String(req.query.local) : undefined }));
 });
 
 // Define quem fica num turno. Substitui a lista daquele dia+turno.
-r.put("/", roles("adm", "sdr"), (req, res) => {
+r.put("/", noPlantao, (req, res) => {
   const { dia, turno, user_ids } = req.body || {};
-  const out = definirTurno(req.user.org_id, { dia, turno, userIds: user_ids, autorId: req.user.id });
+  const out = definirTurno(req.user.org_id, { dia, turno, userIds: user_ids, autorId: req.user.id, local: req.plantao.id, permitidos: req.permitidos });
   if (!out.ok) return res.status(400).json(out);
   res.json({ ...out, dia_completo: doDia(req.user.org_id, out.dia) });
 });
@@ -123,35 +153,35 @@ r.put("/", roles("adm", "sdr"), (req, res) => {
    conferência, é declaração.
 
    `presente: null` desmarca — volta a ser "não conferido". */
-r.put("/presenca", roles("adm", "sdr"), (req, res) => {
+r.put("/presenca", noPlantao, (req, res) => {
   const { dia, turno, user_id, presente, obs } = req.body || {};
   const out = marcarPresenca(req.user.org_id, {
-    dia, turno, userId: user_id, presente, obs, autorId: req.user.id });
+    dia, turno, userId: user_id, presente, obs, autorId: req.user.id, local: req.plantao.id });
   if (!out.ok) return res.status(400).json(out);
   res.json({ ...out, dia_completo: doDia(req.user.org_id, out.dia) });
 });
 
 // Limpa um período (usado antes de subir a escala do mês seguinte).
-r.delete("/", roles("adm", "sdr"), (req, res) => {
+r.delete("/", noPlantao, (req, res) => {
   const { de, ate } = req.query;
   if (!de || !ate) return res.status(400).json({ error: "Informe o período (de e ate)." });
   const d = new Date(de + "T12:00:00").getTime(), a = new Date(ate + "T12:00:00").getTime();
   if (!isFinite(d) || !isFinite(a)) return res.status(400).json({ error: "Período inválido." });
-  res.json({ ok: true, apagados: limpar(req.user.org_id, { de: d, ate: a }) });
+  res.json({ ok: true, apagados: limpar(req.user.org_id, { de: d, ate: a, local: req.plantao.id }) });
 });
 
 /* Importa a escala da planilha que a Conecta já monta todo mês.
    O frontend lê o arquivo e manda as linhas prontas — mesma decisão da
    importação de leads: assim o servidor não precisa adivinhar codificação nem
    separador, que é onde importação costuma quebrar. */
-r.post("/importar", roles("adm", "sdr"), (req, res) => {
+r.post("/importar", noPlantao, (req, res) => {
   const { linhas } = req.body || {};
   if (!Array.isArray(linhas) || !linhas.length)
     return res.status(400).json({ error: "Nenhuma linha recebida." });
   if (linhas.length > 400)
     return res.status(413).json({ error: "Máximo de 400 dias por importação." });
   res.json(importarEscala(req.user.org_id, linhas, req.user.id,
-    { ref: refDe(req.body), simular: !!req.body.previa }));
+    { ref: refDe(req.body), simular: !!req.body.previa, local: req.plantao.id, permitidos: req.permitidos }));
 });
 
 /* Sobe a escala a partir do arquivo, .xlsx ou .csv.
@@ -172,7 +202,7 @@ r.post("/importar", roles("adm", "sdr"), (req, res) => {
    Aceitar o .xlsx direto importa mais do que parece: a gestão monta a escala
    no Excel. Exigir "salve como CSV" antes é um passo a mais todo mês, e é onde
    se perde acento, se troca o separador e a planilha chega quebrada. */
-r.post("/importar-arquivo", roles("adm", "sdr"), (req, res) => {
+r.post("/importar-arquivo", noPlantao, (req, res) => {
   const { base64, nome } = req.body || {};
   if (!base64) return res.status(400).json({ error: "Envie o arquivo." });
 
@@ -208,7 +238,7 @@ r.post("/importar-arquivo", roles("adm", "sdr"), (req, res) => {
 
   if (!linhas.length) return res.status(400).json({ error: "Nenhuma linha com data abaixo do cabeçalho." });
   res.json({ ...importarEscala(req.user.org_id, linhas, req.user.id,
-      { ref: refDe(req.body), simular: !!req.body.previa }),
+      { ref: refDe(req.body), simular: !!req.body.previa, local: req.plantao.id, permitidos: req.permitidos }),
     arquivo: nome || null, lidas: linhas.length });
 });
 
