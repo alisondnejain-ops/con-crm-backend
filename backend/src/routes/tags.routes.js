@@ -12,7 +12,7 @@
    coisas que se fazem COM um lead — aqui ficam só as da definição. */
 
 import { Router } from "express";
-import { authRequired, supervisiona } from "../auth.js";
+import { authRequired, supervisiona, supervisionaOuLiberado } from "../auth.js";
 import { listarTags, criarTag, editarTag, apagarTag, CORES_TAG, TETO_TAGS } from "../services/tags.js";
 
 const r = Router();
@@ -25,7 +25,7 @@ r.get("/", (req, res) => {
   res.json({ tags: listarTags(req.user.org_id), cores: CORES_TAG, teto: TETO_TAGS });
 });
 
-const soGestao = (req, res, next) => supervisiona(req.user)
+const soGestao = (req, res, next) => supervisionaOuLiberado(req)
   ? next()
   : res.status(403).json({ error: "Só a gestão cria e apaga tag." });
 

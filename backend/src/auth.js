@@ -459,6 +459,9 @@ export function soMaster(req, res, next) {
    valer em toda checagem, e é o preço de a regra morar num lugar só. */
 export const supervisiona = (user) =>
   user.role === "adm" || user.role === "sdr" || ehDonoAutonomo(user);
+/* Para as travas de "quem supervisiona": também passa quem a gestão liberou
+   na tabela de Permissões para este pedido (o `authRequired` já conferiu). */
+export const supervisionaOuLiberado = (req) => supervisiona(req.user) || !!req.liberadoPorFerramenta;
 
 /* Quem pode mexer NESTE lead.
 

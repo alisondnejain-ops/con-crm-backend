@@ -16,6 +16,7 @@ import { marcaDaOrg } from "../services/marca.js";
 import { trocarResponsavel } from "../services/movimento.js";
 import { podeTentar, zerarTentativas, faltamSegundos, ipDe, semSegredo, mascararEmail } from "../seguranca.js";
 import { mapaDeRecursos } from "../services/recursos.js";
+import { tabelaLibera } from "../services/acesso.js";
 import { codigoAtual, acessosDaConta, encerrarAcessos, contaPedeCodigo, ACESSO_HORAS, ACESSO_LIVRE_HORAS, acessoLivre, usadoHoje } from "../services/acesso-master.js";
 import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/leitura-midia.js";
 
@@ -741,7 +742,10 @@ r.delete("/me/foto", authRequired, (req, res) => {
 // Quem já se cadastrou. Gestor e atendente acompanham as confirmações e aprovações.
 // Traz também quantos leads a pessoa tem em aberto — é o que a gestão precisa saber
 // antes de remover alguém: esses leads têm que ir para algum lugar.
-r.get("/users", authRequired, roles("adm", "sdr"), (req, res) => {
+/* A Catraca liberada na aba Permissões mostra a disponibilidade das pessoas:
+   a lista vem junto (a tabela também a libera com "Equipe → Pessoas"). */
+const comCatraca = (req, res, next) => { if (tabelaLibera(req.user, "catracas.config", "consultar")) req.liberadoPorFerramenta = true; next(); };
+r.get("/users", authRequired, comCatraca, roles("adm", "sdr"), (req, res) => {
   // A tela mostra quem está disponível — precisa refletir o corte das 18:00
   // mesmo que ninguém tenha aberto a catraca desde ontem.
   try { aplicarCorte(req.user.org_id); } catch (e) {}

@@ -110,6 +110,8 @@ const contaInterna=()=>TIPO_CONTA==="interna";
    tabela salva antes das partes, nada some. */
 let TABELA_FERR=null;
 const veParte=(chave)=>!(TABELA_FERR&&TABELA_FERR[chave]&&TABELA_FERR[chave].consultar===false);
+// A gestão MARCOU "Consultar" (05/12/2026): a tela entra no menu de qualquer função.
+const liberou=(chave,acao="consultar")=>!!(TABELA_FERR&&TABELA_FERR[chave]&&TABELA_FERR[chave][acao]===true);
 /* A CONTA QUE VENDE UM EMPREENDIMENTO (11/11/2026, services/lotes.js): sai o
    que é de imobiliária (catálogo, plantão, site, simulação de financiamento,
    "Enviar imóvel") e entra o espelho de lotes. Ligado pelo master. */
@@ -1842,7 +1844,7 @@ function ConCRM(){
         (versaoLeads.current==null||cicloLeads.current++%30===0)
           ?api("/leads?finalizados=1&versao=1").then(r=>({...r,inteira:true}))
           :api(`/leads?finalizados=1&desde=${versaoLeads.current}`),
-        supervisiona?api("/auth/users"):Promise.resolve(null),
+        supervisiona?api("/auth/users"):liberou("catracas")||liberou("equipe")?api("/auth/users").catch(()=>null):Promise.resolve(null),
         /* O corretor não pode ler /auth/users, então a disponibilidade DELE só
            chega por aqui. Sem isto a tela dele dizia "indisponível" para sempre,
            mesmo depois de ele se prontificar — e não havia como desligar. */
@@ -1853,7 +1855,7 @@ function ConCRM(){
       versaoLeads.current=ls.versao;
       if(eq) setEquipe(eq);
       if(eu&&eu.user) setSession(s=>s&&s.available!==!!eu.user.available?{...s,available:!!eu.user.available}:s);
-      if(supervisiona) setFila((await api("/leads/queue")).map(l=>adaptLead(l)));
+      if(supervisiona||liberou("catracas.config")) setFila((await api("/leads/queue").catch(()=>[])).map(l=>adaptLead(l)));
       setErro(""); setVersao(v=>v+1);
     }catch(e){ setErro(e.message); }
     finally{ if(recarregando.current===g) recarregando.current=-1; }
@@ -8862,7 +8864,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   const toggleAvail=(id,estaDisponivel,extra)=>acoes.disponibilidade(id,!estaDisponivel,extra);
 
   // O atendente tem o mesmo alcance do gestor, somado ao que já era dele.
-  const NAV={
+  const MENUS={
     /* O gestor vê TUDO. A catraca faltava aqui: ela existia só no menu da
        atendente, então o dono da operação não conseguia ver a fila nem ligar e
        desligar a prontidão de ninguém — justo ele, que é quem cobra. */
@@ -8896,7 +8898,19 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
      te transferir", que há uma catraca, e que a prontidão vence às 18:00.
      Interruptor que não liga nada é pior que interruptor nenhum, porque ensina
      uma regra falsa sobre o próprio sistema. */
-  }[podeGerir(session)?"adm":role]
+  };
+  const NAV=MENUS[podeGerir(session)?"adm":role]
+    /* O QUE A GESTÃO LIBEROU NA ABA PERMISSÕES (05/12/2026, pedido do Ali:
+       "qualquer poder a qualquer tipo de conta"). A tela que a função não tem
+       entra do menu do gestor, no mesmo lugar dele. Painel, Funil, Atender e
+       Operação ficam de fora: os números de quem pergunta seguem "Quais leads
+       vê", não esta tabela. */
+    .concat(podeGerir(session)?[]:MENUS.adm.filter(item=>{
+      const f=FERRAMENTA_DO_MENU[item[0]];
+      return f&&!["painel","funil","relatorios"].includes(f)&&liberou(f)&&!MENUS[role==="sdr"?"sdr":"corretor"].some(x=>x[0]===item[0]);
+    }))
+    // A tela que entrou fica na seção dela (a barra agrupa na ordem em que as seções aparecem).
+    .map((item,i)=>[item,i]).sort((a,b)=>(SECOES_MENU.indexOf(a[0][3])-SECOES_MENU.indexOf(b[0][3]))||a[1]-b[1]).map(x=>x[0])
     .concat(podeGerir(session)&&role==="corretor"
       ?[["produtividade","trend","Produção","Minha conta"]]
       :[])
@@ -9067,7 +9081,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
           <div style={{maxWidth:1100,margin:"0 auto"}}><MensagensAutomaticas acoes={acoes} session={session} isMobile={isMobile}/></div></div>}
         {/* Gestor e atendente. Só o gestor mexe no horário de encerramento da
             prontidão — é regra da casa, não da operação do dia. */}
-        {supervisor&&view==="catraca"&&<Catraca {...{fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,leads,openLead,podeConfigurarExpediente:podeGerir(session),podeEditarCatracas:podeGerir(session)}}/>}
+        {(supervisor||liberou("catracas"))&&view==="catraca"&&<Catraca {...{fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,leads,openLead,podeConfigurarExpediente:podeGerir(session),podeEditarCatracas:podeGerir(session)||liberou("catracas.config","editar")}}/>}
         {supervisor&&view.startsWith("catraca:")&&<TelaDaCatraca key={view} id={view.slice(8)} {...{leads,pessoas,toggleAvail,acoes,isMobile,openLead}}
           catracas={catracasMenu} podeEditar={podeGerir(session)} irParaConfig={()=>setView("catraca")}/>}
         {/* Gestor e atendente compartilham as telas de supervisão. */}
@@ -9086,26 +9100,26 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
             dentro dele porque responde outra pergunta — Relatórios é a
             produtividade de cada pessoa, isto é o estado da operação agora. */}
         {supervisor&&view==="gestao"&&<PainelGestao acoes={acoes} session={session} isMobile={isMobile} abrirConversa={openLead} irPara={setView} org={org}/>}
-        {podeGerir(session)&&view==="formularios"&&<Formularios acoes={acoes} isMobile={isMobile} irPara={setView} semCatraca={!!(org&&org.tipo==="autonomo")}/>}
-        {podeGerir(session)&&view==="marketing"&&<Marketing acoes={acoes} org={org} isMobile={isMobile} irParaFluxos={()=>setView("fluxos")}/>}
-        {podeGerir(session)&&view==="fluxos"&&<FluxosDeMarketing acoes={acoes} org={org} isMobile={isMobile}/>}
-        {podeGerir(session)&&view==="redes"&&org&&org.marketing_liberado&&<RedesSociais acoes={acoes} isMobile={isMobile} irPara={setView}/>}
+        {(podeGerir(session)||liberou("marketing.formularios"))&&view==="formularios"&&<Formularios acoes={acoes} isMobile={isMobile} irPara={setView} semCatraca={!!(org&&org.tipo==="autonomo")}/>}
+        {(podeGerir(session)||liberou("marketing.disparos"))&&view==="marketing"&&<Marketing acoes={acoes} org={org} isMobile={isMobile} irParaFluxos={()=>setView("fluxos")}/>}
+        {(podeGerir(session)||liberou("marketing.fluxos"))&&view==="fluxos"&&<FluxosDeMarketing acoes={acoes} org={org} isMobile={isMobile}/>}
+        {(podeGerir(session)||liberou("marketing.redes"))&&view==="redes"&&org&&org.marketing_liberado&&<RedesSociais acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {/* Catálogo aberto a todos: é o que tira a equipe do grupo de WhatsApp. */}
         {view==="lotes"&&org&&org.empreendimento&&<TelaLotes acoes={acoes} session={session} isMobile={isMobile} leads={leads} abrirConversa={openLead}/>}
-        {view==="plantao"&&!contaInterna()&&!contaEmpreendimento()&&<Plantao {...{acoes,session,pessoas,isMobile,podeEditar:supervisor}}/>}
+        {view==="plantao"&&!contaInterna()&&!contaEmpreendimento()&&<Plantao {...{acoes,session,pessoas,isMobile,podeEditar:supervisor||liberou("plantao.escala","editar")}}/>}
         {view==="imoveis"&&!contaInterna()&&!contaEmpreendimento()&&<Imoveis {...{acoes,session,pessoas,equipeToda,isMobile,supervisor}}/>}
         {/* CETROLAB (12/10/2026): o site da imobiliária saiu de Imóveis e virou
             ferramenta própria — tudo do site num lugar só, e é por aqui que os
             modelos novos entram. Só gestor, como a tela antiga. */}
-        {view==="cetrolab"&&podeGerir(session)&&!contaInterna()&&!contaEmpreendimento()&&<TelaSite acoes={acoes} isMobile={isMobile} irPara={setView}/>}
+        {view==="cetrolab"&&(podeGerir(session)||liberou("cetrolab"))&&!contaInterna()&&!contaEmpreendimento()&&<TelaSite acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {view==="suporte"&&contaInterna()&&<div style={molduraMkt(isMobile)}><SuporteNoHub isMobile={isMobile} equipe/></div>}
         {/* Minha conta é igual para os três papéis. */}
         {view==="conta"&&<MinhaConta {...{session,acoes,isMobile,org,canais,reverCanais}}/>}
-        {supervisor&&view==="equipe"&&<Equipe {...{acoes,session,org,isMobile,versao}}/>}
+        {(supervisor||liberou("equipe"))&&view==="equipe"&&<Equipe {...{acoes,session,org,isMobile,versao}}/>}
         {/* Configurações: mensagens automáticas (gestor e atendente) e conexão. */}
-        {supervisor&&view==="config"&&<Configuracoes acoes={acoes} session={session} isMobile={isMobile} org={org} irPara={setView}
+        {(supervisor||liberou("configuracoes"))&&view==="config"&&<Configuracoes acoes={acoes} session={session} isMobile={isMobile} org={org} irPara={setView}
           aoMudarMensagens={()=>setVersaoMsgs(v=>v+1)}/>}
-        {podeGerir(session)&&view==="base"&&<BaseLeads acoes={acoes} isMobile={isMobile} pessoas={pessoas} abrirConversa={openLead}/>}
+        {(podeGerir(session)||liberou("base"))&&view==="base"&&<BaseLeads acoes={acoes} isMobile={isMobile} pessoas={pessoas} abrirConversa={openLead}/>}
       </div>
     </main>
     {isMobile&&<NavCelular nav={NAV} view={view} setView={setView} aviso={aviso} marca={marcaDe(org)}/>}
@@ -22238,6 +22252,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
    passos: para quem (uma pessoa, escolhida pela função, ou um grupo da
    estrutura), quais leads vê, os indicadores (só pessoa) e o que pode fazer
    em cada ferramenta. Sem regra, vale o padrão da função. */
+const SECOES_MENU=["Principal","Ferramentas","Gestão","Minha conta","Configurações"];
 const PARTE_DO_MENU={marketing:"marketing.disparos",fluxos:"marketing.fluxos",redes:"marketing.redes",formularios:"marketing.formularios"};
 const FERRAMENTA_DO_MENU={dashboard:"painel",funil:"funil",atendimento:"funil",catraca:"catracas",imoveis:"imoveis",cetrolab:"cetrolab",
   plantao:"plantao",gestao:"relatorios",marketing:"marketing",base:"base",equipe:"equipe",config:"configuracoes"};
@@ -22252,11 +22267,12 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
   const [est,setEst]=useState(null), [cfg,setCfg]=useState(null), [erro,setErro]=useState(""), [ok,setOk]=useState("");
   const [modo,setModo]=useState("pessoa"), [funcao,setFuncao]=useState("corretor");
   const [alvo,setAlvo]=useState(""), [quem,setQuem]=useState("todos");
-  const [escopo,setEscopo]=useState(""), [equipes,setEquipes]=useState([]), [ferr,setFerr]=useState({}), [personalizar,setPersonalizar]=useState(false), [abertas,setAbertas]=useState({});
+  const [escopo,setEscopo]=useState(""), [equipes,setEquipes]=useState([]), [ferr,setFerr]=useState({}), [personalizar,setPersonalizar]=useState(false);
   const carregar=()=>Promise.all([api("/estrutura"),api("/estrutura/permissoes")]).then(([e,c])=>{setEst(e);setCfg(c);}).catch(e=>setErro(e.message));
   useEffect(()=>{carregar();},[]);
   const regraAtual=cfg&&alvo?cfg.regras.find(r=>r.alvo_tipo===modo&&r.alvo_id===alvo&&(modo==="pessoa"||r.quem===quem)):null;
-  useEffect(()=>{ setEscopo(regraAtual?regraAtual.escopo||"":""); setEquipes(regraAtual?regraAtual.equipes||[]:[]); setFerr(regraAtual&&regraAtual.ferramentas||{}); setPersonalizar(!!(regraAtual&&regraAtual.ferramentas)); setOk(""); },[alvo,quem,modo,regraAtual&&regraAtual.id]);
+  useEffect(()=>{ setEscopo(regraAtual?regraAtual.escopo||"":""); setEquipes(regraAtual?regraAtual.equipes||[]:[]); setFerr(regraAtual&&regraAtual.ferramentas||{}); setPersonalizar(!!(regraAtual&&regraAtual.ferramentas)); },[alvo,quem,modo,regraAtual&&regraAtual.id]);
+  useEffect(()=>{ setOk(""); },[alvo,quem,modo]);
   if(erro&&!est) return <div style={{color:C.hot,fontSize:12.5}}>{erro}</div>;
   if(!est||!cfg) return null;
   const nomeDe=(id)=>(est.pessoas.find(p=>p.id===id)||{}).name||"—";
@@ -22304,50 +22320,13 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
       </div>}
       {modo==="pessoa"&&<React.Fragment>{titulo(3,"Indicadores")}
         <div style={{color:C.sub,fontSize:12.5}}>A participação e o nível de cada pessoa ficam na lista logo abaixo.</div></React.Fragment>}
-      {titulo(modo==="pessoa"?4:3,"O que pode fazer em cada ferramenta")}
+      {titulo(modo==="pessoa"?4:3,"O que pode fazer")}
       {(()=>{
-        const papelAlvo=modo==="pessoa"?((est.pessoas.find(p=>p.id===alvo)||{}).role||"corretor"):({gestor:"adm",corretor:"corretor",atendente:"sdr"}[quem]||"adm");
+        const papelAlvo=modo==="pessoa"?((est.pessoas.find(p=>p.id===alvo)||{}).role||"corretor"):({gestor:"adm",diretor:"adm",responsavel:"adm",corretor:"corretor",atendente:"sdr"}[quem]||"adm");
         const padrao=(cfg.padroes||{})[papelAlvo]||{};
-        const tela=(f)=>!!(padrao[f.id]&&padrao[f.id].consultar)||papelAlvo==="adm";
-        return <React.Fragment>
-        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.ink,cursor:"pointer",marginBottom:8}}>
-          <input type="checkbox" checked={personalizar} disabled={!ehGestor} onChange={e=>{ const on=e.target.checked; setPersonalizar(on); if(on&&!Object.keys(ferr).length) setFerr(JSON.parse(JSON.stringify(padrao))); }}/>
-          Personalizar o que pode fazer <span style={{color:C.faint,fontSize:11.5}}>· desligado = o padrão da função</span></label>
-        <div style={{overflowX:"auto",opacity:personalizar?1:.55}}><table style={{borderCollapse:"collapse",width:"100%",minWidth:520,fontSize:12.5}}>
-        <thead><tr style={{color:"#85937b",textAlign:"left"}}><th style={{padding:"6px 8px",fontWeight:600}}>Ferramenta</th>{["Consultar","Criar","Editar","Excluir","Exportar"].map(a=><th key={a} style={{padding:"6px 8px",fontWeight:600,textAlign:"center"}}>{a}</th>)}</tr></thead>
-        <tbody>{cfg.ferramentas.map(f=>{ const vis=personalizar?ferr:padrao; const semTela=!tela(f);
-          const partes=f.partes||[]; const k=(p)=>`${f.id}.${p.id}`; const aberta=!!abertas[f.id];
-          const comAcao=(a)=>partes.filter(p=>p.acoes.includes(a));
-          // Uma parte: Consultar desmarcado tira o resto; outra ação marcada marca Consultar.
-          const marcarParte=(n,p,a,v)=>{ const c=k(p); n[c]={...(n[c]||{}),[a]:v};
-            if(a==="consultar"&&!v) for(const x of p.acoes) n[c][x]=false;
-            if(a!=="consultar"&&v&&p.acoes.includes("consultar")) n[c].consultar=true; };
-          const travadaParte=(p,a)=>!personalizar||!ehGestor||((semTela||(p.soRestringe&&!(padrao[k(p)]&&padrao[k(p)][a])))&&!(vis[k(p)]&&vis[k(p)][a]));
-          const caixa=(a)=>{ const ps=comAcao(a);
-            if(!ps.length) return <input type="checkbox" disabled={!personalizar||!ehGestor||(semTela&&!(vis[f.id]&&vis[f.id][a]))} aria-label={`${f.nome}: ${a}`} checked={!!(vis[f.id]&&vis[f.id][a])}
-              onChange={e=>{ const v=e.target.checked; setFerr(o=>{ const n={...o,[f.id]:{...(o[f.id]||{}),[a]:v}}; if(a==="consultar"&&!v) for(const x of f.acoes) n[f.id][x]=false; if(a!=="consultar"&&v) n[f.id].consultar=true; return n; }); }}/>;
-            const on=ps.filter(p=>vis[k(p)]&&vis[k(p)][a]).length; const todas=on===ps.length;
-            return <input type="checkbox" ref={el=>{ if(el) el.indeterminate=on>0&&!todas; }} disabled={!personalizar||!ehGestor||(semTela&&!on)} aria-label={`${f.nome}: ${a}`} checked={todas}
-              onChange={()=>{ const v=!todas; setFerr(o=>{ const n={...o};
-                if(a==="consultar"&&!v) for(const p of partes) for(const x of p.acoes) marcarParte(n,p,x,false);
-                else for(const p of ps) if(!v||!travadaParte(p,a)) marcarParte(n,p,a,v);
-                return n; }); }}/>; };
-          return <React.Fragment key={f.id}><tr style={{borderTop:"1px solid #edf1e6"}} title={semTela?"Esta tela não existe no menu desta função; aqui só dá para tirar.":""}>
-          <td style={{padding:"7px 8px",color:semTela?C.faint:C.ink}}>{partes.length
-            ?<button onClick={()=>setAbertas(o=>({...o,[f.id]:!o[f.id]}))} aria-expanded={aberta} style={{border:"none",background:"none",padding:0,cursor:"pointer",color:"inherit",font:"inherit",display:"inline-flex",alignItems:"center",gap:6}}>
-              <span style={{display:"inline-block",transition:"transform .15s",transform:aberta?"rotate(90deg)":"none",color:C.faint,fontSize:10}}>▶</span>{f.nome}
-              <span style={{color:C.faint,fontSize:11}}>{partes.length} partes</span></button>
-            :f.nome}</td>
-          {["consultar","criar","editar","excluir","exportar"].map(a=><td key={a} style={{textAlign:"center",color:C.faint}}>{f.acoes.includes(a)?caixa(a):"—"}</td>)}
-        </tr>
-        {aberta&&partes.map(p=><tr key={k(p)} style={{background:"#fafcf8"}} title={p.soRestringe?"Desmarcar tira a ação; marcar não dá a quem a função não dá.":""}>
-          <td style={{padding:"6px 8px 6px 30px",color:semTela?C.faint:C.sub,fontSize:12}}>{p.nome}</td>
-          {["consultar","criar","editar","excluir","exportar"].map(a=><td key={a} style={{textAlign:"center",color:C.faint}}>{p.acoes.includes(a)
-            ?<input type="checkbox" disabled={travadaParte(p,a)} aria-label={`${f.nome} · ${p.nome}: ${a}`} checked={!!(vis[k(p)]&&vis[k(p)][a])}
-              onChange={e=>{ const v=e.target.checked; setFerr(o=>{ const n={...o}; marcarParte(n,p,a,v); return n; }); }}/>:"—"}</td>)}
-        </tr>)}
-        </React.Fragment>;})}</tbody></table></div>
-        </React.Fragment>;})()}
+        return <FerramentasDaRegra ferramentas={cfg.ferramentas} padrao={padrao} ferr={ferr} setFerr={setFerr}
+          personalizar={personalizar} setPersonalizar={setPersonalizar} ehGestor={ehGestor} isMobile={isMobile} pastilha={pastilha}/>;
+      })()}
       {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:10}}>{erro}</div>}
       {ok&&<div style={{color:C.green,fontSize:12.5,marginTop:10}}>{ok}</div>}
       {ehGestor&&<div style={{display:"flex",gap:8,marginTop:14,flexWrap:"wrap"}}>
@@ -22364,6 +22343,62 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
       </div>)}
     </div>}
   </div>;
+}
+
+/* O QUE CADA PESSOA PODE FAZER (05/12/2026, pedido do Ali: "visualmente mais
+   clean, como a catraca" e "qualquer poder a qualquer tipo de conta"). Um
+   cartão por ferramenta, com o interruptor de liberar; "Ajustar" abre as
+   partes, cada uma com as ações em pastilhas. Não há trava por função: a tela
+   que a função não tem entra no menu de quem recebe (Workspace → NAV). */
+const ACAO_TEXTO={consultar:"Ver",criar:"Criar",editar:"Editar",excluir:"Excluir",exportar:"Exportar"};
+function FerramentasDaRegra({ferramentas,padrao,ferr,setFerr,personalizar,setPersonalizar,ehGestor,isMobile,pastilha}){
+  const [aberta,setAberta]=useState(null);
+  const vis=personalizar?ferr:padrao, mexe=personalizar&&ehGestor;
+  const itens=(f)=>(f.partes&&f.partes.length)?f.partes.map(p=>({chave:`${f.id}.${p.id}`,nome:p.nome,acoes:p.acoes})):[{chave:f.id,nome:f.nome,acoes:f.acoes}];
+  const marcado=(c,a)=>!!(vis[c]&&vis[c][a]);
+  const estado=(f)=>{ const it=itens(f); let on=0,tot=0;
+    for(const x of it) for(const a of x.acoes){ tot++; if(marcado(x.chave,a)) on++; }
+    return on===0?"nada":on===tot?"tudo":"parte"; };
+  // Ver desmarcado tira o resto da parte; outra ação marcada marca Ver.
+  const marcar=(n,x,a,v)=>{ n[x.chave]={...(n[x.chave]||{}),[a]:v};
+    if(a==="consultar"&&!v) for(const y of x.acoes) n[x.chave][y]=false;
+    if(a!=="consultar"&&v&&x.acoes.includes("consultar")) n[x.chave].consultar=true; };
+  const ligar=(f,v)=>setFerr(o=>{ const n={...o}; for(const x of itens(f)) for(const a of x.acoes) n[x.chave]={...(n[x.chave]||{}),[a]:v}; return n; });
+  const resumo={nada:["Sem acesso",C.faint],parte:["Acesso parcial",C.amber],tudo:["Acesso total",C.green]};
+  const chip=(x,a)=>{ const on=marcado(x.chave,a);
+    return <button key={a} disabled={!mexe} aria-pressed={on} aria-label={`${x.nome}: ${ACAO_TEXTO[a]}`}
+      onClick={()=>setFerr(o=>{ const n={...o}; marcar(n,x,a,!on); return n; })}
+      style={{border:`1px solid ${on?C.green:"#dce4db"}`,background:on?C.greenSoft:"#fff",color:on?C.greenDeep:C.sub,borderRadius:999,
+        padding:"4px 10px",fontSize:12,fontWeight:on?700:500,cursor:mexe?"pointer":"default",fontFamily:FONT}}>{ACAO_TEXTO[a]}</button>; };
+  return <React.Fragment>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+      <button disabled={!ehGestor} onClick={()=>setPersonalizar(false)} style={pastilha(!personalizar)}>Padrão da função</button>
+      <button disabled={!ehGestor} onClick={()=>{ setPersonalizar(true); if(!Object.keys(ferr).length) setFerr(JSON.parse(JSON.stringify(padrao))); }} style={pastilha(personalizar)}>Personalizar</button>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(2,minmax(0,1fr))",gap:10,alignItems:"start"}}>
+      {ferramentas.map(f=>{ const e=estado(f), [txt,cor]=resumo[e], comPartes=!!(f.partes&&f.partes.length), abre=aberta===f.id;
+        return <div key={f.id} style={{border:`1px solid ${e==="nada"?"#e3e9df":C.green+"55"}`,background:e==="nada"?"#fff":"#f7fbf4",borderRadius:14,padding:"12px 14px"}}>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{color:C.ink,fontSize:13.5,fontWeight:700,fontFamily:DISPLAY}}>{f.nome}</div>
+              <div style={{color:cor,fontSize:11.5,fontWeight:600,marginTop:2}}>{txt}</div>
+            </div>
+            {comPartes&&<button onClick={()=>setAberta(abre?null:f.id)} aria-expanded={abre}
+              style={{border:"none",background:"none",color:C.greenDeep,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:FONT}}>{abre?"Fechar":"Ajustar"}</button>}
+            <button disabled={!mexe} role="switch" aria-checked={e!=="nada"} aria-label={`Liberar ${f.nome}`} onClick={()=>ligar(f,e==="nada")}
+              style={{border:"none",background:"none",padding:0,cursor:mexe?"pointer":"default",color:e!=="nada"?C.green:C.faint,display:"flex"}}>
+              <Icon n={e!=="nada"?"toggleOn":"toggleOff"} size={30}/></button>
+          </div>
+          {!comPartes&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:10}}>{f.acoes.map(a=>chip(itens(f)[0],a))}</div>}
+          {comPartes&&abre&&<div style={{marginTop:10,borderTop:"1px solid #e6ece2"}}>
+            {itens(f).map(x=><div key={x.chave} style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",padding:"8px 0",borderBottom:"1px solid #eef2ea"}}>
+              <span style={{flex:"1 1 140px",color:C.ink,fontSize:12.5}}>{x.nome}</span>
+              <span style={{display:"flex",gap:5,flexWrap:"wrap"}}>{x.acoes.map(a=>chip(x,a))}</span>
+            </div>)}
+          </div>}
+        </div>; })}
+    </div>
+  </React.Fragment>;
 }
 
 function Equipe({acoes,session,org,isMobile,versao}){
@@ -22918,10 +22953,10 @@ function Configuracoes({acoes,session,isMobile,org,aoMudarMensagens,irPara}){
      passou a ser uma opção dentro dela, não o nome dela. */
   /* No ambiente interno do CETRO o Autoatendimento não existe: o texto da IA
      atende comprador de imóvel. */
-  const abas=[...(session&&podeGerir(session)?[["atendimento","Atendimento"]]:[]),["funis","Funis e etapas"],["mensagens","Mensagens automáticas"],
+  const abas=[...(session&&(podeGerir(session)||liberou("configuracoes.atendimento"))?[["atendimento","Atendimento"]]:[]),["funis","Funis e etapas"],["mensagens","Mensagens automáticas"],
     ...(contaInterna()?[]:[["robo","Autoatendimento"]]),
     ["conexao","Conexão"],
-    ...(session&&podeGerir(session)?[["anuncios","Anúncios do Meta"]]:[]),
+    ...(session&&(podeGerir(session)||liberou("configuracoes.anuncios"))?[["anuncios","Anúncios do Meta"]]:[]),
     ...(session&&session.master?[["ia","Uso da IA"]]:[])]
     .filter(([k])=>veParte({atendimento:"configuracoes.atendimento",funis:"configuracoes.funis",mensagens:"configuracoes.mensagens",robo:"configuracoes.autoatendimento",conexao:"configuracoes.conexao",anuncios:"configuracoes.anuncios"}[k]||""));
   // A aba guardada pode ter sido tirada da pessoa: abre na primeira que ela vê.
