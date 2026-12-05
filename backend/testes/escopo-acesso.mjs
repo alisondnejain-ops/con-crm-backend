@@ -141,10 +141,13 @@ await caso("11. Partes: dentro de Configurações, mensagens sim e conexão não
   r = await A(`/leads/${lead.id}/venda`, { method: "PATCH", body: { valor: 1000, data: "2026-12-01" } }); assert.equal(r.status, 403);
   assert.match(r.body.error, /Registrar venda/);
   r = await A(`/leads/${lead.id}/temperatura`, { method: "PATCH", body: { priority: "QUENTE" } }); assert.notEqual(r.status, 403);
-  // Transferir lead só restringe: marcado para a corretora, a rota da supervisão continua recusando.
+  // Transferir lead liberado (05/12/2026): só o lead que ela enxerga.
   t["funil.repasse"].editar = true;
   await G("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: ana, ferramentas: t } });
-  r = await A("/distribution/transfer", { method: "POST", body: { lead_id: lead.id, user_id: ana } }); assert.equal(r.status, 403);
+  r = await A("/distribution/transfer", { method: "POST", body: { lead_id: lBia, user_id: caio } }); assert.equal(r.status, 403);
+  assert.match(r.body.error, /alcance/);
+  r = await A("/distribution/transfer", { method: "POST", body: { lead_id: lAna, user_id: caio } }); assert.notEqual(r.status, 403, JSON.stringify(r.body));
+  db.prepare("UPDATE leads SET assigned_to=? WHERE id=?").run(ana, lAna);
 });
 await caso("12. Tabela salva antes das partes vale como antes; a tela recebe as partes preenchidas", async () => {
   db.prepare("UPDATE acesso_regras SET ferramentas_json=? WHERE alvo_id=?").run(JSON.stringify({ configuracoes: { consultar: true, editar: true }, funil: { consultar: true, criar: true, editar: true, excluir: false } }), ana);
@@ -154,6 +157,36 @@ await caso("12. Tabela salva antes das partes vale como antes; a tela recebe as 
   assert.equal(f["configuracoes.conexao"].editar, true); assert.equal(f["funil.apagar"].excluir, true, "apagar mensagem herda o editar do funil");
   r = await A("/estrutura/meu-alcance"); assert.equal(r.body.ferramentas["configuracoes.conexao"], undefined, "a conferência lê como foi salvo");
   r = await A("/config/mensagens", { method: "POST", body: { titulo: "Oi2", texto: "Olá" } }); assert.notEqual(r.status, 403);
+});
+const B0 = cli(await login("b@s.com"));
+await caso("13. Qualquer poder a qualquer função: corretora com Marketing, Configurações e Catraca", async () => {
+  const t = JSON.parse(JSON.stringify((await G("/estrutura/permissoes")).body.padroes.corretor));
+  // Sem nada marcado, as rotas da supervisão continuam fechadas mesmo com a tabela salva.
+  await G("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: ana, ferramentas: t } });
+  for (const p of ["/marketing", "/config/conexao", "/pipelines/entrada", "/leads/queue", "/leads/importacoes", "/estrutura", "/auth/users"])
+    assert.equal((await A(p)).status, 403, p);
+  t["marketing.fluxos"] = { consultar: true, criar: true, editar: true, excluir: true };
+  t["configuracoes.conexao"] = { consultar: true, editar: false };
+  t["configuracoes.funis"] = { consultar: true, editar: true };
+  t["catracas.config"] = { consultar: true, criar: false, editar: true };
+  t["equipe.estrutura"] = { consultar: true, criar: false, editar: false, excluir: false };
+  r = await G("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: ana, ferramentas: t } }); assert.equal(r.status, 200);
+  (await import("../src/services/recursos.js")).definirPeloMaster(org, "marketing", "liberado", ges);
+  r = await A("/marketing/fluxos"); assert.ok(r.status === 200 || !/Sem permiss/.test(r.body.error || ""), JSON.stringify(r.body));
+  r = await B0("/marketing/fluxos"); assert.equal(r.status, 403);
+  r = await A("/marketing/campanhas"); assert.equal(r.status, 403); assert.match(r.body.error, /Disparos/);
+  assert.equal((await A("/config/conexao")).status, 200, "a leitura liberada abre a tela");
+  assert.equal((await A("/config/conexao/credenciais", { method: "POST", body: {} })).status, 403);
+  assert.equal((await A("/pipelines/entrada")).status, 200);
+  assert.equal((await A("/leads/queue")).status, 200);
+  assert.equal((await A("/auth/users")).status, 200, "a catraca mostra as pessoas");
+  assert.equal((await A("/estrutura")).status, 200);
+  assert.equal((await A("/leads/importacoes")).status, 403, "o funil não libera a Base de leads");
+  r = await A("/distribution/availability", { method: "POST", body: { user_id: bia, available: false } }); assert.notEqual(r.status, 403);
+  // Outra corretora, sem regra, continua sem nada disso.
+  const B = cli(await login("b@s.com"));
+  for (const p of ["/marketing/fluxos", "/config/conexao", "/leads/queue", "/auth/users"]) assert.equal((await B(p)).status, 403, p);
+  r = await B("/distribution/availability", { method: "POST", body: { user_id: caio, available: false } }); assert.equal(r.status, 403);
 });
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — permissões por escopo.");
 process.exit(falhas ? 1 : 0);

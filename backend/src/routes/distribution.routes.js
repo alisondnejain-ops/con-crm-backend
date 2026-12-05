@@ -7,7 +7,8 @@ import { filaDoLead, filaDaCatraca, pegarProximoDoLead, marcarQueRecebeuNoLead, 
 import { relatorioDasCatracas, relatorioDaCatraca } from "../services/relatorio-catracas.js";
 import db from "../db.js";
 import { vezDasAtendentes } from "../services/catraca.js";
-import { authRequired, roles, semMaster, rolesOuPermissao, soDiretoria } from "../auth.js";
+import { authRequired, roles, semMaster, rolesOuPermissao, soDiretoria, supervisiona, podeVerLead } from "../auth.js";
+import { tabelaLibera } from "../services/acesso.js";
 import { avisar, configurado as pushConfigurado, inscricoesDe } from "../services/push.js";
 import { trocarResponsavel } from "../services/movimento.js";
 import { aplicarCorte, registrar, historico, resumoDoDia, expedienteDa,
@@ -66,7 +67,7 @@ r.get("/atendentes", roles("adm"), (req, res) => {
 r.post("/availability", (req, res) => {
   const { user_id, available } = req.body || {};
   const target = user_id || req.user.id;
-  if (target !== req.user.id && !["sdr", "adm"].includes(req.user.role))
+  if (target !== req.user.id && !["sdr", "adm"].includes(req.user.role) && !tabelaLibera(req.user, "catracas.config", "editar"))
     return res.status(403).json({ error: "Só a SDR/ADM altera a disponibilidade de outros" });
 
   const alvo = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(target, req.user.org_id);
@@ -181,7 +182,18 @@ r.get("/disponibilidade/historico", (req, res) => {
 });
 
 // Catraca manual: transfere um lead da fila para um atendente específico (disponível).
-r.post("/transfer", roles("sdr", "adm"), (req, res) => {
+/* Quem a gestão liberou para transferir (tabela de Permissões) sem ser da
+   supervisão só mexe no lead que ele mesmo enxerga: o próprio, ou os da equipe
+   quando o escopo dele é maior. A supervisão continua como sempre. */
+const leadAlcancavel = (req, res, next) => {
+  if (supervisiona(req.user)) return next();
+  const lead = db.prepare("SELECT * FROM leads WHERE id = ? AND org_id = ?").get((req.body || {}).lead_id, req.user.org_id);
+  if (!lead) return res.status(404).json({ error: "Lead não encontrado" });
+  if (!podeVerLead(req.user, lead)) return res.status(403).json({ error: "Este lead não está no seu alcance." });
+  next();
+};
+
+r.post("/transfer", roles("sdr", "adm"), leadAlcancavel, (req, res) => {
   const { lead_id, user_id } = req.body || {};
   const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(user_id, req.user.org_id);
   if (!u) return res.status(404).json({ error: "Atendente não encontrado" });
@@ -252,7 +264,7 @@ r.delete("/catracas/:id", roles("adm"), soDiretoria, (req, res) => {
   catch (e) { erroCatraca(res, e); }
 });
 // A catraca de UM lead — quem repassa decide (atendente ou gestor).
-r.post("/catraca-do-lead", roles("sdr", "adm"), (req, res) => {
+r.post("/catraca-do-lead", roles("sdr", "adm"), leadAlcancavel, (req, res) => {
   try {
     const { lead_id, catraca_id } = req.body || {};
     res.json({ ok: true, catraca_id: definirCatracaDoLead(req.user.org_id, lead_id, catraca_id || null) });
@@ -260,7 +272,7 @@ r.post("/catraca-do-lead", roles("sdr", "adm"), (req, res) => {
 });
 
 // Catraca automática (rodízio): entrega ao próximo CORRETOR disponível.
-r.post("/next", roles("sdr", "adm"), (req, res) => {
+r.post("/next", roles("sdr", "adm"), leadAlcancavel, (req, res) => {
   const { lead_id } = req.body || {};
   /* A atendente saiu desta fila (25/08/2026). Ela sorteava entre corretores E
      atendentes, enquanto o repasse da ficha sorteava só entre corretores — e
@@ -316,7 +328,7 @@ r.post("/handoff", rolesOuPermissao("repassar_leads", "sdr", "adm"), (req, res) 
 // A ADM assume a negociação: o lead passa a ser dela e sai da lista do corretor.
 // Sem checagem de disponibilidade — a ADM não entra no rodízio da catraca, ela
 // intervém quando quer (atendimento travado, cliente importante, corretor ausente).
-r.post("/assumir", roles("adm", "sdr"), (req, res) => {
+r.post("/assumir", roles("adm", "sdr"), leadAlcancavel, (req, res) => {
   const { lead_id } = req.body || {};
   const lead = db.prepare("SELECT * FROM leads WHERE id = ? AND org_id = ?").get(lead_id, req.user.org_id);
   if (!lead) return res.status(404).json({ error: "Lead não encontrado" });
@@ -331,7 +343,7 @@ r.post("/assumir", roles("adm", "sdr"), (req, res) => {
 
 // Devolve o lead: para um corretor específico, ou de volta à fila da catraca
 // (sem user_id). Contrapartida do "assumir" — a ADM não fica com o lead preso.
-r.post("/devolver", roles("adm", "sdr"), (req, res) => {
+r.post("/devolver", roles("adm", "sdr"), leadAlcancavel, (req, res) => {
   const { lead_id, user_id } = req.body || {};
   const lead = db.prepare("SELECT * FROM leads WHERE id = ? AND org_id = ?").get(lead_id, req.user.org_id);
   if (!lead) return res.status(404).json({ error: "Lead não encontrado" });

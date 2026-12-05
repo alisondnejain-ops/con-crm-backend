@@ -43,9 +43,10 @@ export const FERRAMENTAS = [
   { id: "painel", nome: "Painel e indicadores", acoes: ["consultar"] },
   { id: "relatorios", nome: "Relatórios e Score", acoes: ["consultar", "exportar"] },
   { id: "funil", nome: "Funil e ficha", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
-    { id: "leads", nome: "Leads, conversa e ficha", acoes: ["consultar", "criar", "editar"] },
+    // Toda função já tem: marcar não libera as rotas da supervisão que moram em /leads.
+    { id: "leads", nome: "Leads, conversa e ficha", acoes: ["consultar", "criar", "editar"], soRestringe: true },
     { id: "etapa", nome: "Mover etapa e funil", acoes: ["editar"] },
-    { id: "repasse", nome: "Transferir lead", acoes: ["editar"], soRestringe: true },
+    { id: "repasse", nome: "Transferir lead", acoes: ["editar"] },
     { id: "venda", nome: "Registrar venda", acoes: ["editar"] },
     { id: "dados", nome: "Temperatura, tags e observações", acoes: ["editar"] },
     { id: "apagar", nome: "Apagar mensagem", acoes: ["excluir"], herda: { excluir: "editar" } },
@@ -357,6 +358,11 @@ function parteDaRota(M, c) {
   if ((/^\/leads\/[^/]+$/.test(c) && M === "DELETE") || /^\/leads\/[^/]+\/lgpd\/anonimizar$/.test(c)) return ["funil.excluir", "excluir"];
   if (["/distribution/transfer", "/distribution/next", "/distribution/handoff", "/distribution/assumir", "/distribution/devolver", "/distribution/catraca-do-lead"].includes(c) && !G)
     return ["funil.repasse", "editar"];
+  // A fila sem dono é da Catraca, não do funil de cada um.
+  if (c === "/leads/queue") return ["catracas.config", "consultar"];
+  if (pre("/leads/importacoes") || pre("/leads/grupos-antigos")) return ["base.importar", "editar"];
+  if (c === "/leads/reanalise") return ["base.arrumar", G ? "consultar" : "editar"];
+  if (/^\/leads\/[^/]+\/lgpd$/.test(c)) return ["funil.excluir", "excluir"];
   if (pre("/leads") || pre("/tarefas")) return ["funil.leads", G ? "consultar" : (c === "/leads" && M === "POST") ? "criar" : "editar"];
   if (c === "/distribution/catracas/relatorio" || /^\/distribution\/catracas\/[^/]+\/relatorio$/.test(c)) return ["catracas.relatorio", "consultar"];
   if (/^\/distribution\/catracas\/[^/]+$/.test(c) && M === "DELETE") return ["catracas.excluir", "excluir"];
@@ -398,7 +404,7 @@ export function ferramentaDaRota(metodo, caminho) {
   const M = String(metodo || "GET").toUpperCase(), c = String(caminho || "").split("?")[0].replace(/\/+$/, "") || "/";
   const antiga = ferramentaAntiga(M, c);
   const p = parteDaRota(M, c);
-  if (!antiga && !(p && p[1])) return null;
+  if (!antiga && !p) return null;
   return { id: antiga ? antiga.id : null, acao: antiga ? antiga.acao : null, parte: p ? p[0] : null, acaoParte: p ? p[1] : null };
 }
 
@@ -421,8 +427,20 @@ export function conferirFerramenta(user, metodo, caminho) {
     const ok = !!tab[f.parte][f.acaoParte];
     return { permitido: ok, liberado: ok && !p.soRestringe, nome: `${p.ferramenta.nome} → ${p.nome}`, acao: f.acaoParte };
   }
+  /* Leitura que a parte não confere (a tela de Configurações, a lista da
+     Equipe): nunca recusa, mas libera quem a gestão marcou em "Consultar" —
+     senão a tela liberada abriria vazia. */
+  if (f.parte && !f.acaoParte && tab[f.parte] && tab[f.parte].consultar)
+    return { permitido: true, liberado: !PARTES.get(f.parte).soRestringe };
   if (!f.id) return { permitido: true, liberado: false };
   const ok = !!(tab[f.id] && tab[f.id][f.acao]);
   const nome = (FERRAMENTAS.find(x => x.id === f.id) || {}).nome || f.id;
   return { permitido: ok, liberado: ok, nome, acao: f.acao };
+}
+
+/* A tabela salva marca esta ação desta parte? (para as rotas que decidem pelo
+   corpo do pedido, como mudar a disponibilidade de outra pessoa). */
+export function tabelaLibera(user, chave, acao) {
+  const t = ferramentasDe(user);
+  return !!(t && t[chave] && t[chave][acao] === true);
 }

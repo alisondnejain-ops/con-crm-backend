@@ -14,7 +14,7 @@
 import { Router } from "express";
 import db from "../db.js";
 import { tirarExigencia } from "../services/etapas.js";
-import { authRequired, supervisiona, semMaster, soDiretoria } from "../auth.js";
+import { authRequired, supervisiona, supervisionaOuLiberado, semMaster, soDiretoria } from "../auth.js";
 import {
   listarPipelines, pipelinePorId, criarPipeline, editarPipeline, duplicarPipeline, apagarPipeline,
   etapasDoPipeline, etapaPorId, criarEtapa, editarEtapa, reordenarEtapas, apagarEtapa,
@@ -27,7 +27,7 @@ import { lerDocx, lerXlsx, lerCSV } from "../services/xlsx.js";
 const r = Router();
 r.use(authRequired);
 
-const soGestao = (req, res, next) => supervisiona(req.user)
+const soGestao = (req, res, next) => supervisionaOuLiberado(req)
   ? next()
   : res.status(403).json({ error: "Só a gestão configura os funis." });
 
