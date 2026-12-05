@@ -50,8 +50,29 @@ export function tarefasParaAvisar(orgId, agora = Date.now()) {
     .all(orgId, agora, agora - JANELA_TAREFA);
 }
 
+/* 3. LEMBRETE ANTES DA TAREFA (tarefas.lembrar_min): chegou a hora do
+   lembrete e a tarefa ainda não aconteceu nem foi feita. Uma vez só; mudar a
+   hora ou o lembrete rearma (rota PATCH). */
+export function lembretesParaAvisar(orgId, agora = Date.now()) {
+  return db.prepare(`SELECT t.id, t.titulo, t.user_id, t.lead_id, t.quando, t.lembrar_min, l.name lead_nome, p.titulo produto
+    FROM tarefas t JOIN users u ON u.id = t.user_id LEFT JOIN leads l ON l.id = t.lead_id
+    LEFT JOIN produtos p ON p.id = t.produto_id AND p.org_id = t.org_id
+    WHERE t.org_id = ? AND t.feito_em IS NULL AND t.lembrete_enviado_em IS NULL AND t.lembrar_min > 0
+      AND t.quando > ? AND t.quando - t.lembrar_min * 60000 <= ?
+      AND u.status = 'ativo' AND COALESCE(u.master, 0) = 0`).all(orgId, agora, agora);
+}
+const hora = (t) => new Date(t).toLocaleString("pt-BR", { timeZone: "America/Recife", hour: "2-digit", minute: "2-digit" });
+const antes = (m) => m >= 1440 ? "amanhã" : m >= 60 ? `em ${m / 60} h` : `em ${m} min`;
+
 export function avisarVencimentos(orgId, agora = Date.now()) {
-  const feitos = { prazos: 0, tarefas: 0 };
+  const feitos = { prazos: 0, tarefas: 0, lembretes: 0 };
+  for (const t of lembretesParaAvisar(orgId, agora)) {
+    db.prepare("UPDATE tarefas SET lembrete_enviado_em = ? WHERE id = ?").run(agora, t.id);
+    avisar(t.user_id, { titulo: `Lembrete: ${antes(t.lembrar_min)}, às ${hora(t.quando)}`,
+      corpo: `${t.lead_nome ? t.lead_nome + ": " : ""}${t.titulo}${t.produto && !String(t.titulo).includes(t.produto) ? " · " + t.produto : ""}`,
+      leadId: t.lead_id || undefined }).catch(() => {});
+    feitos.lembretes++;
+  }
   for (const l of prazosParaAvisar(orgId, agora)) {
     db.prepare("UPDATE leads SET prazo_avisado_em = ? WHERE id = ?").run(agora, l.id);
     avisar(l.assigned_to, { titulo: "Prazo da etapa vencido", corpo: `${l.name}: o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }).catch(() => {});

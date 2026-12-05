@@ -40,11 +40,26 @@ rt.use(authRequired);
 
 const doLead = (id) => db.prepare("SELECT * FROM leads WHERE id = ?").get(id);
 
+/* LEMBRETE ANTES DA TAREFA (05/12/2026, pedido do Ali: "etapa Agendamento,
+   alerta 1 hora antes da visita"). Escolha da tarefa > padrão da etapa em que
+   o lead está > visita e videochamada com 1 hora. 0 = sem lembrete. */
+export const LEMBRETES = [0, 15, 30, 60, 120, 1440];
+function lembreteDe(body, lead, tipo) {
+  if (body?.lembrar_min !== undefined && body?.lembrar_min !== null && body?.lembrar_min !== "") {
+    const n = Number(body.lembrar_min);
+    if (!LEMBRETES.includes(n)) return { erro: "Escolha quando lembrar." };
+    return { valor: n || null };
+  }
+  const daEtapa = lead.stage_id ? db.prepare("SELECT lembrete_min FROM pipeline_stages WHERE id = ?").get(lead.stage_id)?.lembrete_min : null;
+  if (daEtapa) return { valor: daEtapa };
+  return { valor: tipo ? 60 : null };
+}
+
 export const listar = (leadId) => db.prepare(`
   SELECT t.id, t.titulo, t.quando, t.feito_em, t.user_id, u.name AS de_quem,
     t.google_event_id IS NOT NULL AS na_agenda, t.google_meet AS meet, t.google_erro AS agenda_erro,
     t.cadencia_passo_id IS NOT NULL AS da_cadencia, t.criterio, t.instrucao, t.concluida_por, t.evidencia,
-    t.tipo, t.produto_id, p.titulo AS produto_titulo
+    t.tipo, t.produto_id, p.titulo AS produto_titulo, t.lembrar_min
   FROM tarefas t LEFT JOIN users u ON u.id = t.user_id
   LEFT JOIN produtos p ON p.id = t.produto_id AND p.org_id = t.org_id
   WHERE t.lead_id = ? ORDER BY t.feito_em IS NOT NULL, t.quando ASC`).all(leadId);
@@ -85,9 +100,11 @@ r.post("/:id/tarefas", async (req, res) => {
     if (!p) return res.status(400).json({ error: "Imóvel não encontrado nesta conta." });
     produto = p.id;
   }
+  const lembrete = lembreteDe(req.body, lead, tipo);
+  if (lembrete.erro) return res.status(400).json({ error: lembrete.erro });
   const id = "tf_" + randomUUID();
-  db.prepare(`INSERT INTO tarefas (id,org_id,lead_id,user_id,criado_por,titulo,quando,tipo,produto_id,created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(id, lead.org_id, lead.id, dono, req.user.id, titulo, quando, tipo, produto, Date.now());
+  db.prepare(`INSERT INTO tarefas (id,org_id,lead_id,user_id,criado_por,titulo,quando,tipo,produto_id,created_at,lembrar_min)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, lead.org_id, lead.id, dono, req.user.id, titulo, quando, tipo, produto, Date.now(), lembrete.valor);
   /* Com o Google ligado por quem é a tarefa, ela vira evento na agenda dele
      (e, se pedido, com link do Meet). Nunca impede a tarefa de existir. */
   const agenda = await eventoDaTarefa(id, { meet: !!req.body?.meet });
@@ -118,7 +135,12 @@ rt.patch("/:id", (req, res) => {
   if (req.body?.quando !== undefined) {
     const quando = new Date(req.body.quando).getTime();
     if (!isFinite(quando)) return res.status(400).json({ error: "Data inválida." });
-    campos.push("quando = ?"); valores.push(quando);
+    campos.push("quando = ?", "lembrete_enviado_em = NULL", "vencida_avisada_em = NULL"); valores.push(quando);
+  }
+  if (req.body?.lembrar_min !== undefined) {
+    const n = Number(req.body.lembrar_min || 0);
+    if (!LEMBRETES.includes(n)) return res.status(400).json({ error: "Escolha quando lembrar." });
+    campos.push("lembrar_min = ?", "lembrete_enviado_em = NULL"); valores.push(n || null);
   }
   if (!campos.length) return res.status(400).json({ error: "Nada para mudar." });
 

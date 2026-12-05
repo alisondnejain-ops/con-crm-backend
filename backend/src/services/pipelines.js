@@ -66,6 +66,8 @@ export const formatarEtapa = (e) => e && ({
   marco: e.marco || null,
   // Avisar o dono do lead quando o prazo da etapa vencer (services/avisos-vencimento.js).
   avisar_vencido: !!e.avisar_vencido,
+  // Lembrete padrão das tarefas criadas com o lead nesta etapa (minutos antes).
+  lembrete_min: e.lembrete_min || null,
 });
 
 export const formatarPipeline = (p) => p && ({
@@ -360,6 +362,9 @@ export function editarEtapa(orgId, id, dados) {
 
   /* O que acontece quando o prazo desta etapa vence (30/10/2026). Vazio =
      segue o padrão da conta, em Configurações → Atendimento. */
+  if (dados.lembrete_min !== undefined && dados.lembrete_min !== null && dados.lembrete_min !== ""
+    && ![0, 15, 30, 60, 120, 1440].includes(Number(dados.lembrete_min)))
+    return { erro: "Escolha quando lembrar." };
   let prazoAcao = atual.prazo_acao || null;
   if (dados.prazo_acao !== undefined) {
     prazoAcao = dados.prazo_acao === null || dados.prazo_acao === "" ? null : String(dados.prazo_acao);
@@ -393,6 +398,7 @@ export function editarEtapa(orgId, id, dados) {
     db.prepare("UPDATE pipeline_stages SET entrada_comercial = ? WHERE id = ?").run(entrada ? 1 : 0, id);
     db.prepare("UPDATE pipeline_stages SET prazo_acao = ? WHERE id = ?").run(prazoAcao, id);
     db.prepare("UPDATE pipeline_stages SET marco = ? WHERE id = ?").run(marco, id);
+    if (dados.lembrete_min !== undefined) db.prepare("UPDATE pipeline_stages SET lembrete_min = ? WHERE id = ?").run(Number(dados.lembrete_min) || null, id);
     if (dados.avisar_vencido !== undefined) db.prepare("UPDATE pipeline_stages SET avisar_vencido = ? WHERE id = ?").run(dados.avisar_vencido ? 1 : null, id);
     if (entrada && !atual.entrada_comercial) soUmaEntrada(atual.pipeline_id, id);
     db.prepare(`UPDATE pipeline_stages SET name = ?, ordem = ?, color = ?, status_type = ?, is_active = ?,

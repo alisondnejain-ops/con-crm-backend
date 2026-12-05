@@ -72,4 +72,28 @@ f = A.avisarVencimentos(org, agora);
 assert.equal(f.tarefas, 1, "só a que acabou de vencer");
 assert.equal(A.avisarVencimentos(org, agora + 60000).tarefas, 0, "uma vez só");
 
+console.log("7. Lembrete: visita nasce com 1 h; etapa com padrão vale; escolha da tarefa vale mais; 'sem lembrete' não avisa");
+const nova = async (corpo) => { const rr = await req(tM, "POST", `/leads/${venc}/tarefas`, corpo); assert.equal(rr.status, 200, await rr.clone().text());
+  return (await rr.json()).tarefas.find(t => t.titulo === corpo.titulo); };
+const daqui = (min) => new Date(Date.now() + min * 60000).toISOString();
+const vis = await nova({ titulo: "Visita A", quando: daqui(90), tipo: "visita" });
+assert.equal(vis.lembrar_min, 60, "visita: 1 h por padrão");
+const comum = await nova({ titulo: "Ligar B", quando: daqui(90) });
+assert.equal(comum.lembrar_min, null, "tarefa comum sem padrão: sem lembrete");
+assert.equal((await req(tG, "PATCH", "/pipelines/etapas/" + etapa, { lembrete_min: 30 })).status, 200);
+const daEtapa = await nova({ titulo: "Ligar C", quando: daqui(90) });
+assert.equal(daEtapa.lembrar_min, 30, "padrão da etapa");
+const escolhida = await nova({ titulo: "Visita D", quando: daqui(90), tipo: "visita", lembrar_min: 0 });
+assert.equal(escolhida.lembrar_min, null, "escolheu sem lembrete");
+assert.equal((await req(tM, "POST", `/leads/${venc}/tarefas`, { titulo: "X", quando: daqui(90), lembrar_min: 7 })).status, 400);
+const t0 = Date.now();
+assert.equal(A.avisarVencimentos(org, t0).lembretes, 0, "faltam 90 min: nada ainda");
+assert.equal(A.avisarVencimentos(org, t0 + 31 * 60000).lembretes, 1, "aos 59 min: a visita (1 h)");
+assert.equal(A.avisarVencimentos(org, t0 + 61 * 60000).lembretes, 1, "aos 29 min: a da etapa (30 min)");
+assert.equal(A.avisarVencimentos(org, t0 + 62 * 60000).lembretes, 0, "uma vez só");
+// Mudar a hora rearma.
+const rr = await req(tM, "PATCH", "/tarefas/" + vis.id, { quando: daqui(200) });
+{ assert.equal(rr.status, 200);
+  assert.equal(A.avisarVencimentos(org, t0 + 145 * 60000).lembretes, 1, "hora nova: avisa de novo"); }
+
 console.log("\nTudo certo ✅"); process.exit(0);
