@@ -87,7 +87,28 @@ await caso("8. Catraca: o gerente vê só o time dele e não monta catraca", asy
   r = await D("/distribution/catracas/principal/relatorio?periodo=tudo");
   assert.ok(r.body.por_corretor.some(x => x.chave === caio));
 });
-await caso("9. Sem diretor na conta, o gestor volta a ver tudo", async () => {
+await caso("9. Rodízio: o próximo da vez do gerente é sempre da gerência dele", async () => {
+  // Na roda da casa, depois da Ana vem o Caio (outra gerência).
+  db.prepare("UPDATE orgs SET rodizio_ultimo=? WHERE id=?").run(ana, org);
+  const dispo = () => db.prepare("UPDATE users SET available=1 WHERE id IN (?,?)").run(ana, caio);
+  dispo();
+  r = await D("/distribution/rodizio"); assert.equal(r.body.proximo.id, caio, "para a diretoria, a vez da casa");
+  r = await GA("/distribution/rodizio"); assert.equal(r.body.proximo.id, ana);
+  assert.ok(!r.body.fila.some(u => u.id === caio));
+  const meu = lead("Do gerente", gerA);
+  r = await GA("/distribution/handoff", { method: "POST", body: { lead_id: meu } });
+  assert.equal(r.status, 200); assert.equal(r.body.assigned_to, ana);
+  const outro = lead("Outro do gerente", gerA);
+  assert.equal((await GA("/distribution/handoff", { method: "POST", body: { lead_id: outro, user_id: caio } })).status, 403);
+  assert.equal((await GA("/distribution/transfer", { method: "POST", body: { lead_id: outro, user_id: caio } })).status, 403);
+  db.prepare("UPDATE users SET available=0 WHERE id=?").run(ana);
+  r = await GA("/distribution/next", { method: "POST", body: { lead_id: outro } });
+  assert.equal(r.status, 409); assert.match(r.body.error, /sua gerência/);
+  db.prepare("UPDATE users SET available=1 WHERE id=?").run(ana);
+  r = await GA("/leads/queue"); assert.ok(!r.body.some(l => l.id === lFila), "a fila da casa não aparece para o gerente");
+  r = await D("/leads/queue"); assert.ok(r.body.some(l => l.id === lFila));
+});
+await caso("10. Sem diretor na conta, o gestor volta a ver tudo", async () => {
   db.prepare("UPDATE users SET cargo=NULL WHERE email='d@m.com'").run(); limparCache();
   r = await GA("/painel/metas"); assert.ok(r.body.operacao); assert.equal(r.body.corretores.length, 2);
   r = await GA("/leads"); assert.ok(r.body.some(l => l.id === lCaio));

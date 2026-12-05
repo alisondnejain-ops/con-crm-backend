@@ -72,16 +72,20 @@ export function ordemDaVez(roda, ultimoId) {
    receber. Quem não se prontificou aparece na lista sem número — some da
    fila, mas não some da tela, senão o gestor não entende por que a equipe tem
    seis corretores e a catraca mostra dois. */
-export function filaDaVez(orgId) {
+export function filaDaVez(orgId, soDe = null) {
   const org = db.prepare("SELECT rodizio_ultimo FROM orgs WHERE id = ?").get(orgId) || {};
-  return montarFila(rodaDeCorretores(orgId), org.rodizio_ultimo);
+  return montarFila(rodaDeCorretores(orgId), org.rodizio_ultimo, soDe);
 }
 
 /* A conta da fila, separada de QUAL roda e de QUAL memória — é a mesma para a
    catraca principal e para as catracas de produto (services/catracas.js). Se
    fossem duas, a regra de "quem entra ou sai da disponibilidade não desloca
    ninguém" valeria numa e não na outra. */
-export function montarFila(roda, ultimoId) {
+/* `soDe` (o gerente, services/acesso.js): a vez é a da roda inteira — a
+   memória de quem recebeu por último continua a da casa —, mas só entram as
+   pessoas da gerência dele. */
+export function montarFila(rodaToda, ultimoId, soDe = null) {
+  const roda = soDe ? rodaToda.filter(u => soDe.has(u.id)) : rodaToda;
   const disponiveis = roda.filter(u => u.available);
   if (!disponiveis.length) {
     return { proximo: null, fila: roda.map(u => ({ id: u.id, name: u.name, avatar_url: u.avatar_url || null,
@@ -92,7 +96,7 @@ export function montarFila(roda, ultimoId) {
      Procuramos a posição dele na RODA (não na fila de disponíveis) e seguimos
      dali — assim a vez continua de onde parou mesmo com gente entrando e
      saindo. Sem registro nenhum, começa do primeiro. */
-  const ordenada = ordemDaVez(roda, ultimoId).filter(u => u.available);
+  const ordenada = ordemDaVez(rodaToda, ultimoId).filter(u => u.available && (!soDe || soDe.has(u.id)));
 
   const posicoes = new Map(ordenada.map((u, i) => [u.id, i + 1]));
   return {
@@ -109,8 +113,8 @@ export function montarFila(roda, ultimoId) {
 /* Entrega ao próximo e move a vez. Devolve null quando não há ninguém
    disponível — quem chama decide o que dizer, porque a frase muda conforme a
    tela. */
-export function pegarProximo(orgId) {
-  const { proximo } = filaDaVez(orgId);
+export function pegarProximo(orgId, soDe = null) {
+  const { proximo } = filaDaVez(orgId, soDe);
   if (!proximo) return null;
   db.prepare("UPDATE orgs SET rodizio_ultimo = ? WHERE id = ?").run(proximo.id, orgId);
   return proximo.id;

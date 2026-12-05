@@ -196,10 +196,15 @@ const leadAlcancavel = (req, res, next) => {
   next();
 };
 
+// O gerente (services/acesso.js): a vez e o repasse só com a gerência dele.
+const soDaGerencia = (req) => { const a = alcanceDe(req.user); return a.gerente ? a.ids : null; };
+
 r.post("/transfer", roles("sdr", "adm"), leadAlcancavel, (req, res) => {
   const { lead_id, user_id } = req.body || {};
   const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(user_id, req.user.org_id);
   if (!u) return res.status(404).json({ error: "Atendente não encontrado" });
+  const gerencia = soDaGerencia(req);
+  if (gerencia && !gerencia.has(u.id)) return res.status(403).json({ error: "Essa pessoa é de outra gerência." });
   if (!u.available) return res.status(409).json({ error: "Atendente indisponível — não entra na catraca" });
   const t = repassar(lead_id, req.user.org_id, user_id, req.user.id);
   if (t.erro) return res.status(404).json({ error: t.erro });
@@ -228,14 +233,14 @@ r.get("/rodizio", rolesOuPermissao("repassar_leads", "sdr", "adm"), (req, res) =
   const orgId = req.user.org_id;
   if (req.query.lead_id) {
     const lead = db.prepare("SELECT id, catraca_id FROM leads WHERE id = ? AND org_id = ?").get(String(req.query.lead_id), orgId);
-    return res.json(filaDoLead(orgId, lead));
+    return res.json(filaDoLead(orgId, lead, soDaGerencia(req)));
   }
   if (req.query.catraca) {
-    const f = filaDaCatraca(orgId, req.query.catraca);
+    const f = filaDaCatraca(orgId, req.query.catraca, soDaGerencia(req));
     if (!f) return res.status(404).json({ error: "Catraca não encontrada ou desativada." });
     return res.json(f);
   }
-  res.json({ ...filaDaVez(orgId), catraca: null });
+  res.json({ ...filaDaVez(orgId, soDaGerencia(req)), catraca: null });
 });
 
 /* ===== CATRACAS POR PRODUTO (services/catracas.js) =====
@@ -247,19 +252,14 @@ const erroCatraca = (res, e) => e instanceof ErroCatraca
 /* O GERENTE (services/acesso.js → gerente) vê as catracas só com os
    corretores do time dele; montar e mudar a catraca, que reparte a operação
    inteira, fica com a diretoria. */
-function recortarFila(f, ids) {
-  if (!f) return f;
-  const fila = (f.fila || []).filter(u => ids.has(u.id));
-  return { ...f, fila, disponiveis: fila.filter(u => u.disponivel).length,
-    proximo: f.proximo && ids.has(f.proximo.id) ? f.proximo : null };
-}
 const naoGerente = (req, res, next) => alcanceDe(req.user).gerente
   ? res.status(403).json({ error: "A catraca reparte os leads da operação inteira: montar e mudar é com a diretoria." }) : next();
 r.get("/catracas", roles("sdr", "adm"), (req, res) => {
   const d = listarCatracas(req.user.org_id), a = alcanceDe(req.user);
   if (!a.gerente) return res.json(d);
-  res.json({ ...d, so_leitura: true, principal: recortarFila(d.principal, a.ids),
-    catracas: d.catracas.map(c => ({ ...c, membros: c.membros.filter(id => a.ids.has(id)), fila: recortarFila(c.fila, a.ids) })) });
+  res.json({ ...d, so_leitura: true, principal: { ...filaDaVez(req.user.org_id, a.ids), catraca: null },
+    catracas: d.catracas.map(c => ({ ...c, membros: c.membros.filter(id => a.ids.has(id)),
+      fila: c.fila ? (filaDaCatraca(req.user.org_id, c.id, a.ids) || c.fila) : null })) });
 });
 /* O relatório das catracas (12/10/2026): a comparação de todas, inclusive as
    desativadas, e cada uma por dentro. Registrado antes de qualquer
@@ -301,9 +301,9 @@ r.post("/next", roles("sdr", "adm"), leadAlcancavel, (req, res) => {
   const lead = db.prepare("SELECT * FROM leads WHERE id = ? AND org_id = ?").get(lead_id, req.user.org_id);
   if (!lead) return res.status(404).json({ error: "Lead não encontrado" });
   // A catraca do produto do lead, ou a principal (services/catracas.js).
-  const vez = pegarProximoDoLead(req.user.org_id, lead);
+  const vez = pegarProximoDoLead(req.user.org_id, lead, soDaGerencia(req));
   const chosen = vez.userId;
-  if (!chosen) return res.status(409).json({ error: "Nenhum corretor disponível na catraca" });
+  if (!chosen) return res.status(409).json({ error: soDaGerencia(req) ? "Nenhum corretor da sua gerência disponível" : "Nenhum corretor disponível na catraca" });
   const t = repassar(lead_id, req.user.org_id, chosen, req.user.id);
   if (t.erro) return res.status(404).json({ error: t.erro });
   res.json({ ok: true, assigned_to: chosen, funil: t.funil, catraca: vez.catraca, reserva: vez.reserva, catraca_do_lead: vez.catraca_do_lead || null,
@@ -326,12 +326,13 @@ r.post("/handoff", rolesOuPermissao("repassar_leads", "sdr", "adm"), (req, res) 
   if (chosen) {
     const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ? AND role = 'corretor'").get(chosen, req.user.org_id);
     if (!u) return res.status(404).json({ error: "Corretor não encontrado" });
+    if (soDaGerencia(req) && !soDaGerencia(req).has(u.id)) return res.status(403).json({ error: "Esse corretor é de outra gerência." });
     if (!u.available) return res.status(409).json({ error: "Corretor indisponível" });
   } else {
     // A catraca do produto do lead, ou a principal (services/catracas.js).
-    vez = pegarProximoDoLead(req.user.org_id, lead);
+    vez = pegarProximoDoLead(req.user.org_id, lead, soDaGerencia(req));
     chosen = vez.userId;
-    if (!chosen) return res.status(409).json({ error: "Nenhum corretor disponível" });
+    if (!chosen) return res.status(409).json({ error: soDaGerencia(req) ? "Nenhum corretor da sua gerência disponível" : "Nenhum corretor disponível" });
     if (req.user.role === "corretor" && chosen === lead.assigned_to) return res.status(409).json({ error: "Você é o próximo da vez. Escolha um colega." });
   }
   const t = repassar(lead_id, req.user.org_id, chosen, req.user.id);

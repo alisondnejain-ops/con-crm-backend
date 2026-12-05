@@ -83,10 +83,10 @@ export function rodaDaCatraca(orgId, catracaId) {
 const resumo = (c) => c ? { id: c.id, nome: c.nome, entrega: c.entrega } : null;
 
 /* A fila de UMA catraca de produto, no mesmo formato da principal. */
-export function filaDaCatraca(orgId, catracaId) {
+export function filaDaCatraca(orgId, catracaId, soDe = null) {
   const c = catracaAtiva(orgId, catracaId);
   if (!c) return null;
-  return { ...montarFila(rodaDaCatraca(orgId, c.id), c.ultimo_user_id), catraca: resumo(c) };
+  return { ...montarFila(rodaDaCatraca(orgId, c.id), c.ultimo_user_id, soDe), catraca: resumo(c) };
 }
 
 /* A fila que vale para ESTE lead: a da catraca dele, ou a principal.
@@ -94,10 +94,10 @@ export function filaDaCatraca(orgId, catracaId) {
    `reserva: true` = o lead é de uma catraca de produto, mas ninguém dela está
    disponível agora, e o repasse vai pela principal. A tela escreve isso — o
    nome que o botão mostra é sempre o nome de quem vai receber de verdade. */
-export function filaDoLead(orgId, lead) {
-  const propria = lead && filaDaCatraca(orgId, lead.catraca_id);
+export function filaDoLead(orgId, lead, soDe = null) {
+  const propria = lead && filaDaCatraca(orgId, lead.catraca_id, soDe);
   if (propria && propria.proximo) return { ...propria, reserva: false };
-  const principal = { ...filaDaVez(orgId), catraca: null };
+  const principal = { ...filaDaVez(orgId, soDe), catraca: null };
   if (propria) return { ...principal, reserva: true, catraca_do_lead: propria.catraca };
   return { ...principal, reserva: false };
 }
@@ -106,16 +106,20 @@ export function filaDoLead(orgId, lead) {
    disponível na catraca do produto, a principal (e move a vez da principal).
    Devolve { userId, catraca, reserva } — userId nulo quando nem a principal
    tem alguém. */
-export function pegarProximoDoLead(orgId, lead) {
+/* `soDe` (o gerente): só corretores da gerência dele, e sem ninguém dela na
+   catraca do produto a reserva é a principal recortada da mesma forma — nunca
+   o gestor da casa nem a atendente da vez, que são de fora da gerência. */
+export function pegarProximoDoLead(orgId, lead, soDe = null) {
   const c = lead && catracaAtiva(orgId, lead.catraca_id);
   if (c) {
-    const { proximo } = montarFila(rodaDaCatraca(orgId, c.id), c.ultimo_user_id);
+    const { proximo } = montarFila(rodaDaCatraca(orgId, c.id), c.ultimo_user_id, soDe);
     if (proximo) {
       db.prepare("UPDATE catracas SET ultimo_user_id = ? WHERE id = ?").run(proximo.id, c.id);
       return { userId: proximo.id, catraca: resumo(c), reserva: false };
     }
   }
-  if (!c) return { userId: pegarProximo(orgId), catraca: null, reserva: false, catraca_do_lead: null };
+  if (!c) return { userId: pegarProximo(orgId, soDe), catraca: null, reserva: false, catraca_do_lead: null };
+  if (soDe) return { userId: pegarProximo(orgId, soDe), catraca: null, reserva: true, via: "principal", catraca_do_lead: resumo(c) };
   const r = reservaDaCatraca(orgId, c, "principal");
   return { userId: r.userId, catraca: null, reserva: true, via: r.via, catraca_do_lead: resumo(c) };
 }

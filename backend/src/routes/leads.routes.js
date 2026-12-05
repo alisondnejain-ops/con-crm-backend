@@ -760,6 +760,10 @@ r.delete("/importacoes/:id", roles("adm"), (req, res) => {
 
 // Fila da catraca (leads sem dono). SDR e ADM.
 r.get("/queue", roles("sdr", "adm"), (req, res) => {
+  /* O gerente (services/acesso.js) não vê a fila da casa (lead sem dono): só,
+     com a fila pela primeira etapa, os leads parados com os corretores dele. */
+  const a = alcanceDe(req.user);
+  const doAlcance = (rows) => a.gerente ? rows.filter(l => l.assigned_to && a.ids.has(l.assigned_to)) : rows;
   /* Com a fila pela primeira etapa ligada (services/fila-etapa.js), a fila da
      Catraca são os leads na primeira etapa do funil comercial que nenhum
      corretor pegou ainda — não mais "todo lead sem dono", que misturava o
@@ -768,10 +772,10 @@ r.get("/queue", roles("sdr", "adm"), (req, res) => {
     const ids = filaAgora(req.user.org_id).corretor;
     const rows = emLotes(ids, (m, lote) => db.prepare(`${SELECT_LEAD} WHERE l.org_id = ? AND l.id IN (${m})`).all(req.user.org_id, ...lote))
       .sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
-    return res.json(rows.map(parse));
+    return res.json(doAlcance(rows).map(parse));
   }
   const rows = db.prepare(`${SELECT_LEAD} WHERE l.org_id = ? AND l.assigned_to IS NULL ORDER BY l.created_at DESC`).all(req.user.org_id);
-  res.json(rows.map(parse));
+  res.json(doAlcance(rows).map(parse));
 });
 
 /* ===== REANÁLISE DO FUNIL =====
