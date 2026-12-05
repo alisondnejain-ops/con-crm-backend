@@ -22704,6 +22704,7 @@ function PrazoDaEtapaModal({etapa,acoes,aoFechar,aoSalvo,isMobile}){
   const ini=prazoEmPartes(etapa.sla_minutes);
   const [n,setN]=useState(ini.n); const [u,setU]=useState(ini.u);
   const [acao,setAcao]=useState(etapa.prazo_acao||"");
+  const [avisarVenc,setAvisarVenc]=useState(!!etapa.avisar_vencido);
   const [nome,setNome]=useState(etapa.name||"");
   const [cor,setCor]=useState(etapa.color||"#64748B");
   const [erro,setErro]=useState(""); const [salvando,setSalvando]=useState(false);
@@ -22717,7 +22718,7 @@ function PrazoDaEtapaModal({etapa,acoes,aoFechar,aoSalvo,isMobile}){
     if(minutos!==null&&(!Number.isFinite(minutos)||minutos<=0)){ setSalvando(false); return setErro("Digite um número maior que zero, ou deixe em branco."); }
     if(!nome.trim()){ setSalvando(false); return setErro("Escreva o nome da etapa."); }
     const mudou={}; if(nome.trim()!==etapa.name) mudou.name=nome.trim(); if(cor!==(etapa.color||"#64748B")) mudou.color=cor;
-    try{ await acoes.editarEtapa(etapa.id,{sla_minutes:minutos,prazo_acao:acao,...mudou}); aoSalvo&&aoSalvo(); aoFechar(); }
+    try{ await acoes.editarEtapa(etapa.id,{sla_minutes:minutos,prazo_acao:acao,avisar_vencido:avisarVenc,...mudou}); aoSalvo&&aoSalvo(); aoFechar(); }
     catch(e){ setErro(e.message); } finally{ setSalvando(false); }
   }
   const campo={fontSize:isMobile?16:13,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"8px 10px",color:C.ink,outline:"none"};
@@ -22758,6 +22759,9 @@ function PrazoDaEtapaModal({etapa,acoes,aoFechar,aoSalvo,isMobile}){
               <span style={{display:"block",color:C.faint,fontSize:11,lineHeight:1.4,marginTop:1}}>{d}</span></span>
           </button>;})}
       </div>
+      <label style={{display:"flex",alignItems:"center",gap:8,marginTop:12,color:C.ink,fontSize:12.5,cursor:"pointer"}}>
+        <input type="checkbox" checked={avisarVenc} onChange={e=>setAvisarVenc(e.target.checked)}/>
+        Avisar o corretor no celular quando o prazo vencer</label>
       {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"8px 10px",marginTop:10}}>{erro}</div>}
       <div style={{display:"flex",gap:8,marginTop:14,justifyContent:"flex-end"}}>
         <button onClick={aoFechar} style={{background:C.card,color:C.sub,border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 14px",fontSize:12.5,cursor:"pointer"}}>Cancelar</button>
@@ -25676,7 +25680,12 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
         <select value={f.prazo_acao||""} onChange={e=>{setF({...f,prazo_acao:e.target.value||null});salvar({prazo_acao:e.target.value});}} style={entrada}>
           <option value="">Padrão da conta</option>
           {ACOES_PRAZO.map(([v,t])=><option key={v} value={v}>{t}</option>)}
-        </select></div>:null}
+        </select>
+        <label style={{display:"flex",alignItems:"center",gap:8,marginTop:8,cursor:"pointer",color:C.ink,fontSize:13}}>
+          <input type="checkbox" checked={!!f.avisar_vencido}
+            onChange={e=>{setF({...f,avisar_vencido:e.target.checked});salvar({avisar_vencido:e.target.checked});}}
+            style={{width:16,height:16,accentColor:C.green,cursor:"pointer"}}/>
+          Avisar o corretor no celular quando o prazo vencer</label></div>:null}
 
       {/* A separação entre conversão e trabalho administrativo, decidida aqui e
           não na hora de desenhar o gráfico. */}
