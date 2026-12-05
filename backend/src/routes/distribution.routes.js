@@ -252,11 +252,12 @@ const erroCatraca = (res, e) => e instanceof ErroCatraca
 /* O GERENTE (services/acesso.js → gerente) vê as catracas só com os
    corretores do time dele; montar e mudar a catraca, que reparte a operação
    inteira, fica com a diretoria. */
-const naoGerente = (req, res, next) => alcanceDe(req.user).gerente
-  ? res.status(403).json({ error: "A catraca reparte os leads da operação inteira: montar e mudar é com a diretoria." }) : next();
+const naoGerente = (req, res, next) => alcanceDe(req.user).gerente && !tabelaLibera(req.user, "catracas.config", "editar")
+  ? res.status(403).json({ error: "A catraca reparte os leads da operação inteira: montar e mudar só com a liberação da diretoria." }) : next();
 r.get("/catracas", roles("sdr", "adm"), (req, res) => {
   const d = listarCatracas(req.user.org_id), a = alcanceDe(req.user);
-  if (!a.gerente) return res.json(d);
+  // Liberado pela diretoria para montar catraca, vê a catraca inteira — senão salvaria sem os outros times.
+  if (!a.gerente || tabelaLibera(req.user, "catracas.config", "editar")) return res.json(d);
   res.json({ ...d, so_leitura: true, principal: { ...filaDaVez(req.user.org_id, a.ids), catraca: null },
     catracas: d.catracas.map(c => ({ ...c, membros: c.membros.filter(id => a.ids.has(id)),
       fila: c.fila ? (filaDaCatraca(req.user.org_id, c.id, a.ids) || c.fila) : null })) });

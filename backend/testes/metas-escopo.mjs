@@ -114,7 +114,27 @@ await caso("10. Anúncios da Meta: ficam com a diretoria", async () => {
   assert.notEqual((await D("/anuncios-meta")).status, 403);
   r = await GA("/painel/campanhas?periodo=mes"); assert.equal(r.status, 200, "os leads das campanhas da gerência continuam");
 });
-await caso("11. Sem diretor na conta, o gestor volta a ver tudo", async () => {
+await caso("11. Marketing, Configurações e catraca: fechados, até a diretoria liberar", async () => {
+  // Fechado por padrão.
+  assert.equal((await GA("/config/mensagens", { method: "POST", body: { titulo: "x", texto: "y" } })).status, 403);
+  assert.equal((await GA("/marketing/fluxos", { method: "POST", body: { nome: "x" } })).status, 403);
+  r = await GA("/estrutura/meu-alcance");
+  assert.equal(r.body.ferramentas["marketing"].consultar, false); assert.equal(r.body.ferramentas["configuracoes"].consultar, false);
+  assert.equal(r.body.ferramentas["painel"].consultar, true);
+  // A diretoria libera Anúncios do Meta e Mensagens prontas para ele.
+  const cfg = (await D("/estrutura/permissoes")).body;
+  assert.ok(cfg.gerentes.includes(gerA)); assert.equal(cfg.padroes.gerente["configuracoes.anuncios"].consultar, false);
+  const tab = JSON.parse(JSON.stringify(cfg.padroes.gerente));
+  tab["configuracoes.anuncios"] = { consultar: true, editar: false };
+  tab["configuracoes.mensagens"] = { consultar: true, editar: true };
+  r = await D("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: gerA, ferramentas: tab } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.notEqual((await GA("/anuncios-meta")).status, 403, "liberado pela diretoria");
+  assert.notEqual((await GA("/config/mensagens", { method: "POST", body: { titulo: "x", texto: "y" } })).status, 403);
+  assert.equal((await GA("/marketing/fluxos", { method: "POST", body: { nome: "x" } })).status, 403, "o resto continua fechado");
+  r = await GA("/leads"); assert.ok(!r.body.some(l => l.id === lCaio), "liberar ferramenta não abre os leads de fora");
+});
+await caso("12. Sem diretor na conta, o gestor volta a ver tudo", async () => {
   db.prepare("UPDATE users SET cargo=NULL WHERE email='d@m.com'").run(); limparCache();
   r = await GA("/painel/metas"); assert.ok(r.body.operacao); assert.equal(r.body.corretores.length, 2);
   r = await GA("/leads"); assert.ok(r.body.some(l => l.id === lCaio));
