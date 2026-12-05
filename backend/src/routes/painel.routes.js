@@ -18,7 +18,7 @@ import { painel, funil, campanhas, opcoesDeFiltro, atividades, resolverPeriodo, 
 import { conferenciaDoFunil, funilDeConversao } from "../services/conversao.js";
 import { funilComercial } from "../services/pipelines.js";
 import { proximosPassos } from "../services/proximos-passos.js";
-import { visaoGeral, metasDoPeriodo, metasConfig, salvarMeta, mesAtual } from "../services/painel-geral.js";
+import { visaoGeral, metasDoPeriodo, metasConfig, salvarMeta, mesAtual, escopoDasMetas, metaNoEscopo } from "../services/painel-geral.js";
 
 const r = Router();
 r.use(authRequired);
@@ -174,10 +174,12 @@ r.get("/proximos", (req, res) => {
 /* METAS: LER e ESCREVER são só da gestão — é ela quem combina o número do
    mês, para a casa inteira ou para um corretor. O corretor vê a PRÓPRIA meta
    já dentro de `/geral`, sem rota separada: ele não configura, só acompanha. */
-r.get("/metas", soGestao, (req, res) => res.json(metasConfig(req.user.org_id, req.query.mes)));
+r.get("/metas", soGestao, (req, res) => res.json(metasConfig(req.user.org_id, req.query.mes, req.user)));
 
 r.post("/metas", soGestao, (req, res) => {
   const { user_id, mes, ...dados } = req.body || {};
+  if (!metaNoEscopo(escopoDasMetas(req.user), user_id))
+    return res.status(403).json({ error: "Você só define as metas da sua gerência e dos corretores dela." });
   const r1 = salvarMeta(req.user.org_id, user_id || null, mes || mesAtual(), dados);
   if (r1.erro) return res.status(400).json({ error: r1.erro });
   res.json(r1);

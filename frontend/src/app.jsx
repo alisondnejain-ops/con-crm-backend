@@ -28383,7 +28383,7 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
   useEffect(()=>{
     acoes.metasConfig(mes).then(r=>{
       setD(r);
-      const linhas={"":r.operacao.itens};
+      const linhas=r.operacao?{"":r.operacao.itens}:{};
       for(const c of r.corretores) linhas[c.id]=c.itens;
       for(const n of (r.niveis||[])) linhas[n.id]=n.itens;
       const f={};
@@ -28407,7 +28407,7 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
       <div style={{padding:"14px 16px",borderBottom:`1px solid ${C.line}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{flex:1}}>
           <div style={{color:C.ink,fontSize:15,fontWeight:700}}>Metas de {mesLegivel(mes)}</div>
-          <div style={{color:C.faint,fontSize:11.5}}>A da operação vale para o gestor e a atendente. Cada corretor tem a própria.</div>
+          <div style={{color:C.faint,fontSize:11.5}}>{d&&!d.operacao?"Sua gerência e os corretores dela.":"A da operação vale para o gestor e a atendente. Cada corretor tem a própria."}</div>
         </div>
         <button onClick={aoFechar} style={{border:"none",background:"transparent",color:C.faint,fontSize:22,cursor:"pointer",lineHeight:1}}>×</button>
       </div>
@@ -28415,8 +28415,8 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
         {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:12}}>{erro}</div>}
         {!d&&!erro&&<div style={{color:C.faint,fontSize:13,textAlign:"center",padding:20}}>Carregando…</div>}
         {d&&<React.Fragment>
-          <LinhaMeta alvo="" nome="Operação inteira (gestor e atendente)" valores={form[""]} status={status[""]}
-            onCampo={mudar} onSalvar={salvar} isMobile={isMobile}/>
+          {d.operacao&&<LinhaMeta alvo="" nome="Operação inteira (gestor e atendente)" valores={form[""]} status={status[""]}
+            onCampo={mudar} onSalvar={salvar} isMobile={isMobile}/>}
           {/* Metas por diretoria/gerência (27/11/2026): valem no Painel quando o
               filtro marca o nível. Vazio = a soma das metas de quem está nele. */}
           {(d.niveis||[]).map(n=><LinhaMeta key={n.id} alvo={n.id} nome={`${n.nome} · ${n.pessoas} pessoa(s)`} valores={form[n.id]} status={status[n.id]}
@@ -28424,7 +28424,7 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
             dica={(n.itens||[]).some(i=>i.soma!=null)?"Vazio = soma das metas de quem está no nível":"Vale no Painel quando o filtro marca este nível"}/>)}
           {d.corretores.map(c=><LinhaMeta key={c.id} alvo={c.id} nome={c.nome} valores={form[c.id]} status={status[c.id]}
             onCampo={mudar} onSalvar={salvar} isMobile={isMobile}/>)}
-          {d.corretores.length===0&&<div style={{color:C.faint,fontSize:12.5,textAlign:"center",padding:"10px 0"}}>Nenhum corretor na equipe ainda.</div>}
+          {d.corretores.length===0&&<div style={{color:C.faint,fontSize:12.5,textAlign:"center",padding:"10px 0"}}>{d.operacao?"Nenhum corretor na equipe ainda.":"Nenhum corretor na sua gerência ainda."}</div>}
         </React.Fragment>}
       </div>
     </div>
