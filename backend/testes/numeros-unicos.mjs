@@ -135,5 +135,19 @@ for (const x of [pv, casa]) {
     && x.visita_realizada >= x.proposta && x.proposta >= x.venda, JSON.stringify(x));
 }
 
+console.log("5. Etapa marcada \"Conta como Qualificado\" (Chiabai: qualificado é quem entra em Atendimento)");
+const CHIABAI = funil("Chiabai", [["Novo", 1, null, 1], ["Atendimento", 1], ["Visita", 1], ["Vendido", 1, "ganho"]]);
+const l8 = lead(CHIABAI, "Novo", NO(1), joao); mover(CHIABAI, l8, "Atendimento", NO(4));
+const antes = S.marcosDaPessoa(org, joao, DE, ATE).qualificados;
+assert.ok(!P.editarEtapa(org, CHIABAI.e["Atendimento"], { marco: "qualificado" }).erro);
+assert.equal(P.etapaPorId(org, CHIABAI.e["Atendimento"]).marco, "qualificado");
+const depois = S.marcosDaPessoa(org, joao, DE, ATE).qualificados;
+assert.equal(depois, antes + 1, "entrar em Atendimento passou a contar como qualificado");
+assert.equal(linha(C.funilDeConversao(org, CHIABAI.id, { ...PERIODO, responsavel: joao }), "Atendimento"), 1);
+assert.equal(atv({ responsavel: joao }).qualificadas, depois, "Painel = cartão");
+assert.ok(P.editarEtapa(org, CHIABAI.e["Atendimento"], { marco: "outra coisa" }).erro, "valor fora da lista é recusado");
+P.editarEtapa(org, CHIABAI.e["Atendimento"], { marco: null });
+assert.equal(S.marcosDaPessoa(org, joao, DE, ATE).qualificados, antes, "vazio volta à regra do nome");
+
 console.log("\nTudo certo ✅ — um número, uma conta.");
 process.exit(0);

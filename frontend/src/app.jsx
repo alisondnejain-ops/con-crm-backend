@@ -25600,7 +25600,7 @@ function resumoDaAutomacao(cfg,pessoas,funis,catracas,tags){
 function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoMudar,aoErro,aoMover,pessoas=[],funis=[],pipelineId}){
   const [f,setF]=useState(etapa);
   const [confirmar,setConfirmar]=useState(false);
-  useEffect(()=>{setF(etapa);},[etapa.id,etapa.name,etapa.sla_minutes,etapa.prazo_acao,etapa.counts_as_conversion,etapa.is_active,etapa.entrada_comercial,etapa.status_type,JSON.stringify(etapa.automation_config||{})]);
+  useEffect(()=>{setF(etapa);},[etapa.id,etapa.name,etapa.sla_minutes,etapa.prazo_acao,etapa.counts_as_conversion,etapa.is_active,etapa.entrada_comercial,etapa.marco,etapa.status_type,JSON.stringify(etapa.automation_config||{})]);
   // Catracas de produto e etiquetas da conta, para a regra "ao chegar" (08/10/2026).
   const catracasCasa=usarCatracas(acoes,true);
   const tagsCasa=usarTagsDaCasa(acoes);
@@ -25626,6 +25626,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
           {etapa.sla_minutes?`SLA ${etapa.sla_minutes>=1440?Math.round(etapa.sla_minutes/1440)+"d":etapa.sla_minutes+"min"}`:"sem SLA"}
           {etapa.sla_minutes&&etapa.prazo_acao&&etapa.prazo_acao!=="marcar"?" → "+((ACOES_PRAZO.find(x=>x[0]===etapa.prazo_acao)||[])[1]||"").toLowerCase():""}
           {etapa.entrada_comercial?" · início do processo comercial":""}
+          {etapa.marco&&etapa.marco!=="nenhum"?` · conta como ${({qualificado:"qualificado",agendado:"agendado",visita:"visita",proposta:"proposta"})[etapa.marco]}`:""}
           {resumoDaAutomacao(etapa.automation_config,pessoas,funis,catracasCasa&&catracasCasa.catracas,tagsCasa)?" · ao chegar: "+resumoDaAutomacao(etapa.automation_config,pessoas,funis,catracasCasa&&catracasCasa.catracas,tagsCasa):""}
           {etapa.counts_as_conversion?" · conta como conversão":""}
           {etapa.required_fields&&etapa.required_fields.length?` · exige ${etapa.required_fields.length} campo(s)`:""}
@@ -25687,6 +25688,21 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
           de venda, e contá-la faz o relatório dizer que a operação converteu quando ela só juntou papel.
         </span>
       </label>
+
+      {/* O MARCO DA ETAPA (05/12/2026): qual número dos relatórios ela conta.
+          Vazio = pelo nome da etapa, como sempre. */}
+      {f.status_type!=="perdido"&&f.status_type!=="ganho"&&<label style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",fontSize:11.5,color:C.sub}}>
+        <b style={{color:C.ink}}>Conta no relatório como</b>
+        <select value={f.marco||""} onChange={e=>{const v=e.target.value||null;setF({...f,marco:v});salvar({marco:v});}}
+          style={{border:`1px solid ${C.line}`,borderRadius:9,padding:"5px 8px",fontSize:12,background:C.card,color:C.ink}}>
+          <option value="">Pelo nome da etapa</option>
+          <option value="qualificado">Qualificado</option>
+          <option value="agendado">Agendado</option>
+          <option value="visita">Visita</option>
+          <option value="proposta">Proposta</option>
+          <option value="nenhum">Não conta</option>
+        </select>
+      </label>}
 
       {/* Onde começa a base do funil de conversão (01/10/2026). Uma por funil:
           marcar esta desmarca a outra, no servidor. Etapa de perda não pode. */}

@@ -50,6 +50,17 @@ export function marcoDoNome(nome, { ganho = false, interna = false } = {}) {
   return -1;
 }
 
+/* O marco de uma etapa: o escolhido na etapa (Configurações → Funis e etapas →
+   "Conta no relatório como") vale mais que o nome. "nenhum" tira a etapa dos
+   marcos mesmo que o nome diga "qualificado". */
+export const MARCOS_DA_ETAPA = ["qualificado", "agendado", "visita", "proposta"];
+export function marcoDaEtapa(e, { interna = false } = {}) {
+  if (!e) return -1;
+  if (e.marco === "nenhum") return e.status_type === "ganho" ? MARCOS.indexOf("venda") : -1;
+  if (MARCOS_DA_ETAPA.includes(e.marco)) return MARCOS.indexOf(e.marco);
+  return marcoDoNome(e.name, { ganho: e.status_type === "ganho", interna });
+}
+
 /* A CONTA dos marcos no período (quem chegou, quando, para quem) mora em
    services/conversao.js → `marcosDoPeriodo` desde 20/11/2026: é a mesma do
    funil de conversão, e os cartões, o Painel, o Score e a Visão geral leem
@@ -92,7 +103,7 @@ export function etapaNoInstante(orgId, ids) {
      têm "inbox" no nome — é onde o tempo de atendimento do corretor conta. */
 export function etapasDoComercial(orgId) {
   const interna = ehInterna(orgId);
-  const etapas = db.prepare(`SELECT id, name, status_type, pipeline_id, ordem FROM pipeline_stages WHERE org_id = ? ORDER BY pipeline_id, ordem, rowid`).all(orgId);
+  const etapas = db.prepare(`SELECT id, name, status_type, pipeline_id, ordem, marco FROM pipeline_stages WHERE org_id = ? ORDER BY pipeline_id, ordem, rowid`).all(orgId);
   const porFunil = new Map();
   for (const e of etapas) { if (!porFunil.has(e.pipeline_id)) porFunil.set(e.pipeline_id, []); porFunil.get(e.pipeline_id).push(e); }
   const entrada = new Set(), comerciais = new Set();
@@ -103,7 +114,7 @@ export function etapasDoComercial(orgId) {
       const n = sem(e.name);
       if (/inbox/.test(n)) continue;
       comerciais.add(e.id);
-      if (marcoDoNome(e.name, { ganho: e.status_type === "ganho", interna }) >= 0) antesDoMarco = false;
+      if (marcoDaEtapa(e, { interna }) >= 0) antesDoMarco = false;
       if (antesDoMarco && e.status_type !== "perdido" && !/frio|repique|futura|perd/.test(n)) entrada.add(e.id);
     }
   }

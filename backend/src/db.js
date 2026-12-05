@@ -2369,6 +2369,11 @@ for (const [col, ddl] of [["de_stage_id", "TEXT"], ["para_stage_id", "TEXT"], ["
   if (!etapaHistCols.includes(col)) db.exec(`ALTER TABLE lead_etapas ADD COLUMN ${col} ${ddl}`);
 if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name === "entrada_comercial"))
   db.exec("ALTER TABLE pipeline_stages ADD COLUMN entrada_comercial INTEGER DEFAULT 0");
+/* O MARCO DA ETAPA (05/12/2026, pedido do Ali para a Chiabai: "qualificado é
+   quem entra em Atendimento"). Nulo = o marco sai do nome da etapa, como
+   sempre (services/marcos.js → marcoDoNome); preenchido, vale mais que o nome. */
+if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name === "marco"))
+  db.exec("ALTER TABLE pipeline_stages ADD COLUMN marco TEXT");
 db.exec(`
 -- A coorte procura quem chegou às etapas do funil analisado DENTRO do período.
 CREATE INDEX IF NOT EXISTS idx_etapas_org_para_id ON lead_etapas(org_id, para_stage_id, created_at);

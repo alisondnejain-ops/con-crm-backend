@@ -57,7 +57,7 @@
 import db, { emLotes } from "../db.js";
 import { etapasDoPipeline, pipelinePorId, ehFunilDeSdr } from "./pipelines.js";
 import { peneira, resolverPeriodo, recebidosDaPessoa, listaDeDonos } from "./painel.js";
-import { marcoDoNome, MARCOS } from "./marcos.js";
+import { marcoDaEtapa, MARCOS } from "./marcos.js";
 import { ehInterna } from "./interno.js";
 
 /* Desde quando o histórico é completo. Um dia depois de cada recurso entrar,
@@ -134,14 +134,15 @@ export function configDoFunil(orgId, pipelineId) {
   if (marcadaInativa)
     avisos.push(`A etapa marcada como início do processo comercial ("${marcadaInativa.name}") está desativada.`);
 
-  let conversao = ativas.filter(e => e.counts_as_conversion && e.status_type !== "perdido");
+  // Etapa com marco escolhido ("Conta no relatório como") é degrau também.
+  let conversao = ativas.filter(e => (e.counts_as_conversion || (e.marco && e.marco !== "nenhum")) && e.status_type !== "perdido");
   /* FUNIL SEM DEGRAU MARCADO (20/11/2026, unificação dos números): os
      cartões do Painel e do relatório leem ESTE funil. Sem nenhuma etapa
      marcada como conversão, vale o nome da etapa (qualificado, agendamento,
      visita, proposta, venda — services/marcos.js), com aviso — senão o
      funil diria "sem marcos" e os cartões ficariam em zero sem explicação. */
   if (!conversao.length) {
-    conversao = ativas.filter(e => e.status_type !== "perdido" && marcoDoNome(e.name, { ganho: e.status_type === "ganho", interna: ehInterna(orgId) }) >= 0);
+    conversao = ativas.filter(e => e.status_type !== "perdido" && marcoDaEtapa(e, { interna: ehInterna(orgId) }) >= 0);
     if (conversao.length)
       avisos.push(`Nenhuma etapa deste funil está marcada como conversão: a conta usa as etapas pelo nome (${conversao.map(e => e.name).join(", ")}). Marque os degraus em Configurações → Funis e etapas.`);
   }
@@ -725,7 +726,9 @@ function impressao(orgId) {
   const a = db.prepare("SELECT COUNT(*) n, MAX(rowid) m FROM lead_etapas WHERE org_id = ?").get(orgId);
   const b = db.prepare("SELECT COUNT(*) n, MAX(versao) v, SUM(COALESCE(sale_date,0)) s FROM leads WHERE org_id = ?").get(orgId);
   const c = db.prepare("SELECT COUNT(*) n, MAX(rowid) m FROM lead_transfers WHERE org_id = ?").get(orgId);
-  return [a.n, a.m, b.n, b.v, b.s, c.n, c.m].join(":");
+  // As etapas também: trocar o marco de uma etapa muda os números na hora.
+  const d = db.prepare("SELECT MAX(updated_at) u, COUNT(*) n FROM pipeline_stages WHERE org_id = ?").get(orgId);
+  return [a.n, a.m, b.n, b.v, b.s, c.n, c.m, d.u, d.n].join(":");
 }
 export function marcosDoPeriodo(orgId, filtros = {}, de, ate, agora = Date.now()) {
   const { responsavel, periodo: _p, de: _d, ate: _a, ...resto } = filtros || {};
@@ -743,7 +746,7 @@ export function marcosDoPeriodo(orgId, filtros = {}, de, ate, agora = Date.now()
   for (const pid of pipes) {
     const c = calcular(orgId, pid, { ...resto, _periodo: { de, ate } }, agora);
     if (c.erro || !c.unidades) continue;
-    const marcoDe = new Map(c.cfg.marcos.map(e => [e.id, marcoDoNome(e.name, { ganho: e.status_type === "ganho", interna })]));
+    const marcoDe = new Map(c.cfg.marcos.map(e => [e.id, marcoDaEtapa(e, { interna })]));
     for (const u of c.unidades)
       for (const [sid, ch] of u.chegadas) {
         const k = marcoDe.get(sid);

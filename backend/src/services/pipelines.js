@@ -62,6 +62,8 @@ export const formatarEtapa = (e) => e && ({
   automation_config: parseJson(e.automation_config, {}),
   // Nulo = segue o padrão da conta (Configurações → Atendimento).
   prazo_acao: e.prazo_acao || null,
+  // Nulo = o marco sai do nome da etapa (services/marcos.js → marcoDaEtapa).
+  marco: e.marco || null,
 });
 
 export const formatarPipeline = (p) => p && ({
@@ -371,6 +373,13 @@ export function editarEtapa(orgId, id, dados) {
     if (prazo && aviso && Number(aviso) >= Number(prazo)) return { erro: "O aviso precisa vir antes do prazo vencer (menor que o prazo)." };
   }
 
+  let marco = atual.marco || null;
+  if (dados.marco !== undefined) {
+    marco = dados.marco === null || dados.marco === "" ? null : String(dados.marco);
+    if (marco && !["qualificado", "agendado", "visita", "proposta", "nenhum"].includes(marco))
+      return { erro: "Escolha como esta etapa conta no relatório." };
+  }
+
   let automacao = null;
   if (dados.automation_config !== undefined) {
     const v = validarAutomacao(orgId, atual.pipeline_id, dados.automation_config);
@@ -381,6 +390,7 @@ export function editarEtapa(orgId, id, dados) {
   const rodar = db.transaction(() => {
     db.prepare("UPDATE pipeline_stages SET entrada_comercial = ? WHERE id = ?").run(entrada ? 1 : 0, id);
     db.prepare("UPDATE pipeline_stages SET prazo_acao = ? WHERE id = ?").run(prazoAcao, id);
+    db.prepare("UPDATE pipeline_stages SET marco = ? WHERE id = ?").run(marco, id);
     if (entrada && !atual.entrada_comercial) soUmaEntrada(atual.pipeline_id, id);
     db.prepare(`UPDATE pipeline_stages SET name = ?, ordem = ?, color = ?, status_type = ?, is_active = ?,
       counts_as_conversion = ?, sla_minutes = ?, warning_before_minutes = ?, required_fields = ?,
