@@ -19,7 +19,7 @@ import { randomBytes } from "crypto";
 import db from "../db.js";
 import { roles, emitirTokenCurto, verificarTokenCurto } from "../auth.js";
 import { fechar, abrir } from "../services/cofre.js";
-import { alcanceDe } from "../services/acesso.js";
+import { alcanceDe, tabelaLibera } from "../services/acesso.js";
 import {
   botaoConfigurado, urlDeLogin, trocarCodigo, paginasDoUsuario, assinarPagina, desassinarPagina, PERMISSOES,
   permissoesConcedidas, instagramDaPagina,
@@ -83,10 +83,11 @@ gestao.use(roles("adm"));
 /* O GERENTE (services/acesso.js, 05/12/2026): a página, a conta de anúncios,
    o investimento, os formulários e os leads que a Meta conta são da
    imobiliária inteira — não há como dividir por gerência. Ficam com a
-   diretoria; os leads das campanhas que caíram na gerência dele continuam em
+   diretoria, a menos que ela libere na aba Permissões; os leads das campanhas que caíram na gerência dele continuam em
    Operação → Campanhas, recortados como o resto. */
 gestao.use((req, res, next) => alcanceDe(req.user).gerente
-  ? res.status(403).json({ error: "Os anúncios da Meta são da imobiliária inteira: ficam com a diretoria." }) : next());
+  && !tabelaLibera(req.user, "configuracoes.anuncios", "consultar") && !tabelaLibera(req.user, "marketing.formularios", "consultar")
+  ? res.status(403).json({ error: "Os anúncios da Meta são da imobiliária inteira: só com a liberação da diretoria." }) : next());
 
 const listaDaConta = (orgId) => db.prepare(`
   SELECT p.page_id, p.nome, p.conectado_em, p.ultimo_lead_em, p.ultimo_erro, p.ultimo_erro_em, u.name AS conectado_por,

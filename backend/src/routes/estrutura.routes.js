@@ -1,8 +1,9 @@
 /* A estrutura da equipe (CETRO 23): lê quem supervisiona; grava a diretoria. */
 import { Router } from "express";
+import db from "../db.js";
 import { authRequired, roles, supervisiona, supervisionaOuLiberado, soDiretoria } from "../auth.js";
 import { listar, criar, editar, apagar, ajustarPessoa } from "../services/estrutura.js";
-import { listarRegras, salvarRegra, apagarRegra, FERRAMENTAS, ESCOPOS, QUEM, alcanceDe, ferramentasDe, padraoFerramentas } from "../services/acesso.js";
+import { listarRegras, salvarRegra, apagarRegra, FERRAMENTAS, ESCOPOS, QUEM, alcanceDe, ferramentasDe, padraoFerramentas, padraoDoGerente } from "../services/acesso.js";
 
 const r = Router();
 r.use(authRequired);
@@ -22,7 +23,10 @@ r.patch("/pessoas/:id", roles("adm"), soDiretoria, (req, res) => resp(res, ajust
 /* PERMISSÕES (28/11/2026): regras por pessoa ou por grupo da estrutura. Lê quem supervisiona, grava o gestor. */
 r.get("/permissoes", (req, res) => supervisionaOuLiberado(req)
   ? res.json({ regras: listarRegras(req.user.org_id), ferramentas: FERRAMENTAS, escopos: ESCOPOS, quem: QUEM,
-      padroes: { adm: padraoFerramentas("adm"), sdr: padraoFerramentas("sdr"), corretor: padraoFerramentas("corretor") } })
+      padroes: { adm: padraoFerramentas("adm"), sdr: padraoFerramentas("sdr"), corretor: padraoFerramentas("corretor"), gerente: padraoDoGerente() },
+      // Quem é gerente hoje (gestor responsável de nível numa conta com diretor): a tabela dele nasce do padrão de gerente.
+      gerentes: db.prepare("SELECT id FROM users WHERE org_id=? AND role='adm' AND status='ativo'").all(req.user.org_id)
+        .map(u => u.id).filter(id => alcanceDe({ id, org_id: req.user.org_id }).gerente) })
   : res.status(403).json({ error: "As permissões são da supervisão." }));
 r.put("/permissoes", roles("adm"), soDiretoria, (req, res) => resp(res, salvarRegra(req.user.org_id, req.body || {}, req.user.id)));
 r.delete("/permissoes/:id", roles("adm"), soDiretoria, (req, res) => resp(res, apagarRegra(req.user.org_id, req.params.id)));

@@ -9019,7 +9019,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
        ferramenta, o grupo Marketing fica só com Formulários. */
     .map(item=>item[0]==="marketing"&&!(org&&org.marketing_liberado)?[item[0],item[1],item[2],item[3],SO_FORMULARIOS]:item)
     // O gerente não vê os formulários dos anúncios: são da imobiliária inteira (05/12/2026).
-    .map(item=>item[0]==="marketing"&&session&&session.gerente?[item[0],item[1],item[2],item[3],(item[4]||[]).filter(f=>f[0]!=="formularios")]:item)
+    .map(item=>item[0]==="marketing"&&session&&session.gerente&&!liberou("marketing.formularios")?[item[0],item[1],item[2],item[3],(item[4]||[]).filter(f=>f[0]!=="formularios")]:item)
     .filter(item=>!(item[0]==="marketing"&&Array.isArray(item[4])&&!item[4].length))
     /* As catracas de produto moram em ABAS dentro da tela da Catraca
        (13/11/2026, layout do protótipo CETRO): o item do menu é um só. */
@@ -9176,7 +9176,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
             dentro dele porque responde outra pergunta — Relatórios é a
             produtividade de cada pessoa, isto é o estado da operação agora. */}
         {supervisor&&view==="gestao"&&<PainelGestao acoes={acoes} session={session} isMobile={isMobile} abrirConversa={openLead} irPara={setView} org={org}/>}
-        {(podeGerir(session)||liberou("marketing.formularios"))&&!session.gerente&&view==="formularios"&&<Formularios acoes={acoes} isMobile={isMobile} irPara={setView} semCatraca={!!(org&&org.tipo==="autonomo")}/>}
+        {(podeGerir(session)||liberou("marketing.formularios"))&&!(session.gerente&&!liberou("marketing.formularios"))&&view==="formularios"&&<Formularios acoes={acoes} isMobile={isMobile} irPara={setView} semCatraca={!!(org&&org.tipo==="autonomo")}/>}
         {(podeGerir(session)||liberou("marketing.disparos"))&&view==="marketing"&&<Marketing acoes={acoes} org={org} isMobile={isMobile} irParaFluxos={()=>setView("fluxos")}/>}
         {(podeGerir(session)||liberou("marketing.fluxos"))&&view==="fluxos"&&<FluxosDeMarketing acoes={acoes} org={org} isMobile={isMobile}/>}
         {(podeGerir(session)||liberou("marketing.redes"))&&view==="redes"&&org&&org.marketing_liberado&&<RedesSociais acoes={acoes} isMobile={isMobile} irPara={setView}/>}
@@ -22398,7 +22398,9 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
         <div style={{color:C.sub,fontSize:12.5}}>A participação e o nível de cada pessoa ficam na lista logo abaixo.</div></React.Fragment>}
       {titulo(modo==="pessoa"?4:3,"O que pode fazer")}
       {(()=>{
-        const papelAlvo=modo==="pessoa"?((est.pessoas.find(p=>p.id===alvo)||{}).role||"corretor"):({gestor:"adm",diretor:"adm",responsavel:"adm",corretor:"corretor",atendente:"sdr"}[quem]||"adm");
+        // O gerente nasce do padrão dele (sem Marketing, Configurações nem montar catraca): liberar é marcar aqui.
+        const papelAlvo=modo==="pessoa"?((cfg.gerentes||[]).includes(alvo)?"gerente":(est.pessoas.find(p=>p.id===alvo)||{}).role||"corretor")
+          :({gestor:"adm",diretor:"adm",responsavel:(cfg.gerentes||[]).length?"gerente":"adm",corretor:"corretor",atendente:"sdr"}[quem]||"adm");
         const padrao=(cfg.padroes||{})[papelAlvo]||{};
         return <FerramentasDaRegra ferramentas={cfg.ferramentas} padrao={padrao} ferr={ferr} setFerr={setFerr}
           personalizar={personalizar} setPersonalizar={setPersonalizar} ehGestor={ehGestor} isMobile={isMobile} pastilha={pastilha}/>;
@@ -23002,7 +23004,7 @@ function Configuracoes({acoes,session,isMobile,org,aoMudarMensagens,irPara}){
     // Outra tela pediu para abrir numa aba (Redes sociais → "conectar a página de novo").
     const pedida=abaConfigPedida; abaConfigPedida=null;
     if(pedida&&session&&podeGerir(session)) return pedida;
-    if(RETORNO_META&&session&&podeGerir(session)&&!session.gerente) return "anuncios";
+    if(RETORNO_META&&session&&podeGerir(session)&&!(session.gerente&&!liberou("configuracoes.anuncios"))) return "anuncios";
     return session&&podeGerir(session)?"atendimento":"funis";
   });
   /* Identidade só para o GESTOR: trocar a logo e a cor muda o que a equipe
@@ -23032,7 +23034,7 @@ function Configuracoes({acoes,session,isMobile,org,aoMudarMensagens,irPara}){
   const abas=[...(session&&(podeGerir(session)||liberou("configuracoes.atendimento"))?[["atendimento","Atendimento"]]:[]),["funis","Funis e etapas"],["mensagens","Mensagens automáticas"],
     ...(contaInterna()?[]:[["robo","Autoatendimento"]]),
     ["conexao","Conexão"],
-    ...(session&&!session.gerente&&(podeGerir(session)||liberou("configuracoes.anuncios"))?[["anuncios","Anúncios do Meta"]]:[]),
+    ...(session&&!(session.gerente&&!liberou("configuracoes.anuncios"))&&(podeGerir(session)||liberou("configuracoes.anuncios"))?[["anuncios","Anúncios do Meta"]]:[]),
     ...(session&&session.master?[["ia","Uso da IA"]]:[])]
     .filter(([k])=>veParte({atendimento:"configuracoes.atendimento",funis:"configuracoes.funis",mensagens:"configuracoes.mensagens",robo:"configuracoes.autoatendimento",conexao:"configuracoes.conexao",anuncios:"configuracoes.anuncios"}[k]||""));
   // A aba guardada pode ter sido tirada da pessoa: abre na primeira que ela vê.
@@ -23056,7 +23058,7 @@ function Configuracoes({acoes,session,isMobile,org,aoMudarMensagens,irPara}){
       {aba==="robo"&&<RoboConfig acoes={acoes} session={session} isMobile={isMobile}/>}
       {aba==="marca"&&podeMarca&&<IdentidadeConfig acoes={acoes} isMobile={isMobile}/>}
       {aba==="conexao"&&<ConexaoConfig acoes={acoes} session={session} isMobile={isMobile}/>}
-      {aba==="anuncios"&&session&&podeGerir(session)&&!session.gerente&&<AnunciosDoMeta acoes={acoes} isMobile={isMobile}/>}
+      {aba==="anuncios"&&session&&podeGerir(session)&&!(session.gerente&&!liberou("configuracoes.anuncios"))&&<AnunciosDoMeta acoes={acoes} isMobile={isMobile}/>}
       {aba==="ia"&&session&&session.master&&<UsoDaIA acoes={acoes} isMobile={isMobile}/>}
     </div>
   </div>;
@@ -25080,7 +25082,7 @@ function PainelGestao({acoes,session,isMobile,abrirConversa,irPara,org}){
         </div>}
 
         {/* ===== CAMPANHAS ===== */}
-        {aba==="campanhas"&&podeGerir(session)&&!session.gerente&&<DesempenhoDosAnuncios acoes={acoes} f={f} isMobile={isMobile} irPara={irPara} setPeriodo={set}/>}
+        {aba==="campanhas"&&podeGerir(session)&&!(session.gerente&&!liberou("configuracoes.anuncios"))&&<DesempenhoDosAnuncios acoes={acoes} f={f} isMobile={isMobile} irPara={irPara} setPeriodo={set}/>}
         {aba==="campanhas"&&camp&&<CampanhasDoCrm camp={camp} isMobile={isMobile} num={num} tempo={tempo} f={f} setPeriodo={set}/>}
       </React.Fragment>}
     </div>
