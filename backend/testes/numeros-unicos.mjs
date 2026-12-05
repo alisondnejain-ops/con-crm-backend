@@ -164,5 +164,27 @@ const antes3 = S.marcosDaPessoa(org, joao, DE, ATE).qualificados;
 P.editarEtapa(org, SDR.e["Atendimento"], { marco: "qualificado" });
 assert.equal(S.marcosDaPessoa(org, joao, DE, ATE).qualificados, antes3 + 1, "SDR com marco escolhido entra na conta");
 
+console.log("8. Qualificado que volta para antes de Atendimento deixa de contar — em todas as telas");
+const CHI3 = funil("Chiabai 3", [["Lead", 0, null, 1], ["Atendimento"], ["Visita", 1], ["Vendido", 1, "ganho"]]);
+P.editarEtapa(org, CHI3.e["Atendimento"], { marco: "qualificado" });
+const ana = "u_ana8";
+db.prepare("INSERT INTO users (id,org_id,name,email,pass_hash,role,available,created_at,status) VALUES (?,?,?,?,'x','corretor',1,?,'ativo')").run(ana, org, "Ana", "ana8@x", Date.now());
+const qs = [1, 2, 3].map(() => { const id = lead(CHI3, "Lead", NO(1), ana); mover(CHI3, id, "Atendimento", NO(2)); return id; });
+mover(CHI3, qs[1], "Visita", NO(3));                       // seguiu em frente: continua qualificado
+const conta = () => ({
+  cartao: S.marcosDaPessoa(org, ana, DE, ATE).qualificados,
+  painel: atv({ responsavel: ana }).qualificadas,
+  funil: linha(C.funilDeConversao(org, CHI3.id, { ...PERIODO, responsavel: ana }), "Atendimento"),
+  kpi: PG.visaoGeral(org, { ...PERIODO, responsavel: ana }).kpis.qualificados.atual,
+  meta: PG.metasDoPeriodo(org, ana, DE, ATE).itens.find(i => i.campo === "qualificados").realizado,
+});
+let c8 = conta();
+assert.deepEqual(c8, { cartao: 3, painel: 3, funil: 3, kpi: 3, meta: 3 }, JSON.stringify(c8));
+mover(CHI3, qs[0], "Lead", NO(4));                         // voltou para antes
+c8 = conta();
+assert.deepEqual(c8, { cartao: 2, painel: 2, funil: 2, kpi: 2, meta: 2 }, "voltou para Lead: 3 → 2 em todas as telas " + JSON.stringify(c8));
+mover(CHI3, qs[0], "Atendimento", NO(5));                  // voltou a ser qualificado
+assert.equal(conta().cartao, 3, "entrou de novo em Atendimento: conta de novo");
+
 console.log("\nTudo certo ✅ — um número, uma conta.");
 process.exit(0);

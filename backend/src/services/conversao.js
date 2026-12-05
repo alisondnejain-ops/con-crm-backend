@@ -193,6 +193,31 @@ export function configDoFunil(orgId, pipelineId) {
 
    Monta, para cada lead que pode ter entrado no período, a linha do tempo das
    etapas a que chegou — e dela tira a entrada, os marcos e o dono. */
+/* VOLTOU PARA ANTES DA QUALIFICAÇÃO, DEIXA DE SER QUALIFICADO (05/12/2026,
+   regra do Ali: "se tinha 7 qualificados e um voltou para uma etapa anterior,
+   passa a ter 6"). Chegar à etapa do marco Qualificado torna o lead
+   qualificado dali para a frente; se ele está HOJE numa etapa anterior a ela
+   no mesmo funil, ele não conta em Qualificado nem nos degraus depois dela.
+   Não é voltar: estar em etapa de perda, ter ido para outro funil, ou ter
+   venda registrada no período. É a única conta — cartões, Painel, metas,
+   Score e funil leem daqui. */
+function qualificacaoDoFunil(orgId, pipelineId, cfg) {
+  const Q = MARCOS.indexOf("qualificado");
+  const interna = ehInterna(orgId);
+  const q = (cfg.marcos || []).find(m => marcoDaEtapa(m, { interna }) === Q);
+  if (!q) return null;
+  const todas = etapasDoPipeline(orgId, pipelineId, { incluirInativas: true });
+  const pos = new Map(todas.map((e, i) => [e.id, i]));
+  const tipo = new Map(todas.map(e => [e.id, e.status_type]));
+  return { id: q.id, pos, tipo, qPos: pos.get(q.id) };
+}
+function voltouAntes(l, pipelineId, qi, vendaNoPeriodo) {
+  if (!qi || vendaNoPeriodo || l.pipeline_id !== pipelineId || !l.stage_id) return false;
+  if (qi.tipo.get(l.stage_id) === "perdido") return false;
+  const p = qi.pos.get(l.stage_id);
+  return p !== undefined && p < qi.qPos;
+}
+
 function calcular(orgId, pipelineId, filtros = {}, agora = Date.now()) {
   const pipeline = pipelinePorId(orgId, pipelineId);
   if (!pipeline) return { erro: "Funil não encontrado." };
@@ -257,6 +282,7 @@ function calcular(orgId, pipelineId, filtros = {}, agora = Date.now()) {
   const marcoEntrada = cfg.marcos[0].id;
   const ordem = new Map(cfg.marcos.map((m, i) => [m.id, i]));
   const desconhecidos = new Set();
+  const qi = qualificacaoDoFunil(orgId, pipelineId, cfg);
 
   for (const l of leads) {
     const evs = eventos.get(l.id) || [];
@@ -289,6 +315,8 @@ function calcular(orgId, pipelineId, filtros = {}, agora = Date.now()) {
       }
       if (entrada.t === null && periodo.de <= COBERTURA_ETAPAS) base.semData.push({ lead: l });
     }
+    if (voltouAntes(l, pipelineId, qi, !!(l.sale_date && noPeriodo(l.sale_date))))
+      for (const m of cfg.marcos) if (qi.pos.get(m.id) >= qi.qPos) chegadas.delete(m.id);
 
     /* O cliente que já comprou e voltou (18/11/2026): pôr de novo em "Vendido"
        quem tem a venda registrada FORA do período não é venda deste período —
@@ -451,6 +479,7 @@ function recebidosDoFunil(orgId, pipelineId, filtros, periodo, corte) {
 function entraramNoComercial(orgId, cfg, pipelineId, ids, corte) {
   const ok = new Set();
   if (!ids.length || cfg.sem_marcos) return ok;
+  const qi = qualificacaoDoFunil(orgId, pipelineId, cfg);
   const etapas = db.prepare("SELECT id, ordem, status_type FROM pipeline_stages WHERE org_id = ? AND pipeline_id = ?").all(orgId, pipelineId);
   const posEntrada = etapas.find(e => e.id === cfg.entrada.id)?.ordem ?? 0;
   const vale = new Set(etapas.filter(e => e.status_type !== "perdido" && (e.ordem ?? 0) >= posEntrada).map(e => e.id));
@@ -468,6 +497,8 @@ function entraramNoComercial(orgId, cfg, pipelineId, ids, corte) {
     const nasceu = r.nasceu || r.stage_id;
     if (nasceu && vale.has(nasceu)) ok.add(r.id);
     if (r.sale_date && r.sale_date <= corte && r.pipeline_id === pipelineId) ok.add(r.id);
+    // O primeiro degrau é a própria qualificação: quem voltou para antes sai.
+    if (qi && qi.id === cfg.entrada.id && voltouAntes(r, pipelineId, qi, !!(r.sale_date && r.sale_date <= corte))) ok.delete(r.id);
   }
   return ok;
 }
