@@ -38,7 +38,8 @@ import { etapasDeContagem } from "./interno.js";
 import { pessoasDoNivel } from "./estrutura.js";
 import db from "../db.js";
 import { randomUUID } from "crypto";
-import { semMaster } from "../auth.js";
+import { semMaster, ehDiretoria } from "../auth.js";
+import { niveisGeridos } from "./plantao-locais.js";
 import { resolverPeriodo, pct, peneira, recebidosDaPessoa, pessoasDoFiltro, marcasSql, listaDeDonos } from "./painel.js";
 import { eventosDeAtribuicao } from "./movimento.js";
 import { semDisparo } from "./marca-disparo.js";
@@ -592,17 +593,42 @@ export function metasDoPeriodo(orgId, userId, de, ate) {
 
 // Tela de configuração do gestor: a meta da casa e a de cada corretor, lado a
 // lado, para não precisar abrir uma pessoa de cada vez para montar o mês.
-export function metasConfig(orgId, mes) {
+/* QUEM CONFIGURA O QUÊ (05/12/2026, pedido do Ali): a diretoria vê e define
+   todas as metas. O GERENTE — responsável de um nível da Estrutura, numa conta
+   com diretor — só vê a gerência dele (e os níveis abaixo) e os corretores
+   que estão nela; a meta da operação inteira não aparece para ele. Quem não é
+   diretoria nem gerente continua como antes. `null` = vê tudo. */
+export function escopoDasMetas(user) {
+  if (!user || ehDiretoria(user)) return null;
+  const geridos = niveisGeridos(user.org_id, user.id);
+  if (!geridos.size) return null;
+  const pessoas = new Set();
+  for (const id of geridos) for (const p of pessoasDoNivel(user.org_id, id)) pessoas.add(p);
+  return { niveis: geridos, pessoas };
+}
+
+// O alvo da meta está no escopo de quem salva? (vazio = a operação inteira)
+export function metaNoEscopo(escopo, userId) {
+  if (!escopo) return true;
+  if (!userId) return false;
+  const id = String(userId);
+  if (id.startsWith(PREFIXO_NIVEL)) return escopo.niveis.has(id.slice(PREFIXO_NIVEL.length));
+  return escopo.pessoas.has(id);
+}
+
+export function metasConfig(orgId, mes, user) {
   mes = mes || mesAtual();
+  const escopo = escopoDasMetas(user);
   const corretores = db.prepare(`SELECT u.id, u.name FROM users u
     WHERE u.org_id = ? AND u.status = 'ativo' AND u.role = 'corretor'${semMaster("u")} ORDER BY u.name`)
-    .all(orgId);
+    .all(orgId).filter(c => !escopo || escopo.pessoas.has(c.id));
   // Níveis sem ninguém ficam de fora: sem pessoas, o realizado seria o da casa.
   const niveis = db.prepare("SELECT id, nome FROM estrutura_niveis WHERE org_id = ? ORDER BY ordem, created_at").all(orgId)
+    .filter(n => !escopo || escopo.niveis.has(n.id))
     .map(n => ({ ...n, pessoas: pessoasDoNivel(orgId, n.id) })).filter(n => n.pessoas.length);
   return {
     mes,
-    operacao: metasComRealizado(orgId, null, mes),
+    operacao: escopo ? null : metasComRealizado(orgId, null, mes),
     niveis: niveis.map(n => {
       const m = metasComRealizado(orgId, n.pessoas, mes);
       const proprio = obterMeta(orgId, PREFIXO_NIVEL + n.id, mes);
