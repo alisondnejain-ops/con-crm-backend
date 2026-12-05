@@ -149,5 +149,12 @@ assert.ok(P.editarEtapa(org, CHIABAI.e["Atendimento"], { marco: "outra coisa" })
 P.editarEtapa(org, CHIABAI.e["Atendimento"], { marco: null });
 assert.equal(S.marcosDaPessoa(org, joao, DE, ATE).qualificados, antes, "vazio volta à regra do nome");
 
+console.log("6. Atendimento marcada como Qualificado ANTES do início comercial marcado ainda conta");
+const CHI2 = funil("Chiabai 2", [["Lead"], ["Atendimento"], ["Visita", 1, null, 1], ["Vendido", 1, "ganho"]]);
+const l9 = lead(CHI2, "Lead", NO(1), joao); mover(CHI2, l9, "Atendimento", NO(4));
+const antes2 = S.marcosDaPessoa(org, joao, DE, ATE).qualificados;
+P.editarEtapa(org, CHI2.e["Atendimento"], { marco: "qualificado" });
+assert.equal(S.marcosDaPessoa(org, joao, DE, ATE).qualificados, antes2 + 1, "a etapa com marco escolhido não some do funil");
+
 console.log("\nTudo certo ✅ — um número, uma conta.");
 process.exit(0);

@@ -2374,6 +2374,18 @@ if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name ===
    sempre (services/marcos.js → marcoDoNome); preenchido, vale mais que o nome. */
 if (!db.prepare("PRAGMA table_info(pipeline_stages)").all().some(c => c.name === "marco"))
   db.exec("ALTER TABLE pipeline_stages ADD COLUMN marco TEXT");
+/* CHIABAI: "Atendimento" conta como Qualificado (05/12/2026, pedido explícito
+   do Ali — a marcação na tela não tinha sido feita e os leads não apareciam).
+   Uma vez só, só na conta com "Chiabai" no nome, só em etapa chamada
+   Atendimento de funil que não é de SDR, e só onde ninguém escolheu marco. */
+if (!db.prepare("SELECT 1 FROM config_plataforma WHERE chave = 'chiabai_atendimento_qualificado'").get()) {
+  const r = db.prepare(`UPDATE pipeline_stages SET marco = 'qualificado'
+    WHERE marco IS NULL AND lower(trim(name)) = 'atendimento'
+      AND org_id IN (SELECT id FROM orgs WHERE lower(name) LIKE '%chiabai%')
+      AND pipeline_id IN (SELECT id FROM pipelines WHERE COALESCE(type,'') <> 'sdr')`).run();
+  db.prepare("INSERT OR REPLACE INTO config_plataforma (chave, valor, atualizado_em) VALUES ('chiabai_atendimento_qualificado', ?, ?)").run(String(r.changes), Date.now());
+  if (r.changes) console.log(`[banco] Chiabai: ${r.changes} etapa(s) "Atendimento" marcadas como Qualificado.`);
+}
 db.exec(`
 -- A coorte procura quem chegou às etapas do funil analisado DENTRO do período.
 CREATE INDEX IF NOT EXISTS idx_etapas_org_para_id ON lead_etapas(org_id, para_stage_id, created_at);
