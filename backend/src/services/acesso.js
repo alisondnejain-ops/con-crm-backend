@@ -386,7 +386,7 @@ function parteDaRota(M, c) {
   const G = M === "GET", pre = (p) => c === p || c.startsWith(p + "/");
   const porMetodo = (exato) => G ? "consultar" : M === "DELETE" ? "excluir" : (M === "POST" && exato) ? "criar" : "editar";
   if (c === "/leads/export") return null;
-  if (c === "/leads/import") return ["base.importar", "editar"];
+  if (pre("/leads/import")) return ["base.importar", "editar"];  // e /leads/import/ler (05/12/2026)
   if (pre("/leads/lote/acao")) return ["base.lote", "editar"];
   if (pre("/leads/lote")) return ["base.arrumar", G ? "consultar" : "editar"];
   if (/^\/leads\/[^/]+\/(stage|sugestao-etapa)$/.test(c) && !G) return ["funil.etapa", "editar"];

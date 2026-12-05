@@ -10,6 +10,7 @@
    Excel gravou, que é o que aparece na tela de quem montou. */
 
 import { inflateRawSync } from "zlib";
+import { ehXlsAntigo, lerXls } from "./xls.js";
 
 // ── ZIP ──────────────────────────────────────────────────────────────────────
 /* Lê pelo "central directory", no fim do arquivo, em vez de varrer de frente.
@@ -170,4 +171,82 @@ export function lerDocx(buffer) {
     .replace(/<w:tab\/>/g, " ").replace(/<w:br[^>]*\/>/g, "\n")
     .replace(/<\/w:p>/g, "\n");
   return desescapa(semTags(xml)).split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+}
+
+/* QUALQUER PLANILHA (05/12/2026, leads da Chiabai vindos da Univen em .xls).
+   Muito sistema web exporta "planilha.xls" que por dentro NÃO é Excel: é uma
+   tabela HTML, um XML do Excel 2003 ou texto separado por tabulação — o Excel
+   abre todos, e por isso ninguém percebe. Quem decide o formato aqui é o
+   CONTEÚDO do arquivo, nunca a extensão do nome. */
+function decodificar(buf) {
+  const b = buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf ? buf.subarray(3) : buf;
+  if (b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString("utf16le");
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(b); }
+  catch { try { return new TextDecoder("windows-1252").decode(b); } catch { return b.toString("latin1"); } }
+}
+
+// &eacute;, &ccedil;, &atilde;… viram a letra acentuada (letra + acento combinados).
+const ACENTOS = { acute: "\u0301", grave: "\u0300", circ: "\u0302", tilde: "\u0303", uml: "\u0308", cedil: "\u0327", ring: "\u030a" };
+const entidadesHtml = (t) => desescapa(t.replace(/&nbsp;/gi, " ")
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  .replace(/&([a-zA-Z])(acute|grave|circ|tilde|uml|cedil|ring);/g, (_, l, a) => (l + ACENTOS[a]).normalize("NFC")));
+
+function lerTabelaHtml(html) {
+  const tabela = /<table[\s\S]*?<\/table>/i.exec(html);
+  if (!tabela) return [];
+  const linhas = [];
+  for (const tr of tabela[0].matchAll(/<tr[^>]*>([\s\S]*?)(?=<tr[\s>]|<\/table>)/gi)) {
+    const l = [];
+    for (const td of tr[1].matchAll(/<t([dh])([^>]*)>([\s\S]*?)(?=<t[dh][\s>]|<\/tr>|$)/gi)) {
+      const v = entidadesHtml(semTags(td[3].replace(/<br\s*\/?>/gi, " ").replace(/<\/t[dh]>/gi, ""))).replace(/\s+/g, " ").trim();
+      l.push(v);
+      const span = +((/colspan\s*=\s*["']?(\d+)/i.exec(td[2]) || [])[1] || 1);
+      for (let i = 1; i < Math.min(span, 50); i++) l.push("");
+    }
+    linhas.push(l);
+  }
+  return linhas;
+}
+
+function lerXml2003(xml) {
+  const folha = /<(?:ss:)?Worksheet[\s\S]*?<\/(?:ss:)?Worksheet>/i.exec(xml);
+  const linhas = [];
+  for (const row of (folha ? folha[0] : xml).matchAll(/<(?:ss:)?Row[^>]*?(?:\/>|>([\s\S]*?)<\/(?:ss:)?Row>)/gi)) {
+    const l = [];
+    for (const c of (row[1] || "").matchAll(/<(?:ss:)?Cell([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:ss:)?Cell>)/gi)) {
+      const idx = /Index="(\d+)"/i.exec(c[1]);
+      if (idx) while (l.length < +idx[1] - 1) l.push("");
+      const dado = /<(?:ss:)?Data[^>]*>([\s\S]*?)<\/(?:ss:)?Data>/i.exec(c[2] || "");
+      l.push(dado ? desescapa(semTags(dado[1])).trim() : "");
+    }
+    linhas.push(l);
+  }
+  return linhas;
+}
+
+function lerTexto(t) {
+  const primeira = t.slice(0, (t.indexOf("\n") + 1) || undefined);
+  const tabs = (primeira.match(/\t/g) || []).length;
+  if (tabs && tabs >= (primeira.match(/;/g) || []).length && tabs >= (primeira.match(/,/g) || []).length)
+    return t.split(/\r?\n/).filter(l => l.trim()).map(l => l.split("\t").map(c => c.replace(/^"(.*)"$/s, "$1").trim()));
+  return lerCSV(t);
+}
+
+export function lerPlanilha(buf) {
+  if (!buf || !buf.length) throw new Error("O arquivo está vazio.");
+  if (buf[0] === 0x50 && buf[1] === 0x4b) return lerXlsx(buf);
+  if (ehXlsAntigo(buf)) {
+    try { return lerXls(buf); }
+    catch (e) { throw /[ãáéçõ]/.test(e.message) ? e : new Error("Não consegui ler este .xls (parece corrompido). Abra no Excel e salve como .xlsx."); }
+  }
+  const t = decodificar(buf);
+  const inicio = t.slice(0, 2000).trimStart().toLowerCase();
+  if (/urn:schemas-microsoft-com:office:spreadsheet/.test(t.slice(0, 4000))) return lerXml2003(t);
+  if (inicio.startsWith("<") || /<table/i.test(t.slice(0, 20000))) {
+    const l = lerTabelaHtml(t);
+    if (l.length) return l;
+    throw new Error("O arquivo é uma página da web, não uma planilha com tabela. Abra no Excel e salve como .xlsx ou .csv.");
+  }
+  if (t.includes("\u0000")) throw new Error("Não reconheci o formato do arquivo. Abra no Excel e salve como .xlsx ou .csv.");
+  return lerTexto(t);
 }

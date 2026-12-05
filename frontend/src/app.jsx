@@ -2058,6 +2058,7 @@ function ConCRM(){
     gestores:()=>api("/assinatura/gestores"),
     trocarTitular:(user_id)=>api("/assinatura/dono",{method:"POST",body:{user_id}}),
     importarLeads:(dados)=>api("/leads/import",{method:"POST",body:dados}),
+    lerPlanilhaLeads:(base64)=>api("/leads/import/ler",{method:"POST",body:{base64}}),
     importacoes:()=>api("/leads/importacoes"),
     apagarImportacao:(id,tudo)=>api("/leads/importacoes/"+id+(tudo?"?tudo=1":""),{method:"DELETE"}),
     gruposAntigos:()=>api("/leads/grupos-antigos"),
@@ -19737,7 +19738,18 @@ function BaseLeads({acoes,isMobile,pessoas,abrirConversa}){
     const f=e.target.files[0]; e.target.value=""; if(!f) return;
     setErro(""); setResultado(null);
     try{
-      const linhas=lerCSV(await f.text());
+      /* CSV é lido aqui mesmo; .xlsx, .xls (inclusive o ".xls" de outros
+         sistemas, que às vezes é tabela HTML ou texto) vão ao servidor, que
+         descobre o formato pelo conteúdo e devolve as linhas (05/12/2026). */
+      let linhas;
+      if(/\.csv$/i.test(f.name)) linhas=lerCSV(await f.text());
+      else{
+        setSubindo(true);
+        try{
+          const base64=await new Promise((ok,falhou)=>{const l=new FileReader();l.onload=()=>ok(String(l.result).split(",")[1]||"");l.onerror=()=>falhou(new Error("Não consegui ler o arquivo."));l.readAsDataURL(f);});
+          linhas=(await acoes.lerPlanilhaLeads(base64)).linhas;
+        }finally{ setSubindo(false); }
+      }
       if(linhas.length<2) throw new Error("A planilha parece vazia — precisa ter o cabeçalho e ao menos uma linha.");
       const semArquivo=f.name.replace(/\.[^.]+$/,"");
       setPronto({cabecalho:linhas[0],linhas:linhas.slice(1),mapa:mapearColunas(linhas[0]),
@@ -19804,7 +19816,7 @@ function BaseLeads({acoes,isMobile,pessoas,abrirConversa}){
             style={{flex:1,border:"none",outline:"none",background:"transparent",fontSize:isMobile?16:13,padding:"10px 0",color:C.ink,minWidth:0}}/>
         </div>
         <div style={{display:"flex",gap:8,flexShrink:0}}>
-          <input ref={arquivo} type="file" accept=".csv,text/csv" onChange={escolherArquivo} style={{display:"none"}}/>
+          <input ref={arquivo} type="file" accept=".csv,.xlsx,.xls,.xml,.tsv,.txt,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={escolherArquivo} style={{display:"none"}}/>
           <button onClick={()=>arquivo.current.click()} disabled={subindo}
             style={{flex:isMobile?1:"none",background:C.surface,color:C.greenDeep,border:`1px solid ${C.green}55`,borderRadius:10,padding:"11px 16px",
               fontSize:13.5,fontWeight:600,cursor:subindo?"default":"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
@@ -19958,7 +19970,7 @@ function BaseLeads({acoes,isMobile,pessoas,abrirConversa}){
         pessoas={pessoas} acoes={acoes} isMobile={isMobile} aoFechar={()=>setAcaoAberta(false)} aoAplicar={()=>{recarregar();setSelec(new Set());}}/>}
       <div style={{color:C.faint,fontSize:11.5,marginBottom:10,lineHeight:1.5}}>
         {lista===null?"Carregando…":`${filtrados.length} lead(s)`} · a planilha sai em CSV e abre direto no Excel.
-        <br/>Para <b>importar de outro CRM</b>: exporte em CSV com uma coluna de telefone. Nome, e-mail, origem, temperatura, etapa e corretor entram se existirem.
+        <br/>Para <b>importar de outro CRM</b>: suba o arquivo em Excel (.xlsx ou .xls) ou CSV, com uma coluna de telefone. Nome, e-mail, origem, temperatura, etapa e corretor entram se existirem.
       </div>
       <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:SOMBRA,overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",minWidth:700}}>
