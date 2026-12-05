@@ -13,6 +13,7 @@ import { gruposDuplicados, unirGrupos, unirGrupo, chave as chaveDoCelular } from
 import { STAGES, LINEAR, GATILHOS, normalizePhone, inferStage, gatilhosNaConversa } from "../services/stages.js";
 import { validarTelefone, paisPorIso, leadPorTelefone, formasDoTelefone, normalizarPeloPadrao } from "../services/telefone.js";
 import { salvar } from "../services/storage.js";
+import { lerPlanilha } from "../services/xlsx.js";
 import { lerPrintSimulacao, iaConfigurada, resumirConversa, etapaDaConversa, proximaMensagem, CAMPOS_SIMULACAO } from "../services/ia.js";
 import { textoDasFichas } from "../services/ia-produtos.js";
 import { registrar as registrarUsoIA } from "../services/iauso.js";
@@ -486,6 +487,25 @@ function valorBR(valor) {
   const n = Number(t);
   return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
+
+/* LÊ A PLANILHA NO SERVIDOR (05/12/2026, leads da Chiabai exportados da Univen
+   em .xls). A tela só sabia ler CSV; .xlsx, .xls e os ".xls" que por dentro são
+   tabela HTML, XML do Excel 2003 ou texto com tabulação chegam aqui como
+   base64 e voltam como linhas. Não grava nada: a conferência (prévia) e a
+   importação continuam sendo a rota de baixo, com as mesmas regras. */
+r.post("/import/ler", roles("adm"), (req, res) => {
+  const { base64 } = req.body || {};
+  if (!base64 || typeof base64 !== "string") return res.status(400).json({ error: "Escolha o arquivo da planilha." });
+  const buf = Buffer.from(base64, "base64");
+  if (buf.length > 30 * 1024 * 1024) return res.status(413).json({ error: "Planilha maior que 30 MB. Divida em partes." });
+  try {
+    const linhas = lerPlanilha(buf).map(l => l.map(c => String(c ?? "").trim())).filter(l => l.some(Boolean));
+    if (linhas.length < 2) return res.status(422).json({ error: "A planilha parece vazia — precisa ter o cabeçalho e ao menos uma linha." });
+    res.json({ linhas });
+  } catch (e) {
+    res.status(422).json({ error: e.message || "Não consegui ler a planilha." });
+  }
+});
 
 r.post("/import", roles("adm"), (req, res) => {
   const { linhas, origem_fixa, corretores: mapaEnviado, rotulo, arquivo, previa, pais } = req.body || {};

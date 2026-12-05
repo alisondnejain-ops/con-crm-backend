@@ -150,6 +150,27 @@ try {
   assert.equal(db.prepare("SELECT sale_value FROM leads WHERE phone = ?").get("5587994440002").sale_value, 180000);
   console.log("   Eva com R$ 275.000 em 13/06, Fábio com R$ 180.000");
 
+  caso("Planilha em .xls (Excel antigo), em tabela HTML disfarçada de .xls e em texto com tabulação viram linhas");
+  const ler = async (t, buf) => {
+    const r = await fetch(url("/leads/import/ler"), { method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ base64: buf.toString("base64") }) });
+    return { status: r.status, body: await r.json() };
+  };
+  let lido = await ler(tGestor, fs.readFileSync(path.join(aqui, "arquivos", "leads-exemplo.xls")));
+  assert.equal(lido.status, 200, JSON.stringify(lido.body));
+  assert.deepEqual(lido.body.linhas[0], ["Nome do cliente", "Celular", "Etapa", "Data de cadastro"]);
+  assert.deepEqual(lido.body.linhas[1], ["João da Conceição", "87991230001", "Em atendimento", "03/11/2026"]);
+  assert.equal(lido.body.linhas[3][1], "(87) 99123-0003");
+  const pv = await importar(tGestor, { linhas: lido.body.linhas.slice(1).map(l => ({ nome: l[0], telefone: l[1], etapa: l[2] })), previa: true });
+  assert.equal(pv.status, 200, JSON.stringify(pv.body));
+  lido = await ler(tGestor, Buffer.from('<html><table><tr><th>Nome</th><th>Telefone</th></tr><tr><td>Jos&eacute; &amp; Ana</td><td>(87) 99111-2222</td></tr></table></html>'));
+  assert.deepEqual(lido.body.linhas, [["Nome", "Telefone"], ["José & Ana", "(87) 99111-2222"]]);
+  lido = await ler(tGestor, Buffer.from("Nome\tTelefone\r\nMaria\t87991112222\r\n", "latin1"));
+  assert.deepEqual(lido.body.linhas, [["Nome", "Telefone"], ["Maria", "87991112222"]]);
+  assert.equal((await ler(tVero, Buffer.from("Nome\tTelefone\nA\t1\n"))).status, 403);
+  assert.equal((await ler(tGestor, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...Array(600).fill(0)]))).status, 422);
+  console.log("   .xls, HTML e texto lidos; corretor 403; .xls corrompido 422 com a frase");
+
   console.log(`\nTodos os ${n} casos passaram.`);
 } catch (e) {
   console.error("\nFALHOU:", e.message);
