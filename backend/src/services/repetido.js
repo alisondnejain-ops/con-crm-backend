@@ -20,7 +20,7 @@ import { catracasDoLeadNovo, gestorDaConta } from "./catracas.js";
 import { trocarResponsavel, moverLead } from "./movimento.js";
 import { avisar } from "./push.js";
 
-const REPASSE_VALIDO = ["mao", "prazo_vencido", "sem_resposta", "lote", "saida_equipe"];
+const REPASSE_VALIDO = ["mao", "prazo_vencido", "ao_gerente", "sem_resposta", "lote", "saida_equipe"];
 
 export function aplicarRepetido(orgId, lead, canal, extras = {}) {
   try {

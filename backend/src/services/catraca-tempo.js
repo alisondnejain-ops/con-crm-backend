@@ -28,7 +28,7 @@
      "perdidos para outro corretor", que é só repasse feito por uma pessoa. */
 import db from "../db.js";
 import { trocarResponsavel } from "./movimento.js";
-import { filaDaCatraca, marcarQueRecebeuNoLead, gestorDaConta } from "./catracas.js";
+import { filaDaCatraca, marcarQueRecebeuNoLead, gerenteDe } from "./catracas.js";
 import { avisar } from "./push.js";
 import { etapasDoComercial } from "./marcos.js";
 
@@ -72,11 +72,23 @@ export async function agirSemResposta(orgId, agora = Date.now()) {
        tira o lead. Os dois avisam UMA vez (as voltas vão à marca de "já avisou"). */
     if (l.tempo_acao === "aguardar" || l.tempo_acao === "notificar") {
       db.prepare("UPDATE leads SET catraca_voltas = ? WHERE id = ?").run(SEM_LIMITE, l.id);
-      const alvo = l.tempo_acao === "aguardar" ? l.assigned_to : gestorDaConta(orgId);
+      const alvo = l.tempo_acao === "aguardar" ? l.assigned_to : gerenteDe(orgId, l.assigned_to);
       if (alvo) avisar(alvo, { titulo: l.tempo_acao === "aguardar" ? "Cliente esperando você" : "Lead sem atendimento",
         corpo: l.tempo_acao === "aguardar" ? `${l.name} — ninguém falou com o cliente em ${l.tempo_resposta_min} min.`
           : `${l.name} está com ${l.dono_nome} há ${l.tempo_resposta_min} min sem conversa (catraca ${l.catraca_nome}).`, leadId: l.id }).catch(() => {});
       feitos.push({ lead_id: l.id, acao: l.tempo_acao });
+      continue;
+    }
+    /* "gerente" (05/12/2026): o lead vai para o gerente do corretor, que é
+       avisado; o corretor é avisado de que perdeu o lead. Conta como perda
+       dele nos relatórios (motivo "ao_gerente"). Uma vez só: o gerente não é
+       membro da catraca, então a regra não age de novo. */
+    if (l.tempo_acao === "gerente") {
+      const g = gerenteDe(orgId, l.assigned_to);
+      if (!g || !trocarResponsavel(l, g, null, "ao_gerente", { manterFunil: true })) continue;
+      feitos.push({ lead_id: l.id, de: l.assigned_to, para: g });
+      avisar(g, { titulo: "Lead para você", corpo: `${l.name} — ${l.dono_nome} não falou com o cliente em ${l.tempo_resposta_min} min (catraca ${l.catraca_nome}).`, leadId: l.id }).catch(() => {});
+      avisar(l.assigned_to, { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente: ninguém falou com o cliente em ${l.tempo_resposta_min} min.`, leadId: l.id }).catch(() => {});
       continue;
     }
     const f = filaDaCatraca(orgId, l.catraca_id);

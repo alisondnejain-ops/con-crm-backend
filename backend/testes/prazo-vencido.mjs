@@ -157,6 +157,32 @@ assert.equal(tarefasDe().length, 1, "não empilha enquanto a anterior está aber
 r = await req(tGestor, "PATCH", "/pipelines/etapas/" + etapa, { prazo_acao: "" });
 assert.equal((await r.json()).etapa.prazo_acao, null, "vazio volta ao padrão da conta");
 
+console.log("6d. 'Gerente': vai para o responsável do nível do corretor; sem responsável, sobe; conta como perda");
+const gerente = user("Gerente", "adm");
+const nivelPai = "n_" + randomUUID(), nivelFilho = "n_" + randomUUID();
+db.prepare("INSERT INTO estrutura_niveis (id,org_id,nome,tipo,pai_id,ordem,created_at,responsavel_id) VALUES (?,?,?,?,?,?,?,?)").run(nivelPai, org, "Gerência", "gerencia", null, 1, Date.now(), gerente);
+db.prepare("INSERT INTO estrutura_niveis (id,org_id,nome,tipo,pai_id,ordem,created_at,responsavel_id) VALUES (?,?,?,?,?,?,?,?)").run(nivelFilho, org, "Time sem responsável", "equipe", nivelPai, 2, Date.now(), null);
+db.prepare("UPDATE users SET nivel_id = ? WHERE id = ?").run(nivelFilho, marina);
+const { gerenteDe } = await import("../src/services/catracas.js");
+assert.equal(gerenteDe(org, marina), gerente, "time sem responsável sobe para a gerência");
+assert.equal(gerenteDe(org, rafael), gestor, "sem nível, o gestor da conta");
+assert.equal(gerenteDe(org, gerente) === gerente, false, "nunca devolve a própria pessoa");
+r = await req(tGestor, "PATCH", "/pipelines/etapas/" + etapa, { prazo_acao: "gerente" });
+assert.equal(r.status, 200);
+const praGerente = lead("Pro gerente", marina, agora - 2 * H);
+await agirNosVencidosEmTodas(agora);
+const dg = donoDe(praGerente);
+assert.equal(dg.assigned_to, gerente, "foi para o gerente da Marina");
+assert.equal(dg.stage_id, etapa, "não muda de etapa");
+const trG = db.prepare("SELECT trigger_reason motivo FROM lead_transfers WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1").get(praGerente);
+assert.equal(trG.motivo, "ao_gerente", "fica registrado como perda para o gerente");
+const R = await (await req(tGestor, "GET", "/reports?periodo=hoje")).json();
+const linhaM = (R.atendentes || []).find(x => x.id === marina);
+assert.ok(linhaM, "Marina está no relatório");
+assert.ok(linhaM.leads_perdidos_para_outro >= 1, "conta como perda da Marina: " + linhaM.leads_perdidos_para_outro);
+await req(tGestor, "PATCH", "/pipelines/etapas/" + etapa, { prazo_acao: "" });
+db.prepare("UPDATE users SET nivel_id = NULL WHERE id = ?").run(marina);
+
 console.log("7. Conta de autônomo não tem para onde mandar");
 const orgA = "org_" + randomUUID().slice(0, 8);
 db.prepare("INSERT INTO orgs (id,name,adm_code,created_at,tipo) VALUES (?,?,?,?,'autonomo')").run(orgA, "Solo", "PV-2", Date.now());

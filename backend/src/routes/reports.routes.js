@@ -154,7 +154,7 @@ r.get("/", (req, res) => {
        da imobiliária; os leads dela foram redistribuídos porque alguém
        tinha que ficar com eles, não porque ela perdeu nada). Penalizar por
        um número que não descreve a pessoa seria inventar uma culpa. */
-    const perdidosEventos = noPeriodo(eventos.perdidos, u.id, de, ate).filter(e => e.motivo === "mao");
+    const perdidosEventos = noPeriodo(eventos.perdidos, u.id, de, ate).filter(e => e.motivo === "mao" || e.motivo === "ao_gerente");
     /* Leads recebidos DIA A DIA. É a pergunta direta do gestor: "no dia 4,
        quantos exatamente ele recebeu?". Com o total do período só dá para
        responder puxando um relatório por dia, um de cada vez. */

@@ -284,7 +284,7 @@ function metricas(orgId, u, leads, ligacoesPorUsuario, vendasDoPeriodo, eventos,
      "mao"` — não a redistribuição automática de uma etapa nem a saída de um
      colega da equipe: nenhuma das duas é desempenho DELE). Vira PENALIDADE
      no componente "leads_perdidos" logo abaixo. */
-  const perdidosEventos = eventos ? noPeriodo(eventos.perdidos, u.id, de, ate).filter(e => e.motivo === "mao") : [];
+  const perdidosEventos = eventos ? noPeriodo(eventos.perdidos, u.id, de, ate).filter(e => e.motivo === "mao" || e.motivo === "ao_gerente") : [];
   const fechados = meus.filter(resolvido);
   // Mesma conta da tela: venda é a que FECHOU no período, venha o lead de quando vier.
   const vendas = vendasDoPeriodo.filter(l => l.assigned_to === u.id);
