@@ -104,6 +104,12 @@ let FILA_POR_ETAPA=false;
 let LEITURA_MIDIA={audio:false,imagem:false};
 let PAIS_CONTA_DE=null;
 const contaInterna=()=>TIPO_CONTA==="interna";
+/* A tabela de ferramentas de quem está logado (aba Permissões; partes desde
+   05/12/2026). Escrita pelo Workspace quando o alcance chega; qualquer tela lê
+   se uma parte ficou sem "Consultar" para esconder a aba dela. Sem tabela, ou
+   tabela salva antes das partes, nada some. */
+let TABELA_FERR=null;
+const veParte=(chave)=>!(TABELA_FERR&&TABELA_FERR[chave]&&TABELA_FERR[chave].consultar===false);
 /* A CONTA QUE VENDE UM EMPREENDIMENTO (11/11/2026, services/lotes.js): sai o
    que é de imobiliária (catálogo, plantão, site, simulação de financiamento,
    "Enviar imóvel") e entra o espelho de lotes. Ligado pelo master. */
@@ -8682,6 +8688,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
      caixa do Atender continua sendo a dele. */
   const [alcance,setAlcance]=useState(null);
   useEffect(()=>{ setAlcance(null); if(session.master) return; api("/estrutura/meu-alcance").then(setAlcance).catch(()=>{}); },[session.id,org&&org.id]);
+  TABELA_FERR=(alcance&&alcance.ferramentas)||null;
   const funilAmplo=supervisor||(alcance&&alcance.tipo!=="proprio");
   /* A aba aberta também é escolha da pessoa. Sem guardar, voltar do segundo
      plano no celular jogava todo mundo de volta na tela inicial do papel dele,
@@ -8930,6 +8937,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
        desmarcou em "Consultar" sai do menu. O servidor recusa do mesmo jeito. */
     .filter(item=>{ const t=alcance&&alcance.ferramentas; const f=FERRAMENTA_DO_MENU[item[0]];
       return !t||!f||!t[f]||t[f].consultar!==false; })
+    // E cada parte de Marketing sem "Consultar" tira o item dela do grupo.
+    .map(item=>item[4]?[item[0],item[1],item[2],item[3],item[4].filter(c=>veParte(PARTE_DO_MENU[c[0]]||""))]:item)
     ;
   /* A ORDEM QUE A PESSOA ESCOLHEU (05/10/2026): o Claude reorganiza o menu de
      quem pede — só a posição, os nomes continuam vindo daqui. Por último,
@@ -20436,7 +20445,7 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
           .map(([url,texto,icone,dica])=>
           <a key={texto} href={url} target="_blank" rel="noreferrer" title={dica+" — abre em outra aba"}
             style={{...BOTAO_SECUNDARIO,textDecoration:"none",color:C.greenDeep}}><Icon n={icone} size={13}/>{texto}</a>)}
-        {gestor&&<button onClick={()=>setPortais(true)} style={BOTAO_SECUNDARIO}><Icon n="link" size={14}/>Portais</button>}
+        {gestor&&veParte("imoveis.portais")&&<button onClick={()=>setPortais(true)} style={BOTAO_SECUNDARIO}><Icon n="link" size={14}/>Portais</button>}
         {gestor&&<button onClick={()=>setImportando(true)} style={BOTAO_SECUNDARIO} title="Trazer o catálogo do backup do Tokko Broker"><Icon n="upload" size={14}/>Importar</button>}
         <button onClick={()=>setEditando("novo")} style={BOTAO_PRIMARIO}><Icon n="plus" size={14}/>Cadastrar imóvel</button>
       </>}/>
@@ -22229,6 +22238,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
    passos: para quem (uma pessoa, escolhida pela função, ou um grupo da
    estrutura), quais leads vê, os indicadores (só pessoa) e o que pode fazer
    em cada ferramenta. Sem regra, vale o padrão da função. */
+const PARTE_DO_MENU={marketing:"marketing.disparos",fluxos:"marketing.fluxos",redes:"marketing.redes",formularios:"marketing.formularios"};
 const FERRAMENTA_DO_MENU={dashboard:"painel",funil:"funil",atendimento:"funil",catraca:"catracas",imoveis:"imoveis",cetrolab:"cetrolab",
   plantao:"plantao",gestao:"relatorios",marketing:"marketing",base:"base",equipe:"equipe",config:"configuracoes"};
 const ESCOPOS_TEXTO={
@@ -22242,7 +22252,7 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
   const [est,setEst]=useState(null), [cfg,setCfg]=useState(null), [erro,setErro]=useState(""), [ok,setOk]=useState("");
   const [modo,setModo]=useState("pessoa"), [funcao,setFuncao]=useState("corretor");
   const [alvo,setAlvo]=useState(""), [quem,setQuem]=useState("todos");
-  const [escopo,setEscopo]=useState(""), [equipes,setEquipes]=useState([]), [ferr,setFerr]=useState({}), [personalizar,setPersonalizar]=useState(false);
+  const [escopo,setEscopo]=useState(""), [equipes,setEquipes]=useState([]), [ferr,setFerr]=useState({}), [personalizar,setPersonalizar]=useState(false), [abertas,setAbertas]=useState({});
   const carregar=()=>Promise.all([api("/estrutura"),api("/estrutura/permissoes")]).then(([e,c])=>{setEst(e);setCfg(c);}).catch(e=>setErro(e.message));
   useEffect(()=>{carregar();},[]);
   const regraAtual=cfg&&alvo?cfg.regras.find(r=>r.alvo_tipo===modo&&r.alvo_id===alvo&&(modo==="pessoa"||r.quem===quem)):null;
@@ -22306,12 +22316,37 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
         <div style={{overflowX:"auto",opacity:personalizar?1:.55}}><table style={{borderCollapse:"collapse",width:"100%",minWidth:520,fontSize:12.5}}>
         <thead><tr style={{color:"#85937b",textAlign:"left"}}><th style={{padding:"6px 8px",fontWeight:600}}>Ferramenta</th>{["Consultar","Criar","Editar","Excluir","Exportar"].map(a=><th key={a} style={{padding:"6px 8px",fontWeight:600,textAlign:"center"}}>{a}</th>)}</tr></thead>
         <tbody>{cfg.ferramentas.map(f=>{ const vis=personalizar?ferr:padrao; const semTela=!tela(f);
-          return <tr key={f.id} style={{borderTop:"1px solid #edf1e6"}} title={semTela?"Esta tela não existe no menu desta função; aqui só dá para tirar.":""}>
-          <td style={{padding:"7px 8px",color:semTela?C.faint:C.ink}}>{f.nome}</td>
-          {["consultar","criar","editar","excluir","exportar"].map(a=><td key={a} style={{textAlign:"center",color:C.faint}}>{f.acoes.includes(a)
-            ?<input type="checkbox" disabled={!personalizar||!ehGestor||(semTela&&!(vis[f.id]&&vis[f.id][a]))} aria-label={`${f.nome}: ${a}`} checked={!!(vis[f.id]&&vis[f.id][a])}
-              onChange={e=>{ const v=e.target.checked; setFerr(o=>{ const n={...o,[f.id]:{...(o[f.id]||{}),[a]:v}}; if(a==="consultar"&&!v) for(const x of f.acoes) n[f.id][x]=false; if(a!=="consultar"&&v) n[f.id].consultar=true; return n; }); }}/>:"—"}</td>)}
-        </tr>;})}</tbody></table></div>
+          const partes=f.partes||[]; const k=(p)=>`${f.id}.${p.id}`; const aberta=!!abertas[f.id];
+          const comAcao=(a)=>partes.filter(p=>p.acoes.includes(a));
+          // Uma parte: Consultar desmarcado tira o resto; outra ação marcada marca Consultar.
+          const marcarParte=(n,p,a,v)=>{ const c=k(p); n[c]={...(n[c]||{}),[a]:v};
+            if(a==="consultar"&&!v) for(const x of p.acoes) n[c][x]=false;
+            if(a!=="consultar"&&v&&p.acoes.includes("consultar")) n[c].consultar=true; };
+          const travadaParte=(p,a)=>!personalizar||!ehGestor||((semTela||(p.soRestringe&&!(padrao[k(p)]&&padrao[k(p)][a])))&&!(vis[k(p)]&&vis[k(p)][a]));
+          const caixa=(a)=>{ const ps=comAcao(a);
+            if(!ps.length) return <input type="checkbox" disabled={!personalizar||!ehGestor||(semTela&&!(vis[f.id]&&vis[f.id][a]))} aria-label={`${f.nome}: ${a}`} checked={!!(vis[f.id]&&vis[f.id][a])}
+              onChange={e=>{ const v=e.target.checked; setFerr(o=>{ const n={...o,[f.id]:{...(o[f.id]||{}),[a]:v}}; if(a==="consultar"&&!v) for(const x of f.acoes) n[f.id][x]=false; if(a!=="consultar"&&v) n[f.id].consultar=true; return n; }); }}/>;
+            const on=ps.filter(p=>vis[k(p)]&&vis[k(p)][a]).length; const todas=on===ps.length;
+            return <input type="checkbox" ref={el=>{ if(el) el.indeterminate=on>0&&!todas; }} disabled={!personalizar||!ehGestor||(semTela&&!on)} aria-label={`${f.nome}: ${a}`} checked={todas}
+              onChange={()=>{ const v=!todas; setFerr(o=>{ const n={...o};
+                if(a==="consultar"&&!v) for(const p of partes) for(const x of p.acoes) marcarParte(n,p,x,false);
+                else for(const p of ps) if(!v||!travadaParte(p,a)) marcarParte(n,p,a,v);
+                return n; }); }}/>; };
+          return <React.Fragment key={f.id}><tr style={{borderTop:"1px solid #edf1e6"}} title={semTela?"Esta tela não existe no menu desta função; aqui só dá para tirar.":""}>
+          <td style={{padding:"7px 8px",color:semTela?C.faint:C.ink}}>{partes.length
+            ?<button onClick={()=>setAbertas(o=>({...o,[f.id]:!o[f.id]}))} aria-expanded={aberta} style={{border:"none",background:"none",padding:0,cursor:"pointer",color:"inherit",font:"inherit",display:"inline-flex",alignItems:"center",gap:6}}>
+              <span style={{display:"inline-block",transition:"transform .15s",transform:aberta?"rotate(90deg)":"none",color:C.faint,fontSize:10}}>▶</span>{f.nome}
+              <span style={{color:C.faint,fontSize:11}}>{partes.length} partes</span></button>
+            :f.nome}</td>
+          {["consultar","criar","editar","excluir","exportar"].map(a=><td key={a} style={{textAlign:"center",color:C.faint}}>{f.acoes.includes(a)?caixa(a):"—"}</td>)}
+        </tr>
+        {aberta&&partes.map(p=><tr key={k(p)} style={{background:"#fafcf8"}} title={p.soRestringe?"Desmarcar tira a ação; marcar não dá a quem a função não dá.":""}>
+          <td style={{padding:"6px 8px 6px 30px",color:semTela?C.faint:C.sub,fontSize:12}}>{p.nome}</td>
+          {["consultar","criar","editar","excluir","exportar"].map(a=><td key={a} style={{textAlign:"center",color:C.faint}}>{p.acoes.includes(a)
+            ?<input type="checkbox" disabled={travadaParte(p,a)} aria-label={`${f.nome} · ${p.nome}: ${a}`} checked={!!(vis[k(p)]&&vis[k(p)][a])}
+              onChange={e=>{ const v=e.target.checked; setFerr(o=>{ const n={...o}; marcarParte(n,p,a,v); return n; }); }}/>:"—"}</td>)}
+        </tr>)}
+        </React.Fragment>;})}</tbody></table></div>
         </React.Fragment>;})()}
       {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:10}}>{erro}</div>}
       {ok&&<div style={{color:C.green,fontSize:12.5,marginTop:10}}>{ok}</div>}
@@ -22455,7 +22490,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
   </div>;
 
   const comEstrutura=!!(org&&org.tipo!=="autonomo");
-  const abas=[["pessoas","Pessoas"+(aguardando.length?` (${aguardando.length})`:"")],...(comEstrutura?[["estrutura","Estrutura"],["permissoes","Permissões"]]:[]),["disp","Disponibilidade"]];
+  const abas=[["pessoas","Pessoas"+(aguardando.length?` (${aguardando.length})`:"")],...(comEstrutura?[["estrutura","Estrutura"],["permissoes","Permissões"]].filter(([k])=>veParte("equipe."+k)):[]),["disp","Disponibilidade"]];
   return <div style={{height:"100%",overflowY:"auto",padding:isMobile?14:"28px 32px"}}>
     <div style={{maxWidth:1200,margin:"0 auto"}}>
       <CabecalhoTela isMobile={isMobile} acoes={<React.Fragment>
@@ -22482,9 +22517,9 @@ function Equipe({acoes,session,org,isMobile,versao}){
 
       <AbasLinha abas={abas} ativa={aba} aoMudar={setAba}/>
 
-      {aba==="estrutura"&&comEstrutura&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="niveis" pedirNovo={pedirNivel}/>}
-      {aba==="permissoes"&&comEstrutura&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)}/>}
-      {aba==="permissoes"&&comEstrutura&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="pessoas"/>}
+      {aba==="estrutura"&&comEstrutura&&veParte("equipe.estrutura")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="niveis" pedirNovo={pedirNivel}/>}
+      {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)}/>}
+      {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="pessoas"/>}
 
       {/* Disponibilidade da equipe: é aqui que o gestor cobra quem não se
           prontificou e ajusta o horário em que a prontidão é encerrada. */}
@@ -22887,7 +22922,10 @@ function Configuracoes({acoes,session,isMobile,org,aoMudarMensagens,irPara}){
     ...(contaInterna()?[]:[["robo","Autoatendimento"]]),
     ["conexao","Conexão"],
     ...(session&&podeGerir(session)?[["anuncios","Anúncios do Meta"]]:[]),
-    ...(session&&session.master?[["ia","Uso da IA"]]:[])];
+    ...(session&&session.master?[["ia","Uso da IA"]]:[])]
+    .filter(([k])=>veParte({atendimento:"configuracoes.atendimento",funis:"configuracoes.funis",mensagens:"configuracoes.mensagens",robo:"configuracoes.autoatendimento",conexao:"configuracoes.conexao",anuncios:"configuracoes.anuncios"}[k]||""));
+  // A aba guardada pode ter sido tirada da pessoa: abre na primeira que ela vê.
+  if(abas.length&&!abas.some(a=>a[0]===aba)) setTimeout(()=>setAba(abas[0][0]),0);
   return <div style={{height:"100%",overflowY:"auto",padding:isMobile?14:"28px 32px"}}>
     <div style={{maxWidth:1100,margin:"0 auto"}}>
       <CabecalhoTela isMobile={isMobile} titulo="As regras da sua operação." sub="Configure fluxos de trabalho, integrações e atendimento em um só lugar."/>

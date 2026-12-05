@@ -106,9 +106,10 @@ await caso("9. Tabela vazia continua sendo o padrão da função", async () => {
 await caso("10. Tabela salva: o desmarcado é recusado, o marcado passa por cima do papel", async () => {
   const pad = (await G("/estrutura/permissoes")).body.padroes.corretor;
   const t = JSON.parse(JSON.stringify(pad));
-  t.imoveis = { consultar: false, criar: false, editar: false, excluir: false };
-  t.funil.criar = false;
-  t.configuracoes = { consultar: true, editar: true };
+  // Com partes (05/12/2026): o que vale é a parte; a chave da ferramenta é refeita pelo servidor.
+  for (const k of Object.keys(t)) if (k.startsWith("imoveis.")) for (const a of Object.keys(t[k])) t[k][a] = false;
+  t["funil.leads"].criar = false;
+  t["configuracoes.mensagens"] = { consultar: true, editar: true };
   r = await G("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: ana, ferramentas: t } });
   assert.equal(r.status, 200);
   r = await A("/produtos"); assert.equal(r.status, 403); assert.match(r.body.error, /Imóveis/);
@@ -120,6 +121,39 @@ await caso("10. Tabela salva: o desmarcado é recusado, o marcado passa por cima
   const B = cli(await login("b@s.com"));
   r = await B("/produtos"); assert.equal(r.status, 200);
   r = await B("/config/mensagens", { method: "POST", body: { titulo: "Oi", texto: "Olá" } }); assert.equal(r.status, 403);
+});
+await caso("11. Partes: dentro de Configurações, mensagens sim e conexão não; etapa e venda separadas", async () => {
+  const pad = (await G("/estrutura/permissoes")).body.padroes.sdr;
+  assert.ok(pad["configuracoes.mensagens"].editar && !pad["configuracoes.atendimento"].editar, "padrão da atendente por parte");
+  assert.ok((await G("/estrutura/permissoes")).body.ferramentas.find(f => f.id === "configuracoes").partes.length >= 6);
+  const t = JSON.parse(JSON.stringify((await G("/estrutura/permissoes")).body.padroes.corretor));
+  t["configuracoes.mensagens"] = { consultar: true, editar: true };
+  t["funil.venda"].editar = false;
+  r = await G("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: ana, ferramentas: t } });
+  assert.equal(r.status, 200);
+  const salvo = r.body.regras.find(x => x.alvo_id === ana).ferramentas;
+  assert.equal(salvo.configuracoes.editar, true, "a ferramenta fica marcada quando uma parte tem a ação");
+  r = await A("/config/mensagens", { method: "POST", body: { titulo: "Oi", texto: "Olá" } }); assert.notEqual(r.status, 403);
+  r = await A("/config/conexao/credenciais", { method: "POST", body: {} }); assert.equal(r.status, 403);
+  assert.match(r.body.error, /Conexão do WhatsApp/);
+  r = await A("/config/mensagens"); assert.notEqual(r.status, 403, "a leitura das mensagens prontas continua (a conversa usa)");
+  const lead = (await A("/leads")).body[0];
+  r = await A(`/leads/${lead.id}/venda`, { method: "PATCH", body: { valor: 1000, data: "2026-12-01" } }); assert.equal(r.status, 403);
+  assert.match(r.body.error, /Registrar venda/);
+  r = await A(`/leads/${lead.id}/temperatura`, { method: "PATCH", body: { priority: "QUENTE" } }); assert.notEqual(r.status, 403);
+  // Transferir lead só restringe: marcado para a corretora, a rota da supervisão continua recusando.
+  t["funil.repasse"].editar = true;
+  await G("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: ana, ferramentas: t } });
+  r = await A("/distribution/transfer", { method: "POST", body: { lead_id: lead.id, user_id: ana } }); assert.equal(r.status, 403);
+});
+await caso("12. Tabela salva antes das partes vale como antes; a tela recebe as partes preenchidas", async () => {
+  db.prepare("UPDATE acesso_regras SET ferramentas_json=? WHERE alvo_id=?").run(JSON.stringify({ configuracoes: { consultar: true, editar: true }, funil: { consultar: true, criar: true, editar: true, excluir: false } }), ana);
+  (await import("../src/services/acesso.js")).limparCache();
+  r = await G("/estrutura/permissoes");
+  const f = r.body.regras.find(x => x.alvo_id === ana).ferramentas;
+  assert.equal(f["configuracoes.conexao"].editar, true); assert.equal(f["funil.apagar"].excluir, true, "apagar mensagem herda o editar do funil");
+  r = await A("/estrutura/meu-alcance"); assert.equal(r.body.ferramentas["configuracoes.conexao"], undefined, "a conferência lê como foi salvo");
+  r = await A("/config/mensagens", { method: "POST", body: { titulo: "Oi2", texto: "Olá" } }); assert.notEqual(r.status, 403);
 });
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — permissões por escopo.");
 process.exit(falhas ? 1 : 0);
