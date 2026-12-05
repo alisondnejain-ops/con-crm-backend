@@ -90,6 +90,8 @@ export function linhasDaPessoa(userId) {
 /* Dispara para todos os aparelhos do usuário. Não lança nunca: push é aviso,
    não pode derrubar o recebimento de um lead nem o repasse de uma conversa. */
 export async function avisar(userId, { titulo, corpo, leadId }) {
+  // Só para os testes conferirem quem foi chamado (o mesmo de avisarDoLead).
+  if (process.env.PUSH_REGISTRAR === "1" && userId) console.log(`[push-aviso] ${userId} | ${titulo} | ${corpo}`);
   if (!configurado() || !userId) return { enviados: 0 };
   /* A MESMA PESSOA EM MAIS DE UMA CONTA (11/11/2026): o aparelho fica
      inscrito na linha da conta em que ela estava quando ativou o aviso, e o

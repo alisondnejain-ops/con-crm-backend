@@ -166,7 +166,12 @@ export async function agirNosVencidos(orgId, agora = Date.now()) {
     console.log(`[prazo] ${l.name}: prazo de "${l.etapa_nome}" venceu com ${l.dono_nome} — passou para outra pessoa`);
     const novo = db.prepare("SELECT name FROM users WHERE id = ?").get(destino);
     // Os avisos ficam fora do caminho: push que demora não segura a regra.
-    avisar(destino, { titulo: "Lead para você", corpo: `${l.name} — o prazo da etapa ${l.etapa_nome} venceu com ${l.dono_nome}.`, leadId: l.id }).catch(() => {});
+    /* O gerente que recebe por prazo vencido é avisado dizendo POR QUÊ e de
+       quem veio (05/12/2026, pedido do Ali): sem isso, um "Lead para você"
+       solto parece lead novo, e ele não sabe que é cliente que esfriou. */
+    avisar(destino, ehGerente
+      ? { titulo: "Lead da sua equipe para você", corpo: `${l.name} estava com ${l.dono_nome} e o prazo da etapa ${l.etapa_nome} venceu. Agora está com você.`, leadId: l.id }
+      : { titulo: "Lead para você", corpo: `${l.name} — o prazo da etapa ${l.etapa_nome} venceu com ${l.dono_nome}.`, leadId: l.id }).catch(() => {});
     avisar(l.assigned_to, ehGerente
       ? { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente (${novo?.name || "gerente"}): o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }
       : { titulo: "Lead repassado", corpo: `${l.name} foi para ${novo?.name || "outra pessoa"}: o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }).catch(() => {});
