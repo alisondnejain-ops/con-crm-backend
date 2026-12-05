@@ -22383,8 +22383,8 @@ function FerramentasDaRegra({ferramentas,padrao,ferr,setFerr,personalizar,setPer
               <div style={{color:C.ink,fontSize:13.5,fontWeight:700,fontFamily:DISPLAY}}>{f.nome}</div>
               <div style={{color:cor,fontSize:11.5,fontWeight:600,marginTop:2}}>{txt}</div>
             </div>
-            {comPartes&&<button onClick={()=>setAberta(abre?null:f.id)} aria-expanded={abre}
-              style={{border:"none",background:"none",color:C.greenDeep,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:FONT}}>{abre?"Fechar":"Ajustar"}</button>}
+            {comPartes&&<button className="botao-relevo" onClick={()=>setAberta(abre?null:f.id)} aria-expanded={abre}
+              style={{border:"1px solid #dce4db",background:"#fff",borderRadius:10,padding:"5px 12px",color:C.greenDeep,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:FONT}}>{abre?"Fechar":"Ajustar"}</button>}
             <button disabled={!mexe} role="switch" aria-checked={e!=="nada"} aria-label={`Liberar ${f.nome}`} onClick={()=>ligar(f,e==="nada")}
               style={{border:"none",background:"none",padding:0,cursor:mexe?"pointer":"default",color:e!=="nada"?C.green:C.faint,display:"flex"}}>
               <Icon n={e!=="nada"?"toggleOn":"toggleOff"} size={30}/></button>
