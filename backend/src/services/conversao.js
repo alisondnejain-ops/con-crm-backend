@@ -753,11 +753,15 @@ export function marcosDoPeriodo(orgId, filtros = {}, de, ate, agora = Date.now()
   const melhor = MARCOS.map(() => new Map());   // marco → lead → registro
   const pipes = (resto.pipeline_id ? [resto.pipeline_id]
     : db.prepare("SELECT id FROM pipelines WHERE org_id = ? ORDER BY created_at").all(orgId).map(r => r.id))
-    .filter(pid => !ehFunilDeSdr(orgId, pid));
-  for (const pid of pipes) {
+    /* Funil de SDR fica de fora, MENOS quando alguma etapa dele tem marco
+       escolhido (05/12/2026, Ali: "se o lead estiver na etapa Atendimento ele
+       já é qualificado, em qualquer funil") — e aí só essas etapas contam. */
+    .map(pid => ({ pid, sdr: ehFunilDeSdr(orgId, pid) }))
+    .filter(f => !f.sdr || db.prepare("SELECT 1 FROM pipeline_stages WHERE pipeline_id = ? AND is_active = 1 AND marco IS NOT NULL AND marco <> 'nenhum'").get(f.pid));
+  for (const { pid, sdr } of pipes) {
     const c = calcular(orgId, pid, { ...resto, _periodo: { de, ate } }, agora);
     if (c.erro || !c.unidades) continue;
-    const marcoDe = new Map(c.cfg.marcos.map(e => [e.id, marcoDaEtapa(e, { interna })]));
+    const marcoDe = new Map(c.cfg.marcos.filter(e => !sdr || (e.marco && e.marco !== "nenhum")).map(e => [e.id, marcoDaEtapa(e, { interna })]));
     for (const u of c.unidades)
       for (const [sid, ch] of u.chegadas) {
         const k = marcoDe.get(sid);

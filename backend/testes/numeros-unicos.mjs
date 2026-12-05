@@ -156,5 +156,13 @@ const antes2 = S.marcosDaPessoa(org, joao, DE, ATE).qualificados;
 P.editarEtapa(org, CHI2.e["Atendimento"], { marco: "qualificado" });
 assert.equal(S.marcosDaPessoa(org, joao, DE, ATE).qualificados, antes2 + 1, "a etapa com marco escolhido não some do funil");
 
+console.log("7. Atendimento marcada como Qualificado num funil de SDR também conta (e só ela)");
+const SDR = funil("SDR Chiabai", [["Inbox"], ["Atendimento"], ["Lead qualificado", 1, "ganho"]]);
+db.prepare("UPDATE pipelines SET type = 'sdr' WHERE id = ?").run(SDR.id);
+const l10 = lead(SDR, "Inbox", NO(1), joao); mover(SDR, l10, "Atendimento", NO(4));
+const antes3 = S.marcosDaPessoa(org, joao, DE, ATE).qualificados;
+P.editarEtapa(org, SDR.e["Atendimento"], { marco: "qualificado" });
+assert.equal(S.marcosDaPessoa(org, joao, DE, ATE).qualificados, antes3 + 1, "SDR com marco escolhido entra na conta");
+
 console.log("\nTudo certo ✅ — um número, uma conta.");
 process.exit(0);
