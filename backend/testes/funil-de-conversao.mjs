@@ -144,12 +144,12 @@ assert.equal(r.base, 1);
 assert.equal(linha(r, "Agendamento").chegaram, 1);
 console.log("   1 lead, 1 entrada");
 
-console.log("6. Perder o lead não o tira da coorte em que entrou");
+console.log("6. Perder o lead não o tira; voltar para antes da qualificação tira (05/12/2026)");
 mover(F5, v5, "Perdido", SET(15));
 const v5b = lead(F5, "Inbox", SET(11)); caminho(F5, v5b, ["Qualificado", "Inbox"], SET(12));
 r = conv(F5);
-assert.equal(r.base, 2);
-console.log("   base 2: um perdido, um devolvido ao Inbox");
+assert.equal(r.base, 1, "o perdido continua; o devolvido ao Inbox deixou de ser qualificado");
+console.log("   base 1: o perdido conta, o devolvido ao Inbox não");
 
 console.log("7. O que acontece depois do corte não entra");
 const F7 = novoFunil("Corte");
@@ -398,6 +398,8 @@ db.prepare("UPDATE pipeline_stages SET created_at = ? WHERE name = 'Proposta' AN
 C.identificarEtapasDoHistorico(org);
 assert.equal(db.prepare("SELECT para_stage_id FROM lead_etapas WHERE lead_id = ? AND para = 'Proposta'").get(h20).para_stage_id,
   F20.e["Proposta"], "só a etapa que já existia é candidata");
+// O lead está hoje onde o histórico o levou (senão contaria como "voltou ao Inbox").
+db.prepare("UPDATE leads SET stage = 'Proposta', stage_id = ? WHERE id = ?").run(F20.e["Proposta"], h20);
 r = conv(F20);
 assert.equal(r.base, 1);
 assert.equal(r.cobertura.com_lacunas, 1, "a mudança sem etapa identificada é avisada");
