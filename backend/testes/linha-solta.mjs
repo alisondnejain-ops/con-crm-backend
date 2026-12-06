@@ -116,5 +116,22 @@ assert.equal(lead().canal_id, null);
 await chega("token-da-marina", "Alguém aí?", "m7", true);
 assert.ok(!temMsg("Alguém aí?"));
 
+console.log("9. Dono trocado SEM passar pela troca (sem marca): a linha da Marina não entra e não puxa a conversa");
+db.prepare("DELETE FROM leads_linhas_soltas WHERE lead_id = ?").run(lead().id);
+db.prepare("UPDATE leads SET assigned_to = 'u_rafael', canal_id = NULL WHERE id = ?").run(lead().id);
+chamados();
+await chega("token-da-marina", "Marina, ainda está aí?", "m8");
+assert.ok(!temMsg("Marina, ainda está aí?"), "mensagem na linha de quem não é o dono não pode entrar");
+assert.equal(lead().canal_id, null, "a conversa não pode voltar para o celular da Marina");
+assert.ok(chamados().some(x => x.startsWith("u_rafael | ")), "o Rafael devia ser avisado");
+await chega("token-da-marina", "Respondendo pelo meu celular", "m9", true);
+assert.ok(!temMsg("Respondendo pelo meu celular"));
+
+console.log("10. Lead preso na linha de outra pessoa é corrigido no start");
+db.prepare("DELETE FROM leads_linhas_soltas WHERE lead_id = ?").run(lead().id);
+db.prepare("UPDATE leads SET canal_id = ? WHERE id = ?").run(linha.id, lead().id);
+await import("../src/services/linha-solta.js?start2");
+assert.equal(lead().canal_id, null, "o lead preso devia voltar ao número da imobiliária");
+
 console.log("\nOK — linha pessoal do antigo dono solta no repasse.");
 fim(0);
