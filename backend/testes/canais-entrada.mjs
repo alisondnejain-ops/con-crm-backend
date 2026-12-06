@@ -96,37 +96,31 @@ console.log("3. E ele já entra com `assigned_at`, para subir na caixa dela");
 assert.ok(l.assigned_at, "sem isso o lead recém-chegado afundaria atrás dos antigos");
 console.log("   carimbado");
 
-console.log("4. A conversa passa a acontecer na LINHA QUE O CLIENTE USOU");
-/* O cliente escreve para o número que ele tem salvo. Responder por outro faz a
-   resposta chegar como mensagem de um desconhecido — e ninguém de dentro vê. */
+console.log("4. Lead que está com OUTRA pessoa não entra pelo WhatsApp pessoal da Marina");
+/* Regra de 06/12/2026 (Chiabai): lead com dono só conversa pelo número da
+   imobiliária ou pela linha de quem está com ele. A mensagem no celular da
+   Marina não entra, a conversa não vai para o celular dela, e quem está com o
+   lead é avisado para chamar o cliente pelo número da imobiliária. */
 await mandar("token-da-marina", "5587911110001", "mudei para o seu número"); await esperar();
 l = leadDe("5587911110001");
-console.log(`   o lead que era da casa agora fala pela linha ${l.canal_id === daMarina.id ? "da Marina" : "da casa"}`);
-assert.equal(l.canal_id, daMarina.id);
+console.log(`   continua na linha ${l.canal_id ? "pessoal" : "da casa"}`);
+assert.equal(l.canal_id, null);
+assert.ok(!db.prepare("SELECT 1 FROM messages WHERE lead_id=? AND body=?").get(l.id, "mudei para o seu número"));
 
-console.log("5. E VOLTA quando ele escreve para a casa de novo");
-/* Vale nos dois sentidos: quem manda é a última linha usada, não a última
-   escolha feita numa tela. */
+console.log("5. O cliente escreve na casa de novo: entra normal");
 await mandar("token-da-casa", "5587911110001", "voltei pro número antigo"); await esperar();
 l = leadDe("5587911110001");
-console.log(`   voltou para a linha ${l.canal_id ? "pessoal" : "da casa"}`);
 assert.equal(l.canal_id, null);
 
 console.log("6. É o MESMO lead — a conversa não se parte em duas");
-/* Dois leads para o mesmo cliente partiriam o histórico, o relatório e o
-   repasse, que é exatamente o que este CRM existe para não deixar acontecer. */
 const quantos = db.prepare("SELECT COUNT(*) n FROM leads WHERE phone LIKE ?").get("%11110001").n;
 const msgs = db.prepare("SELECT canal_id FROM messages WHERE lead_id=? ORDER BY created_at").all(l.id);
-console.log(`   ${quantos} lead · ${msgs.length} mensagens, em ${new Set(msgs.map(m => m.canal_id)).size} linha(s)`);
+console.log(`   ${quantos} lead · ${msgs.length} mensagens`);
 assert.equal(quantos, 1);
-assert.equal(msgs.length, 3);
+assert.equal(msgs.length, 2);
 
 console.log("7. Cada mensagem guarda POR ONDE passou");
-/* O lead aponta para o presente; a mensagem guarda o passado. Sem isso, uma
-   conversa que migrou ficaria toda marcada como se tivesse saído da linha
-   atual — e "por onde isso foi combinado" é a pergunta que duas linhas criam. */
-console.log(`   ${msgs.map(m => m.canal_id ? "Marina" : "casa").join(" → ")}`);
-assert.deepEqual(msgs.map(m => m.canal_id), [null, daMarina.id, null]);
+assert.deepEqual(msgs.map(m => m.canal_id), [null, null]);
 
 console.log("8. Mensagem de uma linha DESCONHECIDA não entra em ninguém");
 /* Lead na casa errada é pior que lead perdido. E o diagnóstico diz o que

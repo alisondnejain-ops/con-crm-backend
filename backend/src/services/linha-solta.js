@@ -67,7 +67,32 @@ export function soltarLinhaDoAntigo(lead, novoUserId) {
 export function linhaSoltaDoLead(lead, canal) {
   if (!lead || !canal || canal.tipo !== "corretor") return null;
   if (canal.user_id && lead.assigned_to === canal.user_id) return null;
-  return db.prepare("SELECT * FROM leads_linhas_soltas WHERE lead_id = ? AND canal_id = ?").get(lead.id, canal.id) || null;
+  const marca = db.prepare("SELECT * FROM leads_linhas_soltas WHERE lead_id = ? AND canal_id = ?").get(lead.id, canal.id);
+  if (marca) return marca;
+  /* SEM A MARCA, MAS COM OUTRO DONO (06/12/2026, Chiabai). O lead pode ter
+     trocado de dono por um caminho que não passou pela troca — e aí a marca
+     nunca nasceu, a mensagem do antigo dono entrava e a conversa voltava para
+     o celular dele. A regra passa a ser o FATO, não a marca: lead que está com
+     uma pessoa não conversa pelo WhatsApp pessoal de outra. Exceção: a linha
+     escolhida como entrada de uma catraca (ali o lead é de quem a catraca
+     sorteou, de propósito). Lead na fila continua como era. */
+  if (!lead.assigned_to || !canal.user_id || linhaDeCatraca(lead.org_id, canal.id)) return null;
+  return marcarSolta(lead.id, canal.id, lead.org_id, canal.user_id) ;
+}
+
+const linhaDeCatraca = (orgId, canalId) => !!db.prepare(`SELECT 1 FROM catraca_canais x JOIN catracas k ON k.id = x.catraca_id
+  WHERE x.org_id = ? AND x.canal = 'linha' AND x.ref = ? AND k.ativa = 1 LIMIT 1`).get(orgId, String(canalId));
+
+function marcarSolta(leadId, canalId, orgId, userId) {
+  try {
+    db.prepare(`INSERT OR IGNORE INTO leads_linhas_soltas (lead_id, canal_id, org_id, user_id, desde)
+      VALUES (?,?,?,?,?)`).run(leadId, canalId, orgId, userId, Date.now());
+    db.prepare("UPDATE leads SET canal_id = NULL WHERE id = ? AND canal_id = ?").run(leadId, canalId);
+    return db.prepare("SELECT * FROM leads_linhas_soltas WHERE lead_id = ? AND canal_id = ?").get(leadId, canalId);
+  } catch (e) {
+    console.error("[linha-solta] não consegui marcar a linha:", e.message);
+    return null;
+  }
 }
 
 /* Marca a hora do aviso e diz se ele deve sair agora. */
@@ -77,27 +102,22 @@ export function podeAvisarLinhaSolta(marca, agora = Date.now()) {
   return true;
 }
 
-/* OS LEADS REPASSADOS ANTES DESTA REGRA. Uma vez só: lead que está com uma
-   pessoa e com a conversa presa na linha pessoal de OUTRA volta para o número
-   da imobiliária, e aquela linha fica solta dele — senão o que o novo dono
-   escreve continuaria saindo pelo celular do antigo. Lead na fila (sem dono)
-   não é tocado: não dá para saber se a linha é de um antigo dono. */
-if (!db.prepare("SELECT 1 FROM config_plataforma WHERE chave = 'linhas_soltas_antigas'").get()) {
-  try {
-    const presos = db.prepare(`SELECT l.id, l.org_id, c.id AS canal_id, c.user_id FROM leads l
-      JOIN canais c ON c.id = l.canal_id
-      WHERE c.tipo = 'corretor' AND l.assigned_to IS NOT NULL AND c.user_id IS NOT NULL AND c.user_id <> l.assigned_to`).all();
-    db.transaction(() => {
-      for (const p of presos) {
-        db.prepare(`INSERT OR IGNORE INTO leads_linhas_soltas (lead_id, canal_id, org_id, user_id, desde)
-          VALUES (?,?,?,?,?)`).run(p.id, p.canal_id, p.org_id, p.user_id, Date.now());
-        db.prepare("UPDATE leads SET canal_id = NULL WHERE id = ?").run(p.id);
-      }
-      db.prepare("INSERT OR REPLACE INTO config_plataforma (chave, valor, atualizado_em) VALUES ('linhas_soltas_antigas', ?, ?)")
-        .run(String(presos.length), Date.now());
-    })();
-    if (presos.length) console.log(`[linha-solta] ${presos.length} lead(s) repassado(s) antes da regra voltaram para o número da imobiliária`);
-  } catch (e) {
-    console.error("[linha-solta] ajuste dos leads antigos falhou (tenta de novo no próximo start):", e.message);
+/* OS LEADS PRESOS NA LINHA PESSOAL DE OUTRA PESSOA. Roda a CADA start
+   (era uma vez só, em 05/11/2026; em 06/12/2026 a Chiabai mostrou leads que
+   ficaram presos depois dela, por trocas de dono que não passaram pela regra):
+   lead que está com uma pessoa e com a conversa na linha pessoal de OUTRA
+   volta para o número da imobiliária, e aquela linha fica solta dele. A
+   consulta só acha o que está errado — rodar de novo não mexe em nada certo.
+   Lead na fila e linha de entrada de catraca não são tocados. */
+try {
+  const presos = db.prepare(`SELECT l.id, l.org_id, c.id AS canal_id, c.user_id FROM leads l
+    JOIN canais c ON c.id = l.canal_id
+    WHERE c.tipo = 'corretor' AND l.assigned_to IS NOT NULL AND c.user_id IS NOT NULL AND c.user_id <> l.assigned_to`).all()
+    .filter(p => !linhaDeCatraca(p.org_id, p.canal_id));
+  if (presos.length) {
+    db.transaction(() => { for (const p of presos) marcarSolta(p.id, p.canal_id, p.org_id, p.user_id); })();
+    console.log(`[linha-solta] ${presos.length} lead(s) presos na linha pessoal de outra pessoa voltaram para o número da imobiliária`);
   }
+} catch (e) {
+  console.error("[linha-solta] ajuste dos leads presos falhou (tenta de novo no próximo start):", e.message);
 }
