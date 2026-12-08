@@ -163,7 +163,8 @@ export function alcanceDe(user) {
        nível da Estrutura, numa conta com diretor, vê só a gerência dele — leads,
        números e pessoas. A visão da operação inteira é da diretoria. Regra
        explícita da aba Permissões continua valendo por cima. */
-    const gerente = !(regra && regra.escopo) && gerenteRestrito(orgId, u);
+    const ehGerente = gerenteRestrito(orgId, u);
+    const gerente = !(regra && regra.escopo) && ehGerente;
     const tipo = regra && regra.escopo ? regra.escopo : gerente ? "equipe" : (sup ? "operacao" : "proprio");
     if (tipo === "operacao") valor = { tipo, ids: null, fila: true, explicito: !!(regra && regra.escopo), ferramentas: (regra && regra.ferramentas) || null };
     else {
@@ -173,6 +174,8 @@ export function alcanceDe(user) {
         const niveis = niveisDaConta(orgId);
         let base = ((regra && regra.equipes) || []).filter(id => niveis.some(n => n.id === id));
         if (!base.length && gerente) base = niveis.filter(n => n.responsavel_id === u.id).map(n => n.id);
+        // O gerente é MEMBRO de um nível de cima (a diretoria dele): "a equipe dele" é a que ele chefia, nunca o nível de cima inteiro.
+        if (!base.length && ehGerente) base = niveis.filter(n => n.responsavel_id === u.id).map(n => n.id);
         if (!base.length) base = [...niveis.filter(n => n.responsavel_id === u.id).map(n => n.id), ...(u.nivel_id ? [u.nivel_id] : [])];
         const todosNiveis = new Set(); for (const b of base) for (const x of abaixo(niveis, b)) todosNiveis.add(x);
         niveisVistos = todosNiveis;
@@ -201,11 +204,20 @@ export function alcanceDe(user) {
    desse funil na Visão geral). Os números por pessoa (Painel, Score,
    Relatórios) continuam os do alcance. Lead sem funil gravado é do funil
    padrão, como no Kanban. */
+/* "Inteiro" quer dizer: a fila e os leads das ATENDENTES, mais os da gerência.
+   Lead de corretor ou gestor de OUTRA equipe nunca entra (09/12/2026: o
+   gerente marcado com o funil inteiro via a equipe de outro gerente). */
 function funisInteiros(orgId, regra) {
   const lista = ((regra && regra.funis) || []).filter(id => db.prepare("SELECT 1 FROM pipelines WHERE id=? AND org_id=?").get(id, orgId));
-  if (!lista.length) return { funis: null, funilPadrao: null };
+  if (!lista.length) return { funis: null, funilPadrao: null, atendentes: null };
   const padrao = db.prepare("SELECT id FROM pipelines WHERE org_id=? AND is_default=1 LIMIT 1").get(orgId)?.id || null;
-  return { funis: new Set(lista), funilPadrao: padrao };
+  const atendentes = new Set(db.prepare("SELECT id FROM users WHERE org_id=? AND role='sdr'").all(orgId).map(x => x.id));
+  return { funis: new Set(lista), funilPadrao: padrao, atendentes };
+}
+/* Donos cujos leads o funil inteiro mostra: a gerência, as atendentes e a fila. */
+export function donosDoFunilInteiro(user) {
+  const a = alcanceDe(user);
+  return [...new Set([...(a.ids || []), ...(a.atendentes || []), "fila"])];
 }
 /* O funil `pid` é visto inteiro por esta pessoa? */
 export function veFunilInteiro(user, pid) {
@@ -246,7 +258,8 @@ export function pessoasNoAlcance(user, lista) {
 export function alcancaLead(user, lead) {
   const a = alcanceDe(user);
   if (!a.ids) return true;
-  if (a.funis && a.funis.has(lead.pipeline_id || a.funilPadrao)) return true;
+  if (a.funis && a.funis.has(lead.pipeline_id || a.funilPadrao)
+    && (!lead.assigned_to || a.ids.has(lead.assigned_to) || a.atendentes.has(lead.assigned_to))) return true;
   if (!lead.assigned_to) return a.fila;
   return a.ids.has(lead.assigned_to);
 }
