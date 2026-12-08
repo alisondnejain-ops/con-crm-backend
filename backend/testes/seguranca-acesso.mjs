@@ -252,6 +252,45 @@ try {
   r = await req("POST", `/orgs/${interna}/acesso-livre`, { liberado: true }, tAli);
   assert.equal(r.s, 409, "conta que não pede código não precisa de exceção");
 
+  caso("Implantação: sem código e sem saldo até a data, avisa a gestão UMA vez, e a gestão desliga");
+  const diaBR = (ms) => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);
+  assert.equal((await req("POST", `/orgs/${orgB}/implantacao`, { ate: diaBR(Date.now() + 10 * 86400000) }, tGestoraB)).s, 403, "só o master liga");
+  assert.equal((await req("POST", `/orgs/${orgB}/implantacao`, { ate: diaBR(Date.now() + 200 * 86400000) }, tAli)).s, 400, "no máximo 90 dias");
+  assert.equal((await req("POST", `/orgs/${orgB}/implantacao`, { ate: "2000-01-01" }, tAli)).s, 400, "data passada é recusada");
+  const avisosAntes = (saida.match(/Assunto: CETRO: implanta/g) || []).length;
+  r = await req("POST", `/orgs/${orgB}/implantacao`, { ate: diaBR(Date.now() + 10 * 86400000) }, tAli);
+  assert.equal(r.s, 200, JSON.stringify(r.b)); assert.ok(r.b.org.acesso.implantacao_ate > Date.now() + 9 * 86400000);
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal((saida.match(/Assunto: CETRO: implanta/g) || []).length, avisosAntes + 1, "ligar avisa a gestão uma vez");
+  const entradasAntes = (saida.match(/Assunto: CETRO: entrada do suporte/g) || []).length;
+  r = await req("POST", `/orgs/${orgB}/entrar`, {}, tAli);
+  assert.equal(r.s, 200, "entra sem código"); assert.equal(r.b.implantacao, true);
+  let tImp = r.b.token;
+  await req("POST", `/orgs/${orgB}/entrar`, {}, tAli);
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal((saida.match(/Assunto: CETRO: entrada do suporte/g) || []).length, entradasAntes, "entrar não avisa a cada vez");
+  const imp = db.prepare("SELECT * FROM acessos_master WHERE org_id = ? ORDER BY inicio DESC LIMIT 1").get(orgB);
+  assert.equal(imp.implantacao, 1); assert.ok(imp.ate > Date.now() + 9 * 86400000, "a entrada vale até o fim da implantação");
+  // Sem saldo do dia: mesmo com as horas do dia gastas, continua abrindo, e o uso não é somado.
+  db.prepare("INSERT OR REPLACE INTO acesso_livre_uso (org_id, dia, usado_ms) VALUES (?,?,?)").run(orgB, diaDe(Date.now()), 24 * 3600000);
+  db.prepare("UPDATE acessos_master SET visto_em = ? WHERE id = ?").run(Date.now() - 60000, imp.id);
+  assert.equal((await req("GET", "/leads", null, tImp)).s, 200, "sem limite de horas");
+  r = await req("GET", "/auth/conta/acesso", null, tGestoraB);
+  assert.ok(r.b.implantacao_ate, "a gestão vê até quando vale");
+  assert.ok(r.b.acessos.some(a => a.implantacao && a.aberto), "cada entrada continua na lista");
+  r = await req("POST", "/auth/conta/acesso/livre/desligar", {}, tGestoraB);
+  assert.equal(r.s, 200); assert.equal(r.b.implantacao_ate, null);
+  r = await req("GET", "/leads", null, tImp);
+  assert.equal(r.s, 403, "desligada pela gestão, a entrada para de abrir"); assert.match(r.b.error, /implantação/);
+  assert.equal((await req("POST", `/orgs/${orgB}/entrar`, {}, tAli)).s, 428, "voltou a pedir o código");
+  // Vencida a data, volta sozinha ao código.
+  await req("POST", `/orgs/${orgB}/implantacao`, { ate: diaBR(Date.now() + 5 * 86400000) }, tAli);
+  r = await req("POST", `/orgs/${orgB}/entrar`, {}, tAli); tImp = r.b.token;
+  db.prepare("UPDATE orgs SET implantacao_ate = ? WHERE id = ?").run(Date.now() - 1000, orgB);
+  assert.equal((await req("GET", "/leads", null, tImp)).s, 403, "passou a data, a entrada para");
+  assert.equal((await req("POST", `/orgs/${orgB}/entrar`, {}, tAli)).s, 428, "e volta a pedir o código");
+  assert.equal((await req("POST", `/orgs/${interna}/implantacao`, { ate: diaBR(Date.now() + 5 * 86400000) }, tAli)).s, 409);
+
   console.log(`\nOK — ${n} casos.`);
 } catch (e) {
   console.error("\nFALHOU:", e.stack || e.message);

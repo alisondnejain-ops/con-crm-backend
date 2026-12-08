@@ -2649,6 +2649,10 @@ db.exec("CREATE INDEX IF NOT EXISTS idx_acessos_master_org ON acessos_master(org
   const a = db.prepare("PRAGMA table_info(acessos_master)").all().map(c => c.name);
   if (!a.includes("sem_codigo")) db.exec("ALTER TABLE acessos_master ADD COLUMN sem_codigo INTEGER DEFAULT 0");
   if (!a.includes("visto_em")) db.exec("ALTER TABLE acessos_master ADD COLUMN visto_em INTEGER");
+  /* MODO IMPLANTAÇÃO (08/12/2026) — ver services/acesso-master.js → implantacaoAtiva. */
+  if (!o.includes("implantacao_ate")) db.exec("ALTER TABLE orgs ADD COLUMN implantacao_ate INTEGER");
+  if (!o.includes("implantacao_por")) db.exec("ALTER TABLE orgs ADD COLUMN implantacao_por TEXT");
+  if (!a.includes("implantacao")) db.exec("ALTER TABLE acessos_master ADD COLUMN implantacao INTEGER DEFAULT 0");
 }
 // O saldo diário da entrada sem código: quanto já foi usado em cada dia.
 db.exec(`CREATE TABLE IF NOT EXISTS acesso_livre_uso (

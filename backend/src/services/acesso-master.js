@@ -53,6 +53,16 @@ export const acessoLivre = (org) => !!(org && org.acesso_livre);
    pedido soma o tempo desde o anterior; intervalo maior que 2 minutos não
    conta — é a aba fechada ou o computador dormindo. O hub (`/orgs`) não conta:
    voltar ao hub para de gastar. O dia é o de Brasília. */
+/* MODO IMPLANTAÇÃO (08/12/2026, pedido do Ali: "estamos acessando essas
+   contas praticamente todos os dias, três ou quatro vezes ao dia… excesso de
+   notificações para os responsáveis"). O master liga numa conta com DATA
+   PARA ACABAR: até lá entra sem código, sem o saldo de horas do dia e sem
+   aviso a cada entrada. A gestão é avisada UMA vez, quando o modo é ligado,
+   vê em Minha conta até quando vale e desliga quando quiser. Cada entrada
+   continua na lista de acessos. Passada a data, volta sozinho ao código. */
+export const IMPLANTACAO_MAX_DIAS = 90;
+export const implantacaoAtiva = (org, agora = Date.now()) => !!(org && org.implantacao_ate && org.implantacao_ate > agora);
+
 const LIVRE_MS = () => ACESSO_LIVRE_HORAS * 3600000;
 const LACUNA_MAX = 2 * 60 * 1000;
 const FUSO_MS = 3 * 3600000; // Brasília, UTC-3 (sem horário de verão)
@@ -67,8 +77,10 @@ export const saldoLivreHoje = (orgId, agora = Date.now()) => Math.max(0, LIVRE_M
 /* Soma ao saldo do dia o tempo desde o último pedido desta entrada. */
 export function registrarUso(acessoId, agora = Date.now()) {
   if (!acessoId) return;
-  const a = db.prepare("SELECT id, org_id, sem_codigo, visto_em FROM acessos_master WHERE id = ?").get(String(acessoId));
+  const a = db.prepare("SELECT id, org_id, sem_codigo, implantacao, visto_em FROM acessos_master WHERE id = ?").get(String(acessoId));
   if (!a || !a.sem_codigo) return;
+  // Na implantação não há saldo do dia: só anota quando foi visto.
+  if (a.implantacao) { db.prepare("UPDATE acessos_master SET visto_em = ? WHERE id = ?").run(agora, a.id); return; }
   const delta = agora - (a.visto_em || agora);
   if (delta > 0 && delta <= LACUNA_MAX) {
     const soma = Math.min(delta, saldoLivreHoje(a.org_id, agora));
@@ -122,13 +134,14 @@ export function codigoConfere(orgId, digitado, agora = Date.now()) {
   return validos.some(c => crypto.timingSafeEqual(Buffer.from(c), Buffer.from(d)));
 }
 
-export function abrirAcesso(orgId, userId, agora = Date.now(), { semCodigo = false } = {}) {
+export function abrirAcesso(orgId, userId, agora = Date.now(), { semCodigo = false, implantacaoAte = null } = {}) {
   const id = "am_" + randomUUID();
   /* Sem código, a entrada vale até a meia-noite; quem a corta antes é o
-     saldo do dia (conferido a cada pedido em `acessoValido`). */
-  const ate = semCodigo ? fimDoDia(agora) : agora + ACESSO_HORAS * 3600000;
-  db.prepare("INSERT INTO acessos_master (id, org_id, user_id, inicio, ate, sem_codigo, visto_em) VALUES (?,?,?,?,?,?,?)")
-    .run(id, orgId, userId, agora, ate, semCodigo ? 1 : 0, agora);
+     saldo do dia (conferido a cada pedido em `acessoValido`). Na
+     implantação, vale até o fim dela. */
+  const ate = implantacaoAte ? implantacaoAte : semCodigo ? fimDoDia(agora) : agora + ACESSO_HORAS * 3600000;
+  db.prepare("INSERT INTO acessos_master (id, org_id, user_id, inicio, ate, sem_codigo, implantacao, visto_em) VALUES (?,?,?,?,?,?,?,?)")
+    .run(id, orgId, userId, agora, ate, semCodigo || implantacaoAte ? 1 : 0, implantacaoAte ? 1 : 0, agora);
   return id;
 }
 
@@ -138,14 +151,18 @@ export function acessoValido(acessoId, orgId, userId, agora = Date.now()) {
   if (!acessoId) return false;
   const a = db.prepare("SELECT * FROM acessos_master WHERE id = ?").get(String(acessoId));
   if (!a || a.org_id !== orgId || a.user_id !== userId || a.encerrado_em || a.ate <= agora) return false;
+  // Entrada da implantação: vale enquanto a implantação estiver ligada (a gestão pode desligar antes).
+  if (a.implantacao) return implantacaoAtiva(db.prepare("SELECT implantacao_ate FROM orgs WHERE id = ?").get(orgId), agora);
   return !a.sem_codigo || saldoLivreHoje(orgId, agora) > 0;
 }
 export const acessoSemCodigo = (acessoId) =>
   !!(acessoId && db.prepare("SELECT sem_codigo FROM acessos_master WHERE id = ?").get(String(acessoId))?.sem_codigo);
+export const acessoDaImplantacao = (acessoId) =>
+  !!(acessoId && db.prepare("SELECT implantacao FROM acessos_master WHERE id = ?").get(String(acessoId))?.implantacao);
 
 export function acessosDaConta(orgId) {
   const agora = Date.now();
-  return db.prepare(`SELECT a.id, a.inicio, a.ate, a.encerrado_em, a.sem_codigo, u.name AS quem
+  return db.prepare(`SELECT a.id, a.inicio, a.ate, a.encerrado_em, a.sem_codigo, a.implantacao, u.name AS quem
       FROM acessos_master a LEFT JOIN users u ON u.id = a.user_id
      WHERE a.org_id = ? ORDER BY a.inicio DESC LIMIT 20`).all(orgId)
     .map(a => ({ ...a, aberto: !a.encerrado_em && a.ate > agora }));

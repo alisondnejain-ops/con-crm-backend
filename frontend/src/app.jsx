@@ -2466,6 +2466,7 @@ function ConCRM(){
     importarLotes:(texto,previa)=>api("/lotes/importar",{method:"POST",body:{texto,previa}}),
     configLotes:(dados)=>api("/lotes/config",{method:"PATCH",body:dados}),
     definirAcessoLivre:(id,liberado)=>api(`/orgs/${id}/acesso-livre`,{method:"POST",body:{liberado}}),
+    definirImplantacao:(id,ate)=>api(`/orgs/${id}/implantacao`,{method:"POST",body:{ate}}),
     // Marketing (disparo em massa): estrutura — termo, número, listas, bloqueio.
     marketing:()=>api("/marketing"),
     aceitarTermoMarketing:()=>api("/marketing/termo",{method:"POST",body:{aceito:true}}),
@@ -5454,7 +5455,7 @@ function BotaoFerramentasHub({conta,acoes,aoMudar,compacto,curto}){
           </div>
           <div style={{display:"flex",gap:6}}>
             {[[false,"Pedir o código"],[true,"Entrar sem código"]].map(([v,t])=>{
-              const sel=!!conta.acesso.livre===v;
+              const sel=!!conta.acesso.livre===v&&!conta.acesso.implantacao_ate;
               return <button key={t} disabled={!!ocupado} onClick={async()=>{
                   if(sel) return;
                   setOcupado("livre"+v);
@@ -5465,6 +5466,7 @@ function BotaoFerramentasHub({conta,acoes,aoMudar,compacto,curto}){
                   border:`1px solid ${sel?(v?C.amber+"88":C.green+"55"):C.line}`,borderRadius:10,padding:"9px 10px",fontSize:12,fontWeight:600,cursor:sel?"default":"pointer"}}>
                 {ocupado==="livre"+v?"…":t}</button>;})}
           </div>
+          <ImplantacaoNoHub conta={conta} acoes={acoes} aoMudar={aoMudar}/>
         </div>}
         <CreditoNoHub conta={conta} acoes={acoes}/>
         {conta.mensalidade&&<MensalidadeNoHub conta={conta} acoes={acoes} aoMudar={aoMudar}/>}
@@ -5600,6 +5602,43 @@ const paraCampoData=(ms)=>{ if(!ms) return ""; const d=new Date(ms);
 /* CRÉDITO DE IA NO HUB (07/11/2026, services/ia-creditos.js): o master liga a
    cobrança por crédito nesta conta e lança crédito (cortesia ou correção).
    Desligado, o CETRO paga a IA da conta, como sempre foi. */
+/* MODO IMPLANTAÇÃO (08/12/2026): até uma data, o master entra sem código,
+   sem o saldo de horas do dia e sem aviso a cada entrada. A gestão é avisada
+   uma vez ao ligar e pode desligar em Minha conta. */
+function ImplantacaoNoHub({conta,acoes,aoMudar}){
+  const ativa=conta.acesso.implantacao_ate;
+  const dia=(ms)=>new Date(ms-3*3600000).toISOString().slice(0,10);
+  const padrao=dia(Date.now()+30*86400000);
+  const [ate,setAte]=useState(ativa?dia(ativa-1):padrao);
+  const [ocupado,setOcupado]=useState(false);
+  const [erro,setErro]=useState("");
+  const salvar=async(v)=>{
+    setOcupado(true); setErro("");
+    try{ await acoes.definirImplantacao(conta.id,v); await aoMudar(); }
+    catch(e){ setErro(e.message); } finally{ setOcupado(false); }
+  };
+  return <div style={{borderTop:`1px solid ${C.line}`,marginTop:10,paddingTop:10}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:3}}>
+      <span style={{flex:1,color:C.ink,fontSize:12.5,fontWeight:700}}>Implantação</span>
+      {ativa&&<span style={{background:C.amberSoft,color:"#8a6d1f",borderRadius:999,padding:"3px 9px",fontSize:10.5,fontWeight:700}}>até {fmtData(ativa-1)}</span>}
+    </div>
+    <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:8}}>
+      Até a data, entra sem código, sem limite de horas e sem avisar a gestão a cada entrada. Ela é avisada uma vez, ao ligar, e pode desligar. Depois da data, volta a pedir o código.
+    </div>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+      <input type="date" value={ate} onChange={e=>setAte(e.target.value)} disabled={ocupado}
+        min={dia(Date.now())} max={dia(Date.now()+(conta.acesso.implantacao_max_dias||90)*86400000)}
+        style={{flex:"1 1 140px",border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",fontSize:13,color:C.ink,background:"#fff"}}/>
+      <button disabled={ocupado||!ate} onClick={()=>salvar(ate)}
+        style={{flex:"1 1 auto",background:C.amberSoft,color:"#8a6d1f",border:`1px solid ${C.amber}88`,borderRadius:10,padding:"9px 10px",fontSize:12,fontWeight:600,cursor:"pointer"}}>
+        {ocupado?"…":ativa?"Mudar a data":"Ligar a implantação"}</button>
+      {ativa&&<button disabled={ocupado} onClick={()=>salvar(null)}
+        style={{flex:"1 1 auto",background:C.surface,color:C.sub,border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 10px",fontSize:12,fontWeight:600,cursor:"pointer"}}>Desligar</button>}
+    </div>
+    {erro&&<div style={{color:C.hot,fontSize:11.5,marginTop:6}}>{erro}</div>}
+  </div>;
+}
+
 function CreditoNoHub({conta,acoes}){
   const [d,setD]=useState(null);
   const [valor,setValor]=useState("");
@@ -17744,7 +17783,7 @@ function CodigoDeAcesso({acoes}){
   const fmtData=(t)=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   const encerrar=async()=>{ setEncerrando(true); try{ const x=await acoes.encerrarAcessoMaster(); setD(v=>({...v,acessos:x.acessos})); }catch(e){ setErro(e.message); } setEncerrando(false); };
   const desligarLivre=async()=>{ if(!window.confirm("Voltar a exigir o código de acesso? O CETRO só entra de novo com o código que você passar.")) return;
-    setDesligando(true); try{ const x=await acoes.desligarAcessoLivre(); setD(v=>({...v,livre:null,acessos:x.acessos})); }catch(e){ setErro(e.message); } setDesligando(false); };
+    setDesligando(true); try{ const x=await acoes.desligarAcessoLivre(); setD(v=>({...v,livre:null,implantacao_ate:null,acessos:x.acessos})); }catch(e){ setErro(e.message); } setDesligando(false); };
   const copiar=()=>{ try{ navigator.clipboard.writeText(d.codigo); setCopiado(true); setTimeout(()=>setCopiado(false),1500); }catch(e){} };
   const pct=Math.max(0,Math.min(100,(resta/(d.segundos||60))*100));
   return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:SOMBRA,padding:16,display:"flex",flexDirection:"column",gap:12}}>
@@ -17761,7 +17800,13 @@ function CodigoDeAcesso({acoes}){
         <div style={{color:resta<=10?C.hot:C.sub,fontSize:12,marginTop:5}}>{copiado?"Copiado.":`Muda em ${resta} s`}</div>
       </div>
     </div>
-    {d.livre&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:12.5,lineHeight:1.5,borderRadius:10,padding:"10px 12px"}}>
+    {d.implantacao_ate&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:12.5,lineHeight:1.5,borderRadius:10,padding:"10px 12px"}}>
+      <b>Implantação do CETRO até {fmtData(d.implantacao_ate-1)}</b>: a equipe do CETRO entra sem código para configurar e acompanhar a operação, sem avisar a cada entrada. Cada entrada aparece na lista abaixo.
+      <div><button onClick={desligarLivre} disabled={desligando}
+        style={{marginTop:8,border:`1px solid ${C.amber}88`,background:"#fff",color:"#8a6d1f",borderRadius:10,padding:"8px 11px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>
+        {desligando?"Desligando…":"Desligar a implantação"}</button></div>
+    </div>}
+    {d.livre&&!d.implantacao_ate&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:12.5,lineHeight:1.5,borderRadius:10,padding:"10px 12px"}}>
       <b>O CETRO pode entrar sem código</b>{d.livre.desde?` desde ${fmtData(d.livre.desde)}`:""}, para a implantação da sua conta: até {d.livre.horas} horas por dia, e você é avisado a cada entrada. Hoje foram usados {fmtDuracao(d.livre.usado_hoje_ms)}.
       <div><button onClick={desligarLivre} disabled={desligando}
         style={{marginTop:8,border:`1px solid ${C.amber}88`,background:"#fff",color:"#8a6d1f",borderRadius:10,padding:"8px 11px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>
@@ -17773,7 +17818,7 @@ function CodigoDeAcesso({acoes}){
         ?<div style={{color:C.sub,fontSize:12.5}}>Nenhuma até agora.</div>
         :<div style={{display:"flex",flexDirection:"column",gap:4}}>{d.acessos.slice(0,6).map(a=>
           <div key={a.id} style={{fontSize:12.5,color:a.aberto?C.ink:C.sub}}>
-            {fmtData(a.inicio)} · {a.quem||"CETRO"}{a.sem_codigo?" · sem código":""} · {a.aberto?<b style={{color:C.amber}}>{a.sem_codigo?"aberta agora":`aberta até ${fmtData(a.ate)}`}</b>:a.encerrado_em?"encerrada por vocês":"terminou"}</div>)}</div>}
+            {fmtData(a.inicio)} · {a.quem||"CETRO"}{a.implantacao?" · implantação":a.sem_codigo?" · sem código":""} · {a.aberto?<b style={{color:C.amber}}>{a.sem_codigo?"aberta agora":`aberta até ${fmtData(a.ate)}`}</b>:a.encerrado_em?"encerrada por vocês":"terminou"}</div>)}</div>}
       {abertos.length>0&&<button onClick={encerrar} disabled={encerrando}
         style={{marginTop:10,border:`1px solid ${C.line}`,background:"#fff",color:C.ink,borderRadius:10,padding:"9px 12px",fontSize:13,fontWeight:600,cursor:"pointer"}}>
         {encerrando?"Encerrando…":"Encerrar o acesso do CETRO agora"}</button>}
