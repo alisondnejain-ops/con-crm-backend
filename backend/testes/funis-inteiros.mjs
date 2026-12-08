@@ -36,6 +36,7 @@ const lead = (nome, dono, pid) => { const id = "l_" + randomUUID(), e = etapa(pi
     .run(id, org, nome, "55879" + Math.floor(Math.random() * 1e8), dono, e.name, e.id, pid, Date.now(), Date.now()); return id; };
 const lAna = lead("Cliente da Ana", ana, comercial), lCaio = lead("Cliente do Caio", caio, comercial);
 const lSdr = lead("No SDR com a atendente", sdr, sdrPipe), lFilaSdr = lead("No SDR sem dono", null, sdrPipe);
+const lCaioSdr = lead("No SDR com o Caio (outra gerência)", caio, sdrPipe);
 const login = async (e) => (await (await fetch(`${BASE}/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: e, password: "123456" }) })).json()).token;
 const cli = (t) => (p, o = {}) => fetch(BASE + p, { ...o, headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: o.body ? JSON.stringify(o.body) : undefined }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));
 const D = cli(await login("d@f.com")), GA = cli(await login("ga@f.com"));
@@ -66,13 +67,19 @@ await caso("3. Agora ele vê os leads do SDR (de qualquer dono) e abre a ficha; 
   assert.equal((await GA(`/leads/${lSdr}`)).status, 200);
   assert.equal((await GA(`/leads/${lCaio}`)).status, 403);
 });
+await caso("3b. O funil inteiro NÃO mostra lead de corretor de outra gerência (09/12/2026)", async () => {
+  r = await GA("/leads"); assert.ok(!r.body.some(l => l.id === lCaioSdr));
+  assert.equal((await GA(`/leads/${lCaioSdr}`)).status, 403);
+  const c = (await GA(`/painel/funil/${sdrPipe}/conferencia?conjunto=base`)).body;
+  assert.ok(!JSON.stringify(c).includes("Caio"), "a lista do funil não traz o lead do Caio");
+});
 await caso("4. O funil de SDR na Visão geral é o mesmo da diretoria (e do Kanban); o comercial continua o da gerência", async () => {
   const g = (await GA(`/painel/funil/${sdrPipe}`)).body, d = (await D(`/painel/funil/${sdrPipe}`)).body;
-  assert.equal(agora(g), 2); assert.equal(JSON.stringify(g.operacional), JSON.stringify(d.operacional));
+  assert.equal(agora(g), 2, "fila e atendente, sem o lead do Caio"); assert.equal(agora(d), 3);
   assert.equal(agora((await GA(`/painel/funil/${comercial}`)).body), 1, "comercial: só o da Ana");
   assert.equal(agora((await D(`/painel/funil/${comercial}`)).body), 2);
-  const vg = (await GA(`/painel?periodo=mes&pipeline_id=${sdrPipe}`)).body, vd = (await D(`/painel?periodo=mes&pipeline_id=${sdrPipe}`)).body;
-  assert.equal(JSON.stringify(vg.atendimento), JSON.stringify(vd.atendimento), "Visão geral com o funil de SDR = a da diretoria");
+  const vg = (await GA(`/painel?periodo=mes&pipeline_id=${sdrPipe}`)).body;
+  assert.ok(!JSON.stringify(vg).includes("Caio"), "Visão geral com o funil de SDR sem a outra gerência");
 });
 await caso("5. Os números por pessoa (Painel, Score, Relatórios) não mudaram", async () => {
   const semHora = (x) => JSON.stringify(x, (k, v) => ["agora", "gerado_em", "atualizado_em", "corte"].includes(k) ? undefined : v);
@@ -93,6 +100,17 @@ await caso("7. Tirar o funil da regra fecha de novo", async () => {
   limparCache();
   assert.ok(!(await GA("/leads")).body.some(l => l.id === lSdr));
   assert.equal((await GA(`/leads/${lSdr}`)).status, 403);
+});
+
+await caso("8. Gerente que é MEMBRO do nível de cima, com 'Leads da equipe' sem escolher equipe, vê só a gerência dele", async () => {
+  const topo = nivel("Diretoria", null);
+  db.prepare("UPDATE estrutura_niveis SET pai_id=? WHERE id IN (?,?)").run(topo, nA, nB);
+  db.prepare("UPDATE users SET nivel_id=? WHERE id=?").run(topo, gerA);
+  assert.equal((await D("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: gerA, escopo: "equipe", equipes: [] } })).status, 200);
+  limparCache();
+  r = await GA("/leads"); const ids = r.body.map(l => l.id);
+  assert.ok(ids.includes(lAna)); assert.ok(!ids.includes(lCaio)); assert.ok(!ids.includes(lCaioSdr));
+  assert.equal((await GA(`/leads/${lCaio}`)).status, 403);
 });
 
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — funis com visão completa.");

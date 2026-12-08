@@ -130,8 +130,9 @@ r.get("/", (req, res) => {
       const funis = alcance.funis ? [...alcance.funis] : [];
       const semFunil = funis.includes(alcance.funilPadrao) ? " OR l.pipeline_id IS NULL" : "";
       where.push(`(l.assigned_to IN (${ids.map(() => "?").join(",")})${alcance.fila ? " OR l.assigned_to IS NULL" : ""}`
-        + (funis.length ? ` OR l.pipeline_id IN (${funis.map(() => "?").join(",")})${semFunil}` : "") + ")");
-      args.push(...ids, ...funis);
+        + (funis.length ? ` OR ((l.pipeline_id IN (${funis.map(() => "?").join(",")})${semFunil})`
+          + " AND (l.assigned_to IS NULL OR l.assigned_to IN (SELECT id FROM users WHERE org_id = ? AND role = 'sdr')))" : "") + ")");
+      args.push(...ids, ...funis, ...(funis.length ? [org_id] : []));
     }
     // Caixa de atendimento da atendente: só o que está com ela e o que ainda não
     // tem dono. Sem isto ela enxerga a imobiliária inteira (é supervisora), e o
