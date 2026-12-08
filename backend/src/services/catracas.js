@@ -29,6 +29,7 @@
 import { randomUUID } from "node:crypto";
 import db from "../db.js";
 import { semMaster } from "../auth.js";
+import { ehGerenteRestrito } from "./acesso.js";
 import { filaDaVez, montarFila, pegarProximo, marcarQueRecebeu } from "./rodizio.js";
 import { proximoAtendente } from "./catraca.js";
 
@@ -40,9 +41,13 @@ import { proximoAtendente } from "./catraca.js";
 export const FALLBACKS = ["principal", "atendente", "gestor", "fila"];
 export const ACOES_TEMPO = ["proximo", "aguardar", "notificar", "gerente"];
 export const REPETIDOS = ["atual", "origem", "gestor", "etapa"];
+/* O primeiro gestor ativo — de preferência um que vê a operação inteira
+   (diretoria ou gestor sem restrição): o gerente de uma gerência não recebe
+   lead nem aviso da casa toda (08/12/2026). */
 export function gestorDaConta(orgId) {
-  return db.prepare(`SELECT id FROM users u WHERE u.org_id = ? AND u.role = 'adm' AND u.status = 'ativo'${semMaster("u")}
-    ORDER BY u.created_at LIMIT 1`).get(orgId)?.id || null;
+  const ids = db.prepare(`SELECT id FROM users u WHERE u.org_id = ? AND u.role = 'adm' AND u.status = 'ativo'${semMaster("u")}
+    ORDER BY u.created_at`).all(orgId).map(u => u.id);
+  return ids.find(id => !ehGerenteRestrito(orgId, id)) || ids[0] || null;
 }
 /* O GERENTE DO CORRETOR (05/12/2026, pedido do Ali): o responsável do nível
    em que a pessoa está na Estrutura; nível sem responsável (ou em que ela

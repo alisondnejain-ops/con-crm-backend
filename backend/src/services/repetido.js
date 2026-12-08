@@ -16,7 +16,7 @@
      gestor; o dono não muda.
    Lead com venda registrada nunca muda de mão por isto. Nunca lança. */
 import db from "../db.js";
-import { catracasDoLeadNovo, gestorDaConta } from "./catracas.js";
+import { catracasDoLeadNovo, gestorDaConta, gerenteDe } from "./catracas.js";
 import { trocarResponsavel, moverLead } from "./movimento.js";
 import { avisar } from "./push.js";
 
@@ -27,7 +27,8 @@ export function aplicarRepetido(orgId, lead, canal, extras = {}) {
     if (!lead || lead.sale_date) return null;
     const c = catracasDoLeadNovo(orgId, canal, extras)[0];
     if (!c || !c.repetido || c.repetido === "atual") return null;
-    const gestor = gestorDaConta(orgId);
+    // A gestão do lead que voltou é a do corretor que está com ele (o gerente dele); sem dono, a da casa.
+    const gestor = (lead.assigned_to && gerenteDe(orgId, lead.assigned_to)) || gestorDaConta(orgId);
     const avisarGestor = (texto) => { if (gestor) avisar(gestor, { titulo: "Lead voltou", corpo: texto, leadId: lead.id }).catch(() => {}); };
     if (c.repetido === "gestor") {
       if (!gestor || lead.assigned_to === gestor) return null;

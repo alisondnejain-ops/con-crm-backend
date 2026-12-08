@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import db from "../db.js";
+import { ehGerenteRestrito } from "./acesso.js";
 
 /* Notificação push (Web Push).
 
@@ -35,7 +36,8 @@ export function quemCuidaDaFila(orgId) {
   const base = `SELECT id FROM users WHERE org_id = ? AND status = 'ativo' AND COALESCE(master, 0) = 0`;
   const ativas = db.prepare(`${base} AND role = 'sdr' AND available = 1`).all(orgId).map(u => u.id);
   if (ativas.length) return ativas;
-  return db.prepare(`${base} AND role IN ('sdr', 'adm')`).all(orgId).map(u => u.id);
+  // O gerente (que vê só a gerência dele) não cuida da fila da casa: não é avisado dela (08/12/2026).
+  return db.prepare(`${base} AND role IN ('sdr', 'adm')`).all(orgId).map(u => u.id).filter(id => !ehGerenteRestrito(orgId, id));
 }
 
 /* Avisa quem está com o lead; sem dono, quem cuida da fila. Nunca lança. */

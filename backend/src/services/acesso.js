@@ -201,6 +201,20 @@ function gerenteRestrito(orgId, u) {
   return !!db.prepare("SELECT 1 FROM users WHERE org_id=? AND role='adm' AND cargo='diretor' AND status='ativo' AND COALESCE(master,0)=0 LIMIT 1").get(orgId);
 }
 
+/* OS AVISOS RESPEITAM A GERÊNCIA (08/12/2026, pedido do Fernando: "um gestor
+   recebe notificações de leads de corretores de outra gerência"). A gestão
+   que deve ser avisada de um lead é a que o ENXERGA: a diretoria e os gestores
+   sem restrição sempre; o gerente, só quando o lead está com alguém da
+   gerência dele. Lead sem dono (a fila) não é de gerente nenhum. */
+export function gestaoQueVe(orgId, assignedTo) {
+  return db.prepare("SELECT id FROM users WHERE org_id = ? AND role = 'adm' AND status = 'ativo' AND COALESCE(master, 0) = 0 ORDER BY created_at")
+    .all(orgId).map(u => u.id).filter(id => {
+      const a = alcanceDe({ id, org_id: orgId });
+      return !a.gerente || (!!assignedTo && a.ids.has(assignedTo));
+    });
+}
+export const ehGerenteRestrito = (orgId, id) => !!alcanceDe({ id, org_id: orgId }).gerente;
+
 /* Uma lista de pessoas ({id,…}) cortada ao alcance de quem pergunta. */
 export function pessoasNoAlcance(user, lista) {
   const a = alcanceDe(user);
