@@ -22330,7 +22330,7 @@ function PermissoesDoCorretor({u,acoes,aoSalvar,aoFechar}){
 /* A ESTRUTURA DA EQUIPE (CETRO 23): começa vazia; a operação cria os níveis
    que tem. Cada pessoa fica num nível e escolhe-se se ela entra nos
    indicadores. Nível não dá permissão: é agrupamento e filtro. */
-function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
+function EstruturaDaEquipe({isMobile,ehGestor,gerente,parte,pedirNovo}){
   /* `parte` (27/11/2026, layout do protótipo): a tela Equipe mostra os níveis
      numa aba (Estrutura) e o nível/indicadores de cada pessoa noutra
      (Permissões). Sem `parte`, os dois juntos, como antes. `pedirNovo` muda
@@ -22346,7 +22346,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
   const form=(v,set,salvar,cancelar)=><div style={{margin:"6px 0",padding:12,border:`1px solid ${C.line}`,borderRadius:12,background:"#fafcf8"}}><div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
     <input autoFocus aria-label="Nome do nível" value={v.nome} onChange={e=>set({...v,nome:e.target.value})} placeholder="Ex.: Gerência Petrolina" style={{...ent,flex:"1 1 180px"}}/>
     <select aria-label="Tipo do nível" value={v.tipo||""} onChange={e=>set({...v,tipo:e.target.value})} style={ent}><option value="">Tipo (opcional)</option>{d.tipos.map(t=><option key={t} value={t}>{tipoNome[t]}</option>)}</select>
-    <select aria-label="Fica dentro de" value={v.pai_id||""} onChange={e=>set({...v,pai_id:e.target.value})} style={ent}><option value="">No topo</option>{d.niveis.filter(n=>n.id!==v.id).map(n=><option key={n.id} value={n.id}>dentro de {n.nome}</option>)}</select>
+    <select aria-label="Fica dentro de" value={v.pai_id||""} onChange={e=>set({...v,pai_id:e.target.value})} style={ent}>{(!gerente||(v.id&&!v.pai_id))&&<option value="">No topo</option>}{gerente&&!v.id&&!v.pai_id&&<option value="">Escolha dentro de qual nível</option>}{d.niveis.filter(n=>n.id!==v.id).map(n=><option key={n.id} value={n.id}>dentro de {n.nome}</option>)}</select>
     <select aria-label="Responsável pelo nível" value={v.responsavel_id||""} onChange={e=>set({...v,responsavel_id:e.target.value})} style={ent}><option value="">Responsável (opcional)</option>{d.pessoas.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
     <div style={{color:"#85937b",fontSize:11.5,fontWeight:600,margin:"10px 0 4px"}}>Integrantes</div>
     <div style={{display:"flex",flexWrap:"wrap",gap:6}}>{d.pessoas.map(p=>{const on=(v.integrantes||[]).includes(p.id);
@@ -22375,7 +22375,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,parte,pedirNovo}){
     {!d.niveis.length&&!novo&&<div style={{color:C.sub,fontSize:12.5}}>Nenhum nível criado.</div>}
     {arvore(null,0)}
     {novo&&form(novo,setNovo,()=>fazer(()=>api("/estrutura/niveis",{method:"POST",body:novo})),()=>setNovo(null))}
-    {ehGestor&&!novo&&<button onClick={()=>setNovo({nome:"",tipo:"",pai_id:"",responsavel_id:"",integrantes:[]})} style={{...BOTAO_SECUNDARIO,marginTop:12}}>{d.niveis.length?"+ Adicionar nível":"Criar primeiro nível"}</button>}
+    {ehGestor&&!gerente&&!novo&&<button onClick={()=>setNovo({nome:"",tipo:"",pai_id:"",responsavel_id:"",integrantes:[]})} style={{...BOTAO_SECUNDARIO,marginTop:12}}>{d.niveis.length?"+ Adicionar nível":"Criar primeiro nível"}</button>}
     </React.Fragment>}
     {verPessoas&&<div style={verNiveis?{marginTop:14,borderTop:`1px solid ${C.line}`,paddingTop:10}:{}}>
       {!verNiveis&&erro&&<div style={{color:C.hot,fontSize:12.5,marginBottom:6}}>{erro}</div>}
@@ -22548,6 +22548,9 @@ function FerramentasDaRegra({ferramentas,padrao,ferr,setFerr,personalizar,setPer
 }
 
 function Equipe({acoes,session,org,isMobile,versao}){
+  /* A diretoria mexe em tudo; o gerente, na própria gerência, quando a diretoria liberou (08/12/2026). */
+  const mexeEstrutura=ehDiretoria(session)||(!!session.gerente&&(liberou("equipe.estrutura","editar")||liberou("equipe.estrutura","criar")));
+  const mexePermissoes=ehDiretoria(session)||(!!session.gerente&&liberou("equipe.permissoes","editar"));
   const [users,setUsers]=useState(null);
   const [erro,setErro]=useState("");
   const [copiado,setCopiado]=useState(false);
@@ -22676,7 +22679,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
     <div style={{maxWidth:1200,margin:"0 auto"}}>
       <CabecalhoTela isMobile={isMobile} acoes={<React.Fragment>
         <button onClick={copiar} style={BOTAO_SECUNDARIO}><Icon n="link" size={13}/>{copiado?"Link copiado!":"Convidar usuário"}</button>
-        {comEstrutura&&ehDiretoria(session)&&<button onClick={()=>{setAba("estrutura");setPedirNivel(n=>n+1);}} style={BOTAO_PRIMARIO}>+ Criar nível / equipe</button>}
+        {comEstrutura&&mexeEstrutura&&<button onClick={()=>{setAba("estrutura");setPedirNivel(n=>n+1);}} style={BOTAO_PRIMARIO}>+ Criar nível / equipe</button>}
       </React.Fragment>}/>
       {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:14,clear:isMobile?undefined:"left"}}>{erro}</div>}
 
@@ -22698,9 +22701,9 @@ function Equipe({acoes,session,org,isMobile,versao}){
 
       <AbasLinha abas={abas} ativa={aba} aoMudar={setAba}/>
 
-      {aba==="estrutura"&&comEstrutura&&veParte("equipe.estrutura")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="niveis" pedirNovo={pedirNivel}/>}
-      {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)}/>}
-      {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={ehDiretoria(session)} parte="pessoas"/>}
+      {aba==="estrutura"&&comEstrutura&&veParte("equipe.estrutura")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={mexeEstrutura} gerente={!ehDiretoria(session)} parte="niveis" pedirNovo={pedirNivel}/>}
+      {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={mexePermissoes}/>}
+      {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={mexeEstrutura} gerente={!ehDiretoria(session)} parte="pessoas"/>}
 
       {/* Disponibilidade da equipe: é aqui que o gestor cobra quem não se
           prontificou e ajusta o horário em que a prontidão é encerrada. */}

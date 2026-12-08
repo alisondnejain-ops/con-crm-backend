@@ -72,6 +72,10 @@ r.post("/availability", (req, res) => {
 
   const alvo = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(target, req.user.org_id);
   if (!alvo) return res.status(404).json({ error: "Pessoa não encontrada" });
+  // O gerente muda a disponibilidade só de quem é da gerência dele (08/12/2026).
+  const minhaGerencia = alcanceDe(req.user);
+  if (target !== req.user.id && minhaGerencia.gerente && !minhaGerencia.ids.has(target))
+    return res.status(403).json({ error: "Esta pessoa não é da sua gerência." });
 
   const ligar = !!available;
   /* Ponto da atendente: entrada só é aceita com o local declarado, e "fora da
