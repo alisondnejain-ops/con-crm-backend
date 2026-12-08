@@ -318,11 +318,14 @@ export function apagarRegra(orgId, id) {
    formulários), Configurações e montar catraca. Só abre se a diretoria liberar
    na aba Permissões (a tabela da regra dele passa a valer no lugar desta). */
 const FECHADO_AO_GERENTE = (k) => k.startsWith("marketing.") || k.startsWith("configuracoes.");
+/* Estrutura e Permissões da gerência (08/12/2026): o gerente vê; mexer só com a liberação da diretoria. */
+const SO_VER_AO_GERENTE = (k) => k === "equipe.estrutura" || k === "equipe.permissoes";
 export function padraoDoGerente() {
   const out = Object.fromEntries([...PARTES].map(([k, p]) => [k, Object.fromEntries(p.acoes.map(a =>
     [a, !FECHADO_AO_GERENTE(k) && !(k === "catracas.config" && a !== "consultar") && !(k === "catracas.excluir")
       // Escala do plantão desmarcada (05/12/2026, pedido do Ali): ele monta só a do time dele, pela regra do plantão.
-      && !(k === "plantao.escala" && a !== "consultar")]))]));
+      && !(k === "plantao.escala" && a !== "consultar")
+      && !(SO_VER_AO_GERENTE(k) && a !== "consultar")]))]));
   // Ferramentas sem partes (Painel, Relatórios, Cetrolab): abertas, como para a gestão.
   return agregar(out, Object.fromEntries(FERRAMENTAS.map(t => [t.id, Object.fromEntries(t.acoes.map(a => [a, true]))])));
 }

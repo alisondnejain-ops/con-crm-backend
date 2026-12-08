@@ -769,6 +769,9 @@ r.patch("/users/:id/permissoes", authRequired, roles("adm"), (req, res) => {
   const u = db.prepare("SELECT id, role, status, name FROM users WHERE id = ? AND org_id = ?").get(req.params.id, req.user.org_id);
   if (!u) return res.status(404).json({ error: "Pessoa não encontrada nesta imobiliária." });
   if (u.role !== "corretor") return res.status(400).json({ error: "As permissões individuais são para corretores. Gestão e atendente já têm o que o papel dá." });
+  // O gerente só mexe em quem é da gerência dele (08/12/2026).
+  const a = alcanceDe(req.user);
+  if (a.gerente && !a.ids.has(u.id)) return res.status(403).json({ error: "Esta pessoa não é da sua gerência." });
   const pedidas = Array.isArray(req.body?.permissoes) ? req.body.permissoes : [];
   const lista = [...new Set(pedidas.map(String).filter(k => PERMISSOES[k]))];
   db.prepare("UPDATE users SET permissoes = ? WHERE id = ?").run(lista.length ? JSON.stringify(lista) : null, u.id);
