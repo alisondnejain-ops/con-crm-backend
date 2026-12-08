@@ -12,7 +12,7 @@
 
 import { Router } from "express";
 import { authRequired, roles, supervisiona, veRelatoriosDaEquipe } from "../auth.js";
-import { alcanceDe, limitarResponsavel, pessoasNoAlcance } from "../services/acesso.js";
+import { alcanceDe, limitarResponsavel, pessoasNoAlcance, veFunilInteiro } from "../services/acesso.js";
 import { metasDoFunil, salvarMetas } from "../services/metas-conversao.js";
 import { painel, funil, campanhas, opcoesDeFiltro, atividades, resolverPeriodo, listaDeDonos, pessoasDoFiltro } from "../services/painel.js";
 import { conferenciaDoFunil, funilDeConversao } from "../services/conversao.js";
@@ -46,7 +46,8 @@ const filtrosDe = (q) => ({
    regra de escopo, o alcance da supervisão é a operação e nada muda. */
 const filtros = (req) => {
   const f = filtrosDe(req.query);
-  if (supervisiona(req.user)) f.responsavel = limitarResponsavel(req.user, f.responsavel);
+  // Funil visto inteiro (08/12/2026): com ele no filtro, os números são do funil todo — os mesmos do Kanban.
+  if (supervisiona(req.user) && !veFunilInteiro(req.user, f.pipeline_id)) f.responsavel = limitarResponsavel(req.user, f.responsavel);
   return f;
 };
 const veEquipe = (u) => veRelatoriosDaEquipe(u) || alcanceDe(u).tipo !== "proprio";
@@ -100,10 +101,11 @@ const pipelineDe = (req) => req.params.pipelineId === "comercial"
 r.get("/funil/:pipelineId", (req, res) => {
   const f = filtros(req);
   // O corretor com "ver os relatórios da equipe" lê o funil de um colega (só leitura).
-  if (!veEquipe(req.user)) f.responsavel = req.user.id;
-  else f.responsavel = limitarResponsavel(req.user, f.responsavel, { leituraEquipe: veRelatoriosDaEquipe(req.user) });
   const pid = pipelineDe(req);
   if (!pid) return res.status(404).json({ error: "Nenhum funil ativo." });
+  if (!veEquipe(req.user)) f.responsavel = req.user.id;
+  else if (veFunilInteiro(req.user, pid)) f.responsavel = filtrosDe(req.query).responsavel; // o funil todo, como o Kanban
+  else f.responsavel = limitarResponsavel(req.user, f.responsavel, { leituraEquipe: veRelatoriosDaEquipe(req.user) });
   const d = funil(req.user.org_id, pid, f);
   if (d.erro) return res.status(404).json({ error: d.erro });
   // Metas do cone: de uma pessoa quando o filtro é UMA pessoa (herda a da operação), senão a da operação.
@@ -134,10 +136,11 @@ r.get("/funil/:pipelineId/conferencia", (req, res) => {
   const f = filtros(req);
   const sup = supervisiona(req.user);
   // `supervisor` continua sendo só a supervisão: é ele que deixa abrir a conversa.
-  if (!veEquipe(req.user)) f.responsavel = req.user.id;
-  else f.responsavel = limitarResponsavel(req.user, f.responsavel, { leituraEquipe: veRelatoriosDaEquipe(req.user) });
   const pid = pipelineDe(req);
   if (!pid) return res.status(404).json({ error: "Nenhum funil ativo." });
+  if (!veEquipe(req.user)) f.responsavel = req.user.id;
+  else if (veFunilInteiro(req.user, pid)) f.responsavel = filtrosDe(req.query).responsavel; // o funil todo, como o Kanban
+  else f.responsavel = limitarResponsavel(req.user, f.responsavel, { leituraEquipe: veRelatoriosDaEquipe(req.user) });
   const d = conferenciaDoFunil(req.user.org_id, pid, f, {
     etapa: req.query.etapa || null, conjunto: req.query.conjunto || "base",
     pagina: req.query.pagina, porPagina: req.query.por_pagina,
