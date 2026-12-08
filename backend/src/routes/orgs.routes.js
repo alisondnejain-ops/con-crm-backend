@@ -33,7 +33,7 @@ import { criarProposta, listarPropostas, paraHub, cancelarProposta, apagarPropos
 import { planosCetrolab, salvarPlano as salvarPlanoCetrolab, PUBLICOS as PUBLICOS_CETROLAB } from "../services/cetrolab/planos.js";
 import { criarAmbienteInterno, TIPO_INTERNO } from "../services/interno.js";
 import { situacaoDosCreditos, ajustarPeloMaster, configDosCreditos, salvarConfigDosCreditos } from "../services/ia-creditos.js";
-import { contaPedeCodigo, codigoConfere, abrirAcesso, ACESSO_HORAS, ACESSO_LIVRE_HORAS, acessoLivre, saldoLivreHoje } from "../services/acesso-master.js";
+import { contaPedeCodigo, codigoConfere, abrirAcesso, ACESSO_HORAS, ACESSO_LIVRE_HORAS, acessoLivre, saldoLivreHoje, implantacaoAtiva, IMPLANTACAO_MAX_DIAS, fimDoDia } from "../services/acesso-master.js";
 import { avisar as avisarPush } from "../services/push.js";
 import { podeTentar, faltamSegundos, zerarTentativas } from "../seguranca.js";
 import { sendMail, mailConfigured, inviteEmail } from "../services/mail.js";
@@ -121,7 +121,8 @@ function resumo(req, org) {
        deixa de pedir o código ao clicar em Entrar. */
     acesso: { pede_codigo: contaPedeCodigo(org) && org.id !== db.prepare("SELECT org_id FROM users WHERE id = ?").get(req.user.id)?.org_id, livre: acessoLivre(org), horas_livre: ACESSO_LIVRE_HORAS,
       saldo_hoje_ms: acessoLivre(org) ? saldoLivreHoje(org.id) : null,
-      livre_em: org.acesso_livre_em || null },
+      livre_em: org.acesso_livre_em || null,
+      implantacao_ate: implantacaoAtiva(org) ? org.implantacao_ate : null, implantacao_max_dias: IMPLANTACAO_MAX_DIAS },
     fila_por_etapa: !!org.fila_por_etapa,
     parceira: !!org.parceira,
     empreendimento: !!org.empreendimento,
@@ -213,6 +214,13 @@ r.post("/:id/entrar", (req, res) => {
   /* Conta marcada pelo master como exceção: entra sem código, por
      ACESSO_LIVRE_HORAS; vencida, clicar em Entrar de novo renova. */
   const codigo = String(req.body?.codigo || "").replace(/\D/g, "");
+  /* Implantação ligada (08/12/2026): sem código, sem saldo do dia e sem aviso
+     a cada entrada — a gestão foi avisada quando o modo foi ligado. */
+  if (implantacaoAtiva(org) && !codigo) {
+    const acesso = abrirAcesso(org.id, eu.id, Date.now(), { implantacaoAte: org.implantacao_ate });
+    console.log(`[master] ${eu.name} entrou na conta ${org.name} pela implantação (até ${new Date(org.implantacao_ate).toISOString().slice(0, 10)})`);
+    return res.json({ token: sign(eu, { orgId: org.id, acesso }), org: resumo(req, org), sem_codigo: true, implantacao: true });
+  }
   const saldo = acessoLivre(org) ? saldoLivreHoje(org.id) : 0;
   if (acessoLivre(org) && !codigo && saldo > 0) {
     const acesso = abrirAcesso(org.id, eu.id, Date.now(), { semCodigo: true });
@@ -576,6 +584,48 @@ r.post("/:id/acesso-livre", (req, res) => {
   console.log(`[master] ${req.user.name} ${liga ? "liberou" : "desligou"} a entrada sem código em ${org.name}`);
   res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
 });
+
+/* MODO IMPLANTAÇÃO (08/12/2026) — ver services/acesso-master.js. `ate` é o
+   último dia (AAAA-MM-DD, vale o dia inteiro em Brasília), no máximo
+   IMPLANTACAO_MAX_DIAS à frente; `ate: null` desliga. Ligar (ou mudar a
+   data) avisa a gestão uma vez; desligar não avisa. */
+r.post("/:id/implantacao", (req, res) => {
+  const org = db.prepare("SELECT * FROM orgs WHERE id = ?").get(req.params.id);
+  if (!org) return res.status(404).json({ error: "Conta não encontrada." });
+  const ate = req.body?.ate;
+  if (ate === null) {
+    db.prepare("UPDATE orgs SET implantacao_ate = NULL, implantacao_por = NULL WHERE id = ?").run(org.id);
+    console.log(`[master] ${req.user.name} desligou a implantação em ${org.name}`);
+    return res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
+  }
+  if (!contaPedeCodigo(org)) return res.status(409).json({ error: "Esta conta já não pede código." });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ate || ""))) return res.status(400).json({ error: "Escolha até que dia vale a implantação." });
+  const fim = fimDoDia(Date.parse(ate + "T12:00:00Z"));
+  if (!Number.isFinite(fim) || fim <= Date.now()) return res.status(400).json({ error: "A data precisa ser hoje ou depois." });
+  if (fim > Date.now() + (IMPLANTACAO_MAX_DIAS + 1) * 86400000)
+    return res.status(400).json({ error: `A implantação vale no máximo ${IMPLANTACAO_MAX_DIAS} dias. Depois, dá para ligar de novo.` });
+  db.prepare("UPDATE orgs SET implantacao_ate = ?, implantacao_por = ? WHERE id = ?").run(fim, req.user.id, org.id);
+  console.log(`[master] ${req.user.name} ligou a implantação em ${org.name} até ${ate}`);
+  avisarGestaoDaImplantacao(org, req.user, ate);
+  res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
+});
+function avisarGestaoDaImplantacao(org, eu, ate) {
+  try {
+    const dia = ate.split("-").reverse().join("/");
+    const gente = db.prepare(`SELECT id, name, email FROM users WHERE org_id = ? AND status = 'ativo' AND COALESCE(master,0) = 0
+        AND (role = 'adm' OR id = ?)`).all(org.id, org.dono_user_id || "");
+    for (const p of gente) {
+      avisarPush(p.id, { titulo: "Implantação do CETRO ligada",
+        corpo: `Até ${dia} a equipe do CETRO entra na sua conta sem pedir o código. Veja ou desligue em Minha conta.` }).catch(() => {});
+      if (p.email) sendMail({ to: p.email, subject: "CETRO: implantação ligada na sua conta",
+        html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#14181F">
+          <p style="font-size:15px">Oi, ${esc((p.name || "").split(" ")[0] || "tudo bem")}!</p>
+          <p style="font-size:14px;line-height:1.6;color:#5A6472"><b>${esc(eu.name)}</b>, do CETRO, ligou o modo de implantação na conta <b>${esc(org.name)}</b>: até <b>${esc(dia)}</b> a equipe do CETRO entra para configurar e acompanhar a operação sem pedir o código de acesso, e você não recebe um aviso a cada entrada.</p>
+          <p style="font-size:14px;line-height:1.6;color:#5A6472">Cada entrada continua registrada em <b>Minha conta</b>, onde você também pode desligar a implantação a qualquer momento. Depois de ${esc(dia)}, o código volta a ser pedido sozinho.</p>
+        </div>` }).catch(() => {});
+    }
+  } catch (e) { console.warn("[acesso] não consegui avisar a gestão da implantação:", e.message); }
+}
 
 /* BOLETO, CONTA POR CONTA (15/10/2026, pedido do Ali: "o cliente entra em
    contato com o suporte e a gente libera a opção de boleto para ele"). Só o

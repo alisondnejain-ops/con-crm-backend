@@ -3,7 +3,7 @@ import crypto from "crypto";
 import db from "./db.js";
 import { alcanceDe, alcancaLead, conferirFerramenta } from "./services/acesso.js";
 import { resumoDeToken } from "./services/cofre.js";
-import { contaPedeCodigo, acessoValido, registrarUso, acessoSemCodigo } from "./services/acesso-master.js";
+import { contaPedeCodigo, acessoValido, registrarUso, acessoSemCodigo, acessoDaImplantacao } from "./services/acesso-master.js";
 
 /* ===== O TOKEN DO LINK DE CRIAR SENHA =====
 
@@ -290,7 +290,9 @@ export function authRequired(req, res, next) {
   if (r.user.acessoVencido) {
     if (!doHub)
       return res.status(403).json({ codigo: "acesso_vencido",
-        error: acessoSemCodigo(r.user.ac)
+        error: acessoDaImplantacao(r.user.ac)
+          ? "A implantação nesta conta terminou ou foi desligada pela gestão. Para entrar de novo, peça à gestão o código de acesso do momento."
+          : acessoSemCodigo(r.user.ac)
           ? "O tempo de hoje sem código nesta conta acabou. Amanhã ele renova; para entrar agora, peça à gestão o código de acesso do momento."
           : "O acesso do CETRO a esta conta terminou. Para entrar de novo, peça à gestão o código de acesso do momento." });
   } else if (r.user.master && r.user.ac && !doHub) {
