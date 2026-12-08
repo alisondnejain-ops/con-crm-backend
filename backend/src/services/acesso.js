@@ -111,7 +111,7 @@ function acima(niveis, id) {
 
 function formatar(r) {
   return r && { id: r.id, alvo_tipo: r.alvo_tipo, alvo_id: r.alvo_id, quem: r.quem, escopo: r.escopo || null,
-    equipes: json(r.equipes_json, []), ferramentas: json(r.ferramentas_json, null), atualizado_em: r.atualizado_em };
+    equipes: json(r.equipes_json, []), funis: json(r.funis_json, []), ferramentas: json(r.ferramentas_json, null), atualizado_em: r.atualizado_em };
 }
 
 /* A regra que vale para esta pessoa, ou null. */
@@ -183,6 +183,7 @@ export function alcanceDe(user) {
         }
       }
       valor = { tipo, ids, fila: u.role === "sdr", explicito: !!(regra && regra.escopo) || !!gerente, gerente: !!gerente, niveis: niveisVistos,
+        ...funisInteiros(orgId, regra),
         ferramentas: (regra && regra.ferramentas) || (gerente ? padraoDoGerente() : null),
         // A tabela do gerente sem regra só FECHA; abrir por cima do papel é só a que a diretoria salvou.
         so_fecha: !!gerente && !(regra && regra.ferramentas) };
@@ -190,6 +191,26 @@ export function alcanceDe(user) {
   }
   CACHE.set(user.id, { em: Date.now(), valor });
   return valor;
+}
+
+/* FUNIS COM VISÃO COMPLETA (08/12/2026, pedido do Fernando: "os gerentes não
+   conseguem visualizar os leads do Funil de Reativação e do Funil SDR").
+   A regra pode listar funis que a pessoa vê INTEIROS, com qualquer dono —
+   lá os leads quase sempre estão com a atendente ou na fila, fora da
+   gerência. Vale onde o funil aparece (Kanban, Atender, ficha e o funil
+   desse funil na Visão geral). Os números por pessoa (Painel, Score,
+   Relatórios) continuam os do alcance. Lead sem funil gravado é do funil
+   padrão, como no Kanban. */
+function funisInteiros(orgId, regra) {
+  const lista = ((regra && regra.funis) || []).filter(id => db.prepare("SELECT 1 FROM pipelines WHERE id=? AND org_id=?").get(id, orgId));
+  if (!lista.length) return { funis: null, funilPadrao: null };
+  const padrao = db.prepare("SELECT id FROM pipelines WHERE org_id=? AND is_default=1 LIMIT 1").get(orgId)?.id || null;
+  return { funis: new Set(lista), funilPadrao: padrao };
+}
+/* O funil `pid` é visto inteiro por esta pessoa? */
+export function veFunilInteiro(user, pid) {
+  const a = alcanceDe(user);
+  return !!(a.ids && a.funis && pid && a.funis.has(pid));
 }
 
 /* Gestor (não diretor, não master) responsável de algum nível, numa conta
@@ -225,6 +246,7 @@ export function pessoasNoAlcance(user, lista) {
 export function alcancaLead(user, lead) {
   const a = alcanceDe(user);
   if (!a.ids) return true;
+  if (a.funis && a.funis.has(lead.pipeline_id || a.funilPadrao)) return true;
   if (!lead.assigned_to) return a.fila;
   return a.ids.has(lead.assigned_to);
 }
@@ -301,12 +323,15 @@ export function salvarRegra(orgId, b, quemSalvou) {
   if (escopo === undefined) return { erro: "Escopo inválido." };
   const niveis = new Set(niveisDaConta(orgId).map(n => n.id));
   const equipes = escopo === "equipe" ? [...new Set((Array.isArray(b.equipes) ? b.equipes : []).map(String))].filter(id => niveis.has(id)) : [];
+  const funis = [...new Set((Array.isArray(b.funis) ? b.funis : []).map(String))]
+    .filter(id => db.prepare("SELECT 1 FROM pipelines WHERE id=? AND org_id=?").get(id, orgId));
   const ferramentas = limparFerramentas(b.ferramentas);
   const existe = db.prepare("SELECT id FROM acesso_regras WHERE org_id=? AND alvo_tipo=? AND alvo_id=? AND quem=?").get(orgId, alvo_tipo, alvo_id, quem);
-  if (existe) db.prepare("UPDATE acesso_regras SET escopo=?, equipes_json=?, ferramentas_json=?, atualizado_por=?, atualizado_em=? WHERE id=?")
-    .run(escopo, JSON.stringify(equipes), ferramentas ? JSON.stringify(ferramentas) : null, quemSalvou || null, Date.now(), existe.id);
-  else db.prepare("INSERT INTO acesso_regras (id,org_id,alvo_tipo,alvo_id,quem,escopo,equipes_json,ferramentas_json,atualizado_por,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("acr_" + randomUUID(), orgId, alvo_tipo, alvo_id, quem, escopo, JSON.stringify(equipes), ferramentas ? JSON.stringify(ferramentas) : null, quemSalvou || null, Date.now());
+  const funisJson = funis.length ? JSON.stringify(funis) : null;
+  if (existe) db.prepare("UPDATE acesso_regras SET escopo=?, equipes_json=?, funis_json=?, ferramentas_json=?, atualizado_por=?, atualizado_em=? WHERE id=?")
+    .run(escopo, JSON.stringify(equipes), funisJson, ferramentas ? JSON.stringify(ferramentas) : null, quemSalvou || null, Date.now(), existe.id);
+  else db.prepare("INSERT INTO acesso_regras (id,org_id,alvo_tipo,alvo_id,quem,escopo,equipes_json,funis_json,ferramentas_json,atualizado_por,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    .run("acr_" + randomUUID(), orgId, alvo_tipo, alvo_id, quem, escopo, JSON.stringify(equipes), funisJson, ferramentas ? JSON.stringify(ferramentas) : null, quemSalvou || null, Date.now());
   limparCache();
   return { ok: true, regras: listarRegras(orgId) };
 }

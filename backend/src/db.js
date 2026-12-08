@@ -3146,6 +3146,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS acesso_regras (
   id TEXT PRIMARY KEY, org_id TEXT NOT NULL, alvo_tipo TEXT NOT NULL, alvo_id TEXT NOT NULL, quem TEXT NOT NULL DEFAULT 'todos',
   escopo TEXT, equipes_json TEXT, ferramentas_json TEXT, atualizado_por TEXT, atualizado_em INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_acesso_alvo ON acesso_regras(org_id, alvo_tipo, alvo_id, quem);`);
+/* Funis com visão completa (08/12/2026): os funis que a pessoa vê INTEIROS, com qualquer dono. */
+{
+  const a = db.prepare("PRAGMA table_info(acesso_regras)").all().map(c => c.name);
+  if (!a.includes("funis_json")) db.exec("ALTER TABLE acesso_regras ADD COLUMN funis_json TEXT");
+}
 
 /* Imóvel, protótipo CETRO (27/11/2026): "Publicar no site" (nulo = sim, como
    sempre foi), título próprio para os portais, e legenda/planta em cada foto. */

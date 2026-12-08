@@ -22411,11 +22411,13 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
   const [est,setEst]=useState(null), [cfg,setCfg]=useState(null), [erro,setErro]=useState(""), [ok,setOk]=useState("");
   const [modo,setModo]=useState("pessoa"), [funcao,setFuncao]=useState("corretor");
   const [alvo,setAlvo]=useState(""), [quem,setQuem]=useState("todos");
-  const [escopo,setEscopo]=useState(""), [equipes,setEquipes]=useState([]), [ferr,setFerr]=useState({}), [personalizar,setPersonalizar]=useState(false);
+  const [escopo,setEscopo]=useState(""), [equipes,setEquipes]=useState([]), [funis,setFunis]=useState([]), [ferr,setFerr]=useState({}), [personalizar,setPersonalizar]=useState(false);
+  const [pipes,setPipes]=useState([]);
   const carregar=()=>Promise.all([api("/estrutura"),api("/estrutura/permissoes")]).then(([e,c])=>{setEst(e);setCfg(c);}).catch(e=>setErro(e.message));
+  useEffect(()=>{ api("/pipelines").then(r=>setPipes(((r&&r.pipelines)||r||[]).filter(p=>p.is_active!==0&&p.is_active!==false))).catch(()=>{}); },[]);
   useEffect(()=>{carregar();},[]);
   const regraAtual=cfg&&alvo?cfg.regras.find(r=>r.alvo_tipo===modo&&r.alvo_id===alvo&&(modo==="pessoa"||r.quem===quem)):null;
-  useEffect(()=>{ setEscopo(regraAtual?regraAtual.escopo||"":""); setEquipes(regraAtual?regraAtual.equipes||[]:[]); setFerr(regraAtual&&regraAtual.ferramentas||{}); setPersonalizar(!!(regraAtual&&regraAtual.ferramentas)); },[alvo,quem,modo,regraAtual&&regraAtual.id]);
+  useEffect(()=>{ setEscopo(regraAtual?regraAtual.escopo||"":""); setEquipes(regraAtual?regraAtual.equipes||[]:[]); setFunis(regraAtual?regraAtual.funis||[]:[]); setFerr(regraAtual&&regraAtual.ferramentas||{}); setPersonalizar(!!(regraAtual&&regraAtual.ferramentas)); },[alvo,quem,modo,regraAtual&&regraAtual.id]);
   useEffect(()=>{ setOk(""); },[alvo,quem,modo]);
   if(erro&&!est) return <div style={{color:C.hot,fontSize:12.5}}>{erro}</div>;
   if(!est||!cfg) return null;
@@ -22430,7 +22432,7 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
   const ent={fontSize:isMobile?16:13,border:"1px solid #dce4db",background:"#fff",borderRadius:10,padding:"0 10px",height:36,color:C.ink,outline:"none",minWidth:isMobile?"100%":240};
   const titulo=(n,t)=><div style={{display:"flex",alignItems:"center",gap:8,margin:"18px 0 8px"}}><span style={{width:22,height:22,borderRadius:11,background:C.greenDeep,color:"#fff",fontSize:11.5,fontWeight:700,display:"grid",placeItems:"center",flexShrink:0}}>{n}</span><b style={{color:C.ink,fontSize:13.5,fontFamily:DISPLAY}}>{t}</b></div>;
   const salvar=async()=>{ setErro(""); setOk("");
-    try{ const r=await api("/estrutura/permissoes",{method:"PUT",body:{alvo_tipo:modo,alvo_id:alvo,quem,escopo:escopo||null,equipes,ferramentas:personalizar?ferr:null}}); setCfg(c=>({...c,regras:r.regras})); setOk("Permissões salvas."); }
+    try{ const r=await api("/estrutura/permissoes",{method:"PUT",body:{alvo_tipo:modo,alvo_id:alvo,quem,escopo:escopo||null,equipes,funis:escopo==="operacao"?[]:funis,ferramentas:personalizar?ferr:null}}); setCfg(c=>({...c,regras:r.regras})); setOk("Permissões salvas."); }
     catch(e){ setErro(e.message); } };
   const voltarPadrao=async(id)=>{ setErro(""); try{ const r=await api(`/estrutura/permissoes/${id}`,{method:"DELETE"}); setCfg(c=>({...c,regras:r.regras})); setOk("Voltou ao padrão da função."); }catch(e){setErro(e.message);} };
   const descricao=(r)=>(r.alvo_tipo==="pessoa"?nomeDe(r.alvo_id):`${nivelDe(r.alvo_id)} · ${QUEM_TEXTO[r.quem]||r.quem}`);
@@ -22462,6 +22464,12 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
           return <label key={n.id} style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:12.5,...pastilha(on),padding:"5px 9px"}}>
             <input type="checkbox" checked={on} onChange={()=>setEquipes(on?equipes.filter(x=>x!==n.id):[...equipes,n.id])}/>{n.nome}</label>;})}</div>
       </div>}
+      {escopo!=="operacao"&&pipes.length>1&&<div style={{marginTop:12}}>
+        <div style={{color:"#85937b",fontSize:11.5,fontWeight:600,marginBottom:6}}>Funis com visão completa · vê todos os leads destes funis, com qualquer dono</div>
+        <div style={{display:"flex",flexWrap:"wrap",gap:6}}>{pipes.map(p=>{const on=funis.includes(p.id);
+          return <label key={p.id} style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:12.5,...pastilha(on),padding:"5px 9px"}}>
+            <input type="checkbox" disabled={!ehGestor} checked={on} onChange={()=>setFunis(on?funis.filter(x=>x!==p.id):[...funis,p.id])}/>{p.name}</label>;})}</div>
+      </div>}
       {modo==="pessoa"&&<React.Fragment>{titulo(3,"Indicadores")}
         <div style={{color:C.sub,fontSize:12.5}}>A participação e o nível de cada pessoa ficam na lista logo abaixo.</div></React.Fragment>}
       {titulo(modo==="pessoa"?4:3,"O que pode fazer")}
@@ -22484,7 +22492,7 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
       <div style={{color:"#85937b",fontSize:11.5,fontWeight:600,marginBottom:6}}>PERMISSÕES SALVAS</div>
       {cfg.regras.map(r=><div key={r.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:"1px solid #edf1e6",flexWrap:"wrap"}}>
         <span style={{flex:"1 1 200px",fontSize:13,color:C.ink}}>{descricao(r)}</span>
-        <span style={{fontSize:12,color:C.sub}}>{(ESCOPOS_TEXTO[r.escopo||""]||[])[0]}{r.escopo==="equipe"&&r.equipes.length?` · ${r.equipes.map(nivelDe).join(", ")}`:""}</span>
+        <span style={{fontSize:12,color:C.sub}}>{(ESCOPOS_TEXTO[r.escopo||""]||[])[0]}{r.escopo==="equipe"&&r.equipes.length?` · ${r.equipes.map(nivelDe).join(", ")}`:""}{(r.funis||[]).length?` · funis inteiros: ${r.funis.map(id=>(pipes.find(p=>p.id===id)||{}).name||"—").join(", ")}`:""}</span>
         <button onClick={()=>{setModo(r.alvo_tipo);if(r.alvo_tipo==="nivel")setQuem(r.quem);else{const u=est.pessoas.find(p=>p.id===r.alvo_id);setFuncao(u?formaDoPapel(u):"corretor");}setAlvo(r.alvo_id);}} style={{border:"none",background:"none",color:C.greenDeep,fontSize:12,cursor:"pointer"}}>editar</button>
       </div>)}
     </div>}

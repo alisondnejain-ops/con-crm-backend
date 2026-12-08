@@ -109,6 +109,7 @@ function regraDaGerencia(req, alvo_tipo, alvo_id) {
 function naoDaMaisDoQueTem(req, b) {
   if (b.escopo === "operacao") return "Você não pode dar a visão da operação inteira.";
   if (b.escopo === "equipe" && (b.equipes || []).some(id => !req.gerencia.niveis.has(String(id)))) return "Só dá para autorizar equipes da sua gerência.";
+  if ((b.funis || []).some(id => !(req.gerencia.funis && req.gerencia.funis.has(String(id))))) return "Você só pode liberar os funis que você mesmo vê inteiros.";
   if (b.ferramentas && typeof b.ferramentas === "object") {
     const minha = ferramentasDe(req.user) || {};
     for (const [k, acoes] of Object.entries(b.ferramentas)) for (const [ac, v] of Object.entries(acoes || {}))
