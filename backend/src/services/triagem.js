@@ -54,7 +54,6 @@ export class ErroTriagem extends Error {
 export const linhaDe = (canal) => (!canal || canal.tipo === "imobiliaria" ? "" : canal.id);
 const canalDaLinha = (orgId, linha) => (linha ? canalPorId(linha) : garantirCasa(orgId));
 const formas = (phone) => [phone, numeroAlternativo(phone)].filter(Boolean);
-const tipoDaOrg = (orgId) => (db.prepare("SELECT tipo FROM orgs WHERE id = ?").get(orgId) || {}).tipo;
 
 export function triagemLigada(canal) {
   if (!canal || canal.tipo === "disparo") return false;
@@ -96,13 +95,10 @@ export function triarNumeroNovo({ canal, phone, nome }) {
     } else {
       db.prepare(`INSERT INTO contatos_novos (id,org_id,linha,phone,nome,primeira_em,ultima_em,quantas)
         VALUES (?,?,?,?,?,?,?,1)`).run("cn_" + randomUUID(), orgId, linha, phone, nome || null, agora, agora);
-      /* Um aviso só, na primeira mensagem — e só para o dono da linha. Sem ele
-         o cliente de verdade esperaria até alguém abrir o Atender por acaso. */
-      const dono = canal.tipo === "corretor" ? canal.user_id
-        : tipoDaOrg(orgId) === "autonomo" ? (db.prepare("SELECT dono_user_id FROM orgs WHERE id = ?").get(orgId) || {}).dono_user_id
-        : null;
-      if (dono) avisar(dono, { titulo: "Número novo no WhatsApp",
-        corpo: `${nome || "Alguém"} escreveu. É lead? Decida em Atender → Novos contatos.` }).catch(() => {});
+      /* SEM AVISO NO CELULAR (08/12/2026, pedido do Fernando: "essa
+         notificação é desnecessária… as notificações devem priorizar novos
+         leads, leads em atraso e tarefas"). O número espera em Atender →
+         Novos contatos, que mostra a contagem; virando lead, aí sim avisa. */
       console.log(`[triagem] número novo (${mascararTelefone(phone)}) em Novos contatos — linha ${linha ? canal.nome : "da casa"}`);
     }
     return "aguardando triagem: número novo em Novos contatos (nada da conversa foi guardado)";
