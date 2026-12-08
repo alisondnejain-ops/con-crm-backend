@@ -55,6 +55,7 @@ import { moverLead, trocarResponsavel } from "./movimento.js";
 import { catracaAtiva, pegarProximoDoLead, marcarQueRecebeuNoLead, catracasDoFormulario } from "./catracas.js";
 import { marcarTag, desmarcarTag } from "./tags.js";
 import { avisar, avisarDoLead } from "./push.js";
+import { gestaoQueVe } from "./acesso.js";
 
 const agoraFn = () => Date.now();
 const formas = (t) => [t, numeroAlternativo(t)].filter(Boolean);
@@ -1156,8 +1157,9 @@ function executarAcao(e, no) {
       corpo: `${lead.name || "Lead"} · pela automação`, leadId: lead.id };
     if (d.avisar) { avisarDoLead(org, lead.assigned_to || null, msgAviso); feito.push("aviso a quem está com o lead"); }
     if (d.avisar_gestao) {
-      for (const g of db.prepare("SELECT id FROM users WHERE org_id = ? AND role = 'adm' AND status = 'ativo'").all(org))
-        if (g.id !== lead.assigned_to || !d.avisar) avisar(g.id, msgAviso).catch(() => {});
+      // Só a gestão que enxerga o lead (a diretoria e o gerente de quem está com ele), 08/12/2026.
+      for (const g of gestaoQueVe(org, lead.assigned_to || null))
+        if (g !== lead.assigned_to || !d.avisar) avisar(g, msgAviso).catch(() => {});
       feito.push("aviso à gestão");
     }
     return { ok: feito.join(" · ") || "nada a fazer" };

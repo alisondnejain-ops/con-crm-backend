@@ -408,7 +408,8 @@ const operacaoDele = (await chamar(tGestora, `/painel?periodo=mes&responsavel=${
 console.log(`   relatórios: corretor ${recebidosDo(corretor)} · operação (origem Disparo): ${operacaoDele.atendimento.recebidos}`);
 assert.equal(recebidosDo(corretor), 1); assert.equal(operacaoDele.atendimento.recebidos, 1);
 assert.ok(delaAntes >= 1);
-assert.equal(await dela(), delaAntes, "quem recebeu primeiro continua com o lead no relatório dela");
+// Desde 25/11/2026 "recebidos" de uma pessoa é o que o Kanban dela mostra: repassado, o lead sai da conta de quem o tinha.
+assert.equal(await dela(), delaAntes - 1, "repassado, o lead passa a contar para o corretor e sai da conta da atendente");
 db.prepare("UPDATE leads SET sale_value = 300000, sale_date = ? WHERE id = ?").run(Date.now(), olgaAgora.id);
 const comVenda = (await chamar(tGestora, `/painel/campanhas?${janela}`)).d;
 assert.equal(comVenda.disparos.find(d => d.nome === "Pela casa").vendas, 1);
