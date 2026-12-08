@@ -421,7 +421,7 @@ function ferramentaAntiga(metodo, caminho) {
   if (pre("/painel")) return M === "GET" ? { id: "painel", acao: "consultar" } : null;
   if (pre("/reports")) return M === "GET" ? { id: "relatorios", acao: "consultar" } : null;
   if (pre("/distribution/catracas")) return { id: "catracas", acao: porMetodo(c === "/distribution/catracas") };
-  if (pre("/produtos")) return { id: "imoveis", acao: porMetodo(c === "/produtos") };
+  if (pre("/produtos")) return { id: "imoveis", acao: /^\/produtos\/[^/]+\/midias\//.test(c) && M === "DELETE" ? "editar" : porMetodo(c === "/produtos") };
   if (pre("/site")) return { id: "cetrolab", acao: M === "GET" ? "consultar" : "editar" };
   if (pre("/plantoes")) return { id: "plantao", acao: porMetodo(true) };
   if (pre("/marketing") || pre("/redes")) return { id: "marketing", acao: porMetodo(true) };
@@ -466,6 +466,8 @@ function parteDaRota(M, c) {
   if (c === "/produtos/importar/tokko") return ["imoveis.importar", "criar"];
   if (/^\/produtos\/[^/]+\/status$/.test(c)) return ["imoveis.situacao", "editar"];
   if (/^\/produtos\/[^/]+\/documentos/.test(c)) return ["imoveis.documentos", G ? "consultar" : M === "DELETE" ? "excluir" : "criar"];
+  // Tirar uma foto ou vídeo é editar o cadastro, não excluir o imóvel.
+  if (/^\/produtos\/[^/]+\/midias\//.test(c) && M === "DELETE") return ["imoveis.cadastro", "editar"];
   if (pre("/produtos")) return ["imoveis.cadastro", G ? null : porMetodo(c === "/produtos")];
   if (pre("/portais")) return ["imoveis.portais", G ? "consultar" : "editar"];
   if (c === "/plantoes/presenca") return ["plantao.presenca", G ? null : "editar"];

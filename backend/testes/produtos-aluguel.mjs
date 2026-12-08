@@ -162,5 +162,24 @@ assert.equal(r.status, 200, "o captador pode marcar como alugado");
 r = await api(`/${ambos}`, { method: "PATCH", body: JSON.stringify({ finalidade: "aluguel" }) });
 assert.equal(r.body.valor_aluguel, null, "virando só aluguel, o segundo valor sai");
 
+console.log("11. Quem CAPTOU edita e apaga as fotos, mesmo com o cadastro lançado por outra pessoa (09/12/2026)");
+const captadoBruno = await cria({ titulo: "Casa que a gestora lançou e o Bruno captou", captador_id: corretor });
+const foto = (pid) => { const id = "m_" + randomUUID(); db.prepare("INSERT INTO produto_midias (id,produto_id,tipo,url,ordem,created_at) VALUES (?,?,'foto',?,0,?)").run(id, pid, "https://exemplo.invalid/f.jpg", Date.now()); return id; };
+const del = (pid, mid) => fetch(`${BASE}/produtos/${pid}/midias/${mid}`, { method: "DELETE", headers: authCorretor }).then(async x => ({ status: x.status, body: await x.json() }));
+let m11 = foto(captadoBruno);
+r = await fetch(`${BASE}/produtos/${captadoBruno}/midias/${m11}`, { method: "PATCH", headers: authCorretor, body: JSON.stringify({ legenda: "Sala" }) });
+assert.equal(r.status, 200, "o captador põe legenda");
+r = await del(captadoBruno, m11);
+assert.equal(r.status, 200, "o captador apaga a foto: " + JSON.stringify(r.body));
+assert.ok(!db.prepare("SELECT 1 FROM produto_midias WHERE id=?").get(m11));
+const mOutro = foto(vendaGestora);
+r = await del(vendaGestora, mOutro);
+assert.equal(r.status, 403, "foto de imóvel que outra pessoa captou continua fechada");
+assert.ok(db.prepare("SELECT 1 FROM produto_midias WHERE id=?").get(mOutro));
+const { ferramentaDaRota } = await import("../src/services/acesso.js");
+const f = ferramentaDaRota("DELETE", `/produtos/${captadoBruno}/midias/${mOutro}`);
+assert.equal(f.acaoParte, "editar", "tirar foto é editar o cadastro, não excluir o imóvel");
+assert.equal(f.acao, "editar");
+
 console.log("\nTudo certo ✅");
 process.exit(0);

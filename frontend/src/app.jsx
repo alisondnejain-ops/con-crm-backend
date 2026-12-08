@@ -22111,7 +22111,7 @@ function DetalheProduto({produto:p,acoes,isMobile,supervisor,session,aoFechar,ao
       </div>}
 
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-        {(supervisor||meu)&&<button onClick={aoEditar} style={{flex:1,minWidth:130,background:C.card,color:C.sub,border:`1px solid ${C.line}`,borderRadius:10,padding:"12px",fontSize:13.5,fontWeight:600,cursor:"pointer"}}>Editar</button>}
+        {(supervisor||((meu||p.captador_id===session?.id)&&p.status!=="vendido"&&p.status!=="alugado"))&&<button onClick={aoEditar} style={{flex:1,minWidth:130,background:C.card,color:C.sub,border:`1px solid ${C.line}`,borderRadius:10,padding:"12px",fontSize:13.5,fontWeight:600,cursor:"pointer"}}>Editar</button>}
         {supervisor&&p.status==="aguardando_aprovacao"&&<React.Fragment>
           <button onClick={()=>{aoMudarSituacao(p,"ativo");aoFechar();}} style={{flex:1,minWidth:130,background:C.green,color:"#fff",border:"none",borderRadius:10,padding:"12px",fontSize:13.5,fontWeight:600,cursor:"pointer"}}>Aprovar</button>
           <button onClick={()=>{aoMudarSituacao(p,"recusado");aoFechar();}} style={{flex:1,minWidth:130,background:C.card,color:C.hot,border:`1px solid ${C.hot}55`,borderRadius:10,padding:"12px",fontSize:13.5,fontWeight:600,cursor:"pointer"}}>Recusar</button>

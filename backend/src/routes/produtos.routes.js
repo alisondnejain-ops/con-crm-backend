@@ -424,9 +424,13 @@ r.post("/", (req, res) => {
 const FECHADO = new Set(["vendido", "alugado"]);
 
 // Editar: o dono do cadastro enquanto não foi aprovado, ou quem supervisiona.
+/* Edita (inclusive as fotos e vídeos) quem supervisiona, quem cadastrou e QUEM
+   CAPTOU (09/12/2026, pedido do Ali: o corretor não conseguia apagar a foto do
+   imóvel que ele captou quando o cadastro tinha sido lançado por outra
+   pessoa). Fechado (vendido/alugado), só a supervisão. */
 function podeEditar(user, p) {
   if (!p) return false;
-  return supervisiona(user) || (p.created_by === user.id && !FECHADO.has(p.status));
+  return supervisiona(user) || ((p.created_by === user.id || p.captador_id === user.id) && !FECHADO.has(p.status));
 }
 
 r.patch("/:id", (req, res) => {
