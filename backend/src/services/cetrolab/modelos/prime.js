@@ -754,7 +754,7 @@ function formBusca(ctx, f, cidades, bairros, sufixo = "", tipos = []) {
   </form>`;
 }
 const formCodigo = (ctx) => `<form class="porcod" method="get" action="${esc(inicio(ctx))}" role="search">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}
-  <input name="codigo" placeholder="Busca por código" maxlength="6" aria-label="Código do imóvel" autocomplete="off"><button type="submit">Ir</button></form>`;
+  <input name="codigo" placeholder="Busca por código" maxlength="30" aria-label="Código do imóvel" autocomplete="off"><button type="submit">Ir</button></form>`;
 
 const buscando = (q, f) => q.busca === "1" || q.todos === "1" || !!(f.finalidade || f.tipo || f.cidade || f.bairro || f.quartos || f.ate || f.codigo || f.lancamentos || f.estagio || f.planta || f.vista || f.padrao || f.favoritos || f.ordem) || f.p > 1;
 

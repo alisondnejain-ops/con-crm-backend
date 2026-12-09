@@ -16,7 +16,7 @@ import { marcaDaOrg } from "../services/marca.js";
 import { trocarResponsavel } from "../services/movimento.js";
 import { podeTentar, zerarTentativas, faltamSegundos, ipDe, semSegredo, mascararEmail } from "../seguranca.js";
 import { mapaDeRecursos } from "../services/recursos.js";
-import { tabelaLibera, pessoasNoAlcance, alcanceDe } from "../services/acesso.js";
+import { tabelaLibera, pessoasNoAlcance, alcanceDe, gerenciaDe } from "../services/acesso.js";
 import { codigoAtual, acessosDaConta, encerrarAcessos, contaPedeCodigo, ACESSO_HORAS, ACESSO_LIVRE_HORAS, acessoLivre, usadoHoje, implantacaoAtiva } from "../services/acesso-master.js";
 import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/leitura-midia.js";
 
@@ -1124,6 +1124,8 @@ function publicUser(u) {
            diretoria: ehDiretoria({ id: u.id, org_id: u.org_id }),
            // Gerente (05/12/2026): vê só a gerência dele (services/acesso.js).
            gerente: !!alcanceDe({ id: u.id, org_id: u.org_id }).gerente,
+           // Chefia um nível (09/12/2026): mexe na Estrutura/Permissões da gerência com a liberação, tenha ou não escopo próprio.
+           chefia: !!gerenciaDe({ id: u.id, org_id: u.org_id }),
            // Permissões a mais que o gestor deu a este corretor (31/10/2026).
            permissoes: u.role === "corretor" ? permissoesDe(u.id) : [],
            // A própria pessoa sabe que é master; a equipe nunca a vê na lista.

@@ -93,5 +93,14 @@ await caso("6. A diretoria continua mexendo em tudo", async () => {
   assert.equal((await D("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: caio, escopo: "equipe", equipes: [nB] } })).status, 200);
 });
 
+await caso("7. Com a permissão PERSONALIZADA (escopo salvo), o gerente continua mexendo na estrutura da gerência", async () => {
+  // A tela da aba Permissões grava também "quais leads vê"; antes, isso o fazia deixar de ser gerente.
+  assert.equal((await D("/estrutura/permissoes", { method: "PUT", body: { alvo_tipo: "pessoa", alvo_id: gerA, escopo: "equipe", equipes: [nA], ferramentas: tab } })).status, 200);
+  limparCache();
+  r = await GA("/auth/me"); assert.equal(r.body.user ? r.body.user.chefia : r.body.chefia, true, "a sessão diz que ele chefia um nível");
+  r = await GA(`/estrutura/niveis/${nA}`, { method: "PATCH", body: { nome: "Gerência A (editada)" } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await GA(`/estrutura/niveis/${nB}`, { method: "PATCH", body: { nome: "Outra" } })).status, 403, "a outra gerência continua fechada");
+});
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — gerente na estrutura da gerência.");
 process.exit(falhas ? 1 : 0);

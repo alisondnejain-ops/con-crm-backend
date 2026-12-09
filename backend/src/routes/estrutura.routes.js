@@ -3,16 +3,18 @@ import { Router } from "express";
 import db from "../db.js";
 import { authRequired, roles, supervisiona, supervisionaOuLiberado, soDiretoria, ehDiretoria } from "../auth.js";
 import { listar, criar, editar, apagar, ajustarPessoa } from "../services/estrutura.js";
-import { listarRegras, salvarRegra, apagarRegra, FERRAMENTAS, ESCOPOS, QUEM, alcanceDe, ferramentasDe, padraoFerramentas, padraoDoGerente, tabelaLibera } from "../services/acesso.js";
+import { gerenciaDe, listarRegras, salvarRegra, apagarRegra, FERRAMENTAS, ESCOPOS, QUEM, alcanceDe, ferramentasDe, padraoFerramentas, padraoDoGerente, tabelaLibera } from "../services/acesso.js";
 
 const r = Router();
 r.use(authRequired);
+// A gerência que limita o que a pessoa VÊ em Estrutura/Permissões: só de quem chefia um nível e não tem a visão da operação.
+const gerenciaVisivel = (user) => ehDiretoria(user) || alcanceDe(user).tipo === "operacao" ? null : gerenciaDe(user);
 const resp = (res, x) => x.erro ? res.status(x.status || 400).json({ error: x.erro }) : res.json(x);
 r.get("/", (req, res) => {
   if (!supervisionaOuLiberado(req)) return res.status(403).json({ error: "A estrutura da equipe é da supervisão." });
-  const e = listar(req.user.org_id), a = alcanceDe(req.user);
+  const e = listar(req.user.org_id), a = gerenciaVisivel(req.user);
   // O gerente vê só a gerência dele (e os níveis de baixo) e as pessoas dela.
-  if (!a.gerente) return res.json(e);
+  if (!a) return res.json(e);
   // Com a estrutura liberada, também quem ainda está sem nível (corretor/atendente): é como ele põe alguém novo no time.
   const poeGente = tabelaLibera(req.user, "equipe.estrutura", "editar") || tabelaLibera(req.user, "equipe.estrutura", "criar");
   res.json({ ...e, niveis: e.niveis.filter(n => a.niveis && a.niveis.has(n.id)).map(n => ({ ...n, pai_id: a.niveis.has(n.pai_id) ? n.pai_id : null })),
@@ -34,9 +36,9 @@ r.get("/", (req, res) => {
 const ACAO = { POST: "criar", PATCH: "editar", PUT: "editar", DELETE: "excluir" };
 const daGerencia = (parte) => (req, res, next) => {
   if (ehDiretoria(req.user)) return next();
-  const a = alcanceDe(req.user);
-  if (a.gerente && tabelaLibera(req.user, parte, ACAO[req.method] || "editar")) { req.gerencia = a; return next(); }
-  res.status(403).json({ error: a.gerente
+  const g = gerenciaDe(req.user);
+  if (g && tabelaLibera(req.user, parte, ACAO[req.method] || "editar")) { req.gerencia = g; return next(); }
+  res.status(403).json({ error: g
     ? "Para mexer na estrutura da sua gerência, peça à diretoria a liberação em Equipe → Permissões."
     : "Só a diretoria pode fazer isso." });
 };
@@ -89,12 +91,12 @@ r.patch("/pessoas/:id", roles("adm"), daGerencia("equipe.estrutura"), (req, res)
 });
 /* PERMISSÕES (28/11/2026): regras por pessoa ou por grupo da estrutura. Lê quem supervisiona, grava o gestor. */
 r.get("/permissoes", (req, res) => supervisionaOuLiberado(req)
-  ? res.json({ regras: (() => { const a = alcanceDe(req.user), l = listarRegras(req.user.org_id);
-      return a.gerente ? l.filter(x => x.alvo_tipo === "pessoa" ? a.ids.has(x.alvo_id) : a.niveis && a.niveis.has(x.alvo_id)) : l; })(), ferramentas: FERRAMENTAS, escopos: ESCOPOS, quem: QUEM,
+  ? res.json({ regras: (() => { const a = gerenciaVisivel(req.user), l = listarRegras(req.user.org_id);
+      return a ? l.filter(x => x.alvo_tipo === "pessoa" ? a.ids.has(x.alvo_id) : a.niveis && a.niveis.has(x.alvo_id)) : l; })(), ferramentas: FERRAMENTAS, escopos: ESCOPOS, quem: QUEM,
       padroes: { adm: padraoFerramentas("adm"), sdr: padraoFerramentas("sdr"), corretor: padraoFerramentas("corretor"), gerente: padraoDoGerente() },
       // Quem é gerente hoje (gestor responsável de nível numa conta com diretor): a tabela dele nasce do padrão de gerente.
       gerentes: db.prepare("SELECT id FROM users WHERE org_id=? AND role='adm' AND status='ativo'").all(req.user.org_id)
-        .map(u => u.id).filter(id => alcanceDe({ id, org_id: req.user.org_id }).gerente) })
+        .map(u => u.id).filter(id => !!gerenciaDe({ id, org_id: req.user.org_id })) })
   : res.status(403).json({ error: "As permissões são da supervisão." }));
 /* A regra que o gerente pode tocar: de uma pessoa da gerência (nunca ele
    mesmo nem um diretor) ou de um nível abaixo da gerência que não o inclua. */

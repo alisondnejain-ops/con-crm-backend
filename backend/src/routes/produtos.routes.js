@@ -10,7 +10,7 @@ import { guardarFotoTratada, apagarArquivosDaMidia } from "../services/fotos-imo
 import { sugestaoDeCapa } from "../services/fotos.js";
 import { caminhoDoImovel } from "../services/site.js";
 import { unidadesDo, salvarUnidades, resumoDasUnidades, MOEDAS } from "../services/unidades.js";
-import { lerBackup, previa, importar } from "../services/importar-tokko.js";
+import { lerBackup, previa, importar, captadoresSemConta, ligarCaptador, ligarCaptadores } from "../services/importar-tokko.js";
 import { PAGAMENTOS, GARANTIAS, CARACTERISTICAS, DETALHES, IPTU_PERIODOS, ROTULO_PAGAMENTO_CURTO } from "../services/ficha-imovel.js";
 
 /* O TIPO DE CADASTRO (CETRO 12.2, 13/11/2026). `categoria` é o que a tela
@@ -208,6 +208,22 @@ r.get("/", (req, res) => {
     return { ...x, fotos_total: fotos.length, leve: true, midias: [fotos[0], video].filter(Boolean), descricao: undefined, observacoes: undefined };
   }));
 });
+
+/* Captadores importados sem conta ligada (09/12/2026): a gestão escolhe quem
+   é cada nome, e o corretor passa a editar os imóveis que captou. */
+r.get("/captadores/sem-conta", (req, res) => {
+  if (!supervisiona(req.user)) return res.status(403).json({ error: "Só a gestão liga os captadores." });
+  ligarCaptadores(req.user.org_id);   // quem entrou na equipe depois da importação já sai ligado
+  res.json({ captadores: captadoresSemConta(req.user.org_id) });
+});
+r.post("/captadores/ligar", (req, res) => {
+  if (!supervisiona(req.user)) return res.status(403).json({ error: "Só a gestão liga os captadores." });
+  const x = ligarCaptador(req.user.org_id, req.body?.nome, req.body?.user_id);
+  if (x.erro) return res.status(x.status || 400).json({ error: x.erro });
+  res.json({ ...x, captadores: captadoresSemConta(req.user.org_id) });
+});
+// Uma vez a cada start: liga sozinho os nomes que batem com alguém da equipe (contas já importadas).
+setTimeout(() => { try { for (const o of db.prepare("SELECT DISTINCT org_id FROM produtos WHERE captador_id IS NULL AND captador_nome IS NOT NULL").all()) ligarCaptadores(o.org_id); } catch (e) { console.warn("[captadores]", e.message); } }, 5000).unref?.();
 
 r.get("/opcoes", (req, res) => {
   const lista = (campo) => db.prepare(`SELECT DISTINCT ${campo} v FROM produtos WHERE org_id=? AND ${campo} IS NOT NULL AND ${campo} <> '' ORDER BY ${campo}`)

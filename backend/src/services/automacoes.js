@@ -218,8 +218,10 @@ export function palavraCasa(orgId, g, texto) {
   const t = String(texto || "");
   if (!t.trim()) return false;
   if (g.modo === "codigo") {
-    const codigos = (t.toUpperCase().match(/\b[0-9A-F]{6}\b/g) || []);
-    return codigos.some(c => db.prepare("SELECT 1 FROM produtos WHERE org_id = ? AND UPPER(SUBSTR(REPLACE(SUBSTR(id,3),'-',''),1,6)) = ? LIMIT 1").get(orgId, c));
+    // O código curto (A1B2C3) ou o código de referência do imóvel (o do arquivo importado).
+    const codigos = [...new Set((t.toUpperCase().match(/[0-9A-Z][0-9A-Z._\/-]{2,29}/g) || []))].slice(0, 40);
+    return codigos.some(c => db.prepare(`SELECT 1 FROM produtos WHERE org_id = ? AND (UPPER(SUBSTR(REPLACE(SUBSTR(id,3),'-',''),1,6)) = ?
+      OR UPPER(TRIM(COALESCE(referencia,''))) = ?) LIMIT 1`).get(orgId, c, c));
   }
   const msg = palavrasDe(t);
   return (g.palavras || []).some(p => {

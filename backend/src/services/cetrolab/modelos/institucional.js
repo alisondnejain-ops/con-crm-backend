@@ -423,7 +423,7 @@ export function paginaPortal(ctx, query) {
   <div class="chamada"><h1>${r.total ? `São ${r.total} ${r.total === 1 ? "imóvel disponível" : "imóveis disponíveis"} à sua espera!` : esc(cfg.frase || FRASE_PADRAO)}</h1>
     <details class="porcod"><summary>${icoCod}Buscar por código</summary>
       <form method="get" action="${esc(inicio(ctx))}">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}
-        <input name="codigo" placeholder="Ex.: 3F2A9C" maxlength="6" aria-label="Código do imóvel" autocomplete="off"><button class="btn btn-marca" type="submit">Ir</button></form></details></div>
+        <input name="codigo" placeholder="Código do imóvel" maxlength="30" aria-label="Código do imóvel" autocomplete="off"><button class="btn btn-marca" type="submit">Ir</button></form></details></div>
   ${formBusca(ctx, f, todos.cidades, bairros, todos.tipos)}
 </div>
 <main class="wrap">

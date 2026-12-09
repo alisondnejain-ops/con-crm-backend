@@ -516,7 +516,11 @@ export function publico(p) {
   const aluguel = p.finalidade === "aluguel";
   return {
     id: p.id,
-    codigo: codigoDe(p.id),
+    /* O código do imóvel é o de REFERÊNCIA quando ele existe — o que veio do
+       arquivo importado (Tokko) ou o que a equipe escreveu no cadastro
+       (09/12/2026, pedido do Ali: "suba o mesmo código que veio no arquivo").
+       Sem referência, o código curto de sempre. */
+    codigo: p.referencia && String(p.referencia).trim() ? String(p.referencia).trim() : codigoDe(p.id),
     titulo: p.titulo,
     finalidade: aluguel ? "aluguel" : "venda",
     tipo: p.tipo === "terreno" ? "terreno" : "casa",
@@ -637,7 +641,8 @@ export function filtrosDe(q = {}) {
     p: Math.max(1, Math.min(500, parseInt(q.p, 10) || 1)),
     // "Buscar por código" (o código que aparece em cada imóvel) e a lista só
     // de empreendimentos (os "Lançamentos" do modelo Institucional).
-    codigo: /^[0-9a-f]{6}$/i.test(String(q.codigo || "").trim()) ? String(q.codigo).trim().toUpperCase() : "",
+    // O código de referência (até 30, letras, números e . _ / -) ou o código curto.
+    codigo: /^[0-9a-z][0-9a-z ._\/-]{0,29}$/i.test(String(q.codigo || "").trim()) ? String(q.codigo).trim().toUpperCase() : "",
     lancamentos: q.lancamentos === "1",
     // Só os imóveis marcados "Destacar no site" (09/12/2026).
     destaque: q.destaque === "1",
@@ -669,7 +674,7 @@ export function catalogo(orgId, f) {
   if (f.quartos) { where.push("COALESCE(quartos,0) >= ?"); args.push(f.quartos); }
   if (f.ate) { where.push("valor > 0 AND valor <= ?"); args.push(f.ate); }
   // O código é o começo do id (ver `codigoDe`), sem o "p_" e sem os hífens.
-  if (f.codigo) { where.push("UPPER(SUBSTR(REPLACE(SUBSTR(id,3),'-',''),1,6)) = ?"); args.push(f.codigo); }
+  if (f.codigo) { where.push("(UPPER(TRIM(COALESCE(referencia,''))) = ? OR UPPER(SUBSTR(REPLACE(SUBSTR(id,3),'-',''),1,6)) = ?)"); args.push(f.codigo, f.codigo); }
   if (f.lancamentos) where.push("tipo = 'casa' AND formato = 'empreendimento'");
   if (f.destaque) where.push("destaque_site = 1");
   if (f.estagio) { where.push("estagio = ?"); args.push(f.estagio); }
