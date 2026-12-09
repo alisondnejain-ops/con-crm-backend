@@ -179,6 +179,14 @@ try {
   assert.equal(db.prepare("SELECT assigned_to FROM leads WHERE org_id = ? AND name = ?").get(org, "Do gerente")?.assigned_to, gerente);
   console.log("   lead importado entrou com o gerente");
 
+  caso("Temperatura escrita do jeito de outro CRM (\"Lead Frio\", \"Morno 🔥\") também vale");
+  r = await importar(tGestor, { linhas: [{ nome: "Temp frio", telefone: "(87) 99444-7702", temperatura: "Lead Frio" },
+    { nome: "Temp morno", telefone: "(87) 99444-7703", temperatura: "Morno 🔥" }, { nome: "Temp nada", telefone: "(87) 99444-7704", temperatura: "talvez" }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const prio = (nome) => db.prepare("SELECT priority FROM leads WHERE org_id = ? AND name = ?").get(org, nome)?.priority;
+  assert.equal(prio("Temp frio"), "FRIO"); assert.equal(prio("Temp morno"), "MORNO"); assert.equal(prio("Temp nada"), null);
+  console.log("   Lead Frio → FRIO, Morno 🔥 → MORNO, talvez → sem temperatura");
+
   console.log(`\nTodos os ${n} casos passaram.`);
 } catch (e) {
   console.error("\nFALHOU:", e.message);

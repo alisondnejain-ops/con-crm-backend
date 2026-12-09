@@ -19451,7 +19451,7 @@ function ReanalisarFunil({acoes,isMobile,aoAplicar}){
    Agora é um popup: as colunas, os corretores, a PRÉVIA do servidor ("480 vão
    entrar, 20 ficam de fora, e por quê") e o resultado, tudo no mesmo lugar. */
 const CAMPOS_IMPORTACAO=[["telefone","Telefone",true],["nome","Nome"],["email","E-mail"],["corretor","Corretor"],
-  ["origem","Origem"],["etapa","Etapa"],["temperatura","Temperatura"],["entrou_em","Data de entrada"],
+  ["origem","Origem"],["etapa","Etapa no funil"],["temperatura","Temperatura"],["entrou_em","Data de entrada"],
   ["valor_venda","Valor da venda"],["data_venda","Data da venda"],["imovel_vendido","Imóvel vendido"]];
 function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}){
   const [mapa,setMapa]=useState(arquivo.mapa);
@@ -19466,7 +19466,7 @@ function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}
   const [erro,setErro]=useState("");
   const [subindo,setSubindo]=useState(false);
   const [feito,setFeito]=useState(null);
-  const [colunasAbertas,setColunasAbertas]=useState(arquivo.mapa.telefone===undefined);
+  const [colunasAbertas,setColunasAbertas]=useState(true);
 
   const dados=useMemo(()=>{
     const pegar=(l,c)=>mapa[c]===undefined?"":(l[mapa[c]]??"");
@@ -19523,7 +19523,6 @@ function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}
   const caixa={width:"100%",boxSizing:"border-box",fontSize:isMobile?16:13,border:`1px solid ${C.line}`,
     background:C.surface,borderRadius:10,padding:"10px 12px",color:C.ink,outline:"none"};
   const rotuloCampo={color:C.faint,fontSize:11,fontWeight:600,marginBottom:5};
-  const exemploDe=(c)=>{ const i=mapa[c]; if(i===undefined) return ""; const l=arquivo.linhas.find(x=>String(x[i]||"").trim()); return l?String(l[i]).trim():""; };
   const ForaDaImportacao=({r})=>r.ignorados>0&&<div style={{background:"#FFF8E6",border:"1px solid #E8D9A8",borderRadius:12,padding:"11px 13px"}}>
     <div style={{color:"#8a6d1f",fontSize:12.5,fontWeight:700,marginBottom:6}}>{r.ignorados} {r.ignorados===1?"linha fica":"linhas ficam"} de fora</div>
     <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
@@ -19650,17 +19649,27 @@ function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}
               <span style={{color:C.faint,fontSize:11.5}}>{CAMPOS_IMPORTACAO.filter(([c])=>mapa[c]!==undefined).length} de {CAMPOS_IMPORTACAO.length} reconhecidas</span>
               <span style={{display:"flex",transform:colunasAbertas?"rotate(90deg)":"none",transition:"transform .15s"}}><Icon n="chevron" size={13} color={C.faint}/></span>
             </button>
-            {colunasAbertas&&<div style={{padding:"2px 13px 13px",display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10}}>
-              {CAMPOS_IMPORTACAO.map(([c,t,obrig])=><div key={c}>
-                <div style={rotuloCampo}>{t}{obrig?" *":""}</div>
-                <select value={mapa[c]===undefined?"":String(mapa[c])}
-                  onChange={e=>setMapa(m=>{ const n={...m}; if(e.target.value==="") delete n[c]; else n[c]=Number(e.target.value); return n; })}
-                  style={{...caixa,padding:"9px 10px",borderColor:obrig&&mapa[c]===undefined?C.hot:C.line}}>
-                  <option value="">— não usar —</option>
-                  {arquivo.cabecalho.map((h,i)=><option key={i} value={i}>{String(h).trim()||`Coluna ${i+1}`}</option>)}
-                </select>
-                {exemploDe(c)&&<div style={{color:C.faint,fontSize:10.5,marginTop:3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>ex.: {exemploDe(c)}</div>}
-              </div>)}
+            {/* UMA LINHA POR COLUNA DA PLANILHA (09/12/2026, print do Ali):
+                antes era um campo do CRM com a lista de colunas da planilha, e
+                quem abria procurava "Valor da venda" ou "Temperatura" dentro
+                da lista de colunas dele. Agora cada coluna da planilha diz o
+                que ela é no CRM, e a lista é a dos campos do CRM. */}
+            {colunasAbertas&&<div style={{padding:"2px 13px 13px",display:"grid",gap:8}}>
+              {mapa.telefone===undefined&&<div style={{color:C.hot,fontSize:12}}>Diga qual coluna é o <b>Telefone</b> — sem ele nada entra.</div>}
+              {arquivo.cabecalho.map((h,i)=>{ const campo=CAMPOS_IMPORTACAO.find(([c])=>mapa[c]===i)?.[0]||"";
+                const ex=(arquivo.linhas.find(x=>String(x[i]||"").trim())||[])[i];
+                return <div key={i} style={{display:"flex",alignItems:"center",gap:10,flexWrap:isMobile?"wrap":"nowrap"}}>
+                  <div style={{flex:"1 1 180px",minWidth:0}}>
+                    <div style={{color:C.ink,fontSize:13,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{String(h).trim()||`Coluna ${i+1}`}</div>
+                    {ex!==undefined&&String(ex).trim()&&<div style={{color:C.faint,fontSize:10.5,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>ex.: {String(ex).trim()}</div>}
+                  </div>
+                  <select value={campo}
+                    onChange={e=>setMapa(m=>{ const n={}; for(const [k,v] of Object.entries(m)) if(v!==i&&k!==e.target.value) n[k]=v; if(e.target.value) n[e.target.value]=i; return n; })}
+                    style={{...caixa,flex:"1 1 180px",width:"auto",padding:"9px 10px",color:campo?C.ink:C.faint}}>
+                    <option value="">— não importar —</option>
+                    {CAMPOS_IMPORTACAO.map(([c,t,obrig])=><option key={c} value={c}>{t}{obrig?" *":""}{mapa[c]!==undefined&&mapa[c]!==i?" (já em outra coluna)":""}</option>)}
+                  </select>
+                </div>; })}
             </div>}
           </div>
           {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"9px 12px"}}>{erro}</div>}
