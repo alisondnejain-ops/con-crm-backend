@@ -181,5 +181,12 @@ const f = ferramentaDaRota("DELETE", `/produtos/${captadoBruno}/midias/${mOutro}
 assert.equal(f.acaoParte, "editar", "tirar foto é editar o cadastro, não excluir o imóvel");
 assert.equal(f.acao, "editar");
 
+console.log("12. Imóvel com mais de 10 fotos (vindas do Tokko) aceita foto nova do captador (09/12/2026)");
+for (let i = 0; i < 16; i++) foto(captadoBruno);
+const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+r = await fetch(`${BASE}/produtos/${captadoBruno}/midias`, { method: "POST", headers: authCorretor, body: JSON.stringify({ mime: "image/png", base64: png }) });
+assert.notEqual(r.status, 409, "não pode bater no limite antigo de 10: " + JSON.stringify(await r.clone().json()));
+assert.equal(r.status, 200, "a foto sobe: " + JSON.stringify(await r.json()));
+
 console.log("\nTudo certo ✅");
 process.exit(0);

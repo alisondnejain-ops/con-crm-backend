@@ -20448,7 +20448,7 @@ const SITUACAO_PRODUTO={
   inativo:{t:"Inativo",c:C.faint,bg:C.coolSoft},
   reservado:{t:"Reservado",c:"#8a6d1f",bg:C.amberSoft},
 };
-const LIMITE_MIDIA={casa:{foto:10,video:1},terreno:{foto:4,video:1}};
+const LIMITE_MIDIA={casa:{foto:60,video:1},terreno:{foto:60,video:1}}; // espelho de LIMITES em produtos.routes.js
 /* Imóveis do CETRO (capítulo 12): espelho das listas de routes/produtos.routes.js. */
 const CATEGORIAS_IMOVEL={empreendimento:"Empreendimento",loteamento:"Loteamento",terreno:"Terreno",pronto:"Imóvel pronto",casa:"Casa",casa_condominio:"Casa em condomínio",apartamento:"Apartamento",cobertura:"Cobertura",studio:"Studio",sala:"Sala",loja:"Loja",comercial:"Comercial",rural:"Rural"};
 const ESTAGIOS_IMOVEL={lancamento:"Lançamento",construcao:"Em construção",pronto:"Pronto"};
