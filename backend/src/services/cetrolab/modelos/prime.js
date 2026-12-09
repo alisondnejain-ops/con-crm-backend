@@ -553,18 +553,28 @@ dialog.folha-busca .fechar{background:#333;color:#fff}
   .atalho{min-height:280px}
   .atalho b{font-size:clamp(36px,3.2vw,48px)}
   .atalho span{font-size:24px}
-  .trilho>*{flex-basis:calc((100% - 36px)/3)}
-  .grade{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:22px}
+}
+/* Menos respiro nas laterais e 4 imóveis por linha, como no site da Chiabai
+   (09/12/2026). */
+@media (min-width:1181px){
+  .wrap{max-width:1560px;padding:0 32px}
+  .trilho>*{flex:0 0 calc((100% - 54px)/4)}
 }
 @media (min-width:761px) and (max-width:1180px){
   .atalho{min-height:240px}
-  .trilho>*{flex-basis:calc((100% - 18px)/2)}
 }
 @media (max-width:760px){
   .atalhos{grid-template-columns:1fr}
   .atalho{min-height:190px}
   .trilho>*{flex-basis:90%}
 }
+/* Atalho com a arte da imobiliária: a imagem inteira, sem corte nem texto
+   por cima (o texto já vem desenhado nela). */
+.atalhos{align-items:start}
+.atalho,.atalho-box .atalho{min-height:0;aspect-ratio:323/213;flex:none}
+.atalho.com-arte{border-radius:4px;background:#1E1E1E}
+.atalho.com-arte::after{display:none}
+.atalho.com-arte img{object-fit:cover}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 `;
 
@@ -826,11 +836,15 @@ export function paginaPortal(ctx, query) {
     { t: "Super alto padrão", n: superAlto.total, q: { busca: "1", padrao: "super" } },
   ]);
   const altoItens = superAlto.itens.length ? superAlto.itens : alto.itens;
+  /* Com a ARTE enviada (Conteúdo do site → Imagens dos atalhos), o atalho usa
+     a imagem pronta, sem texto por cima, e aparece mesmo sem imóvel atrás —
+     a imobiliária escolheu mostrar aquela vitrine. */
+  const arte = conteudo.atalhos || {};
   const atalhos = [
-    familia.total ? { t: "A família cresceu?", s: `${familia.total} com 3 quartos ou mais`, href: link({ busca: "1", quartos: "3" }), foto: fotoDe(familia.itens, 1) } : null,
-    planta.total ? { t: "Imóveis na planta?", s: `${planta.total} ${planta.total === 1 ? "imóvel" : "imóveis"} na planta`, href: link({ busca: "1", planta: "1" }), foto: fotoDe(planta.itens), opcoes: plantaOpc.length > 1 ? plantaOpc : [] } : null,
-    mar.total ? { t: "Vista para o mar?", s: `${mar.total} ${mar.total === 1 ? "imóvel" : "imóveis"} com vista para o mar`, href: link({ busca: "1", vista: "mar" }), foto: fotoDe(mar.itens) } : null,
-    alto.total + superAlto.total ? { t: "Alto padrão?", s: `${alto.total + superAlto.total} a partir de ${moeda(PADROES.alto.de)}`, href: link({ busca: "1", padrao: alto.total ? "alto" : "super" }), foto: fotoDe(altoItens), opcoes: altoOpc } : null,
+    familia.total || arte.familia ? { k: "familia", t: "A família cresceu?", s: `${familia.total} com 3 quartos ou mais`, href: link({ busca: "1", quartos: "3" }), foto: fotoDe(familia.itens, 1) } : null,
+    planta.total || arte.planta ? { k: "planta", t: "Imóveis na planta?", s: `${planta.total} ${planta.total === 1 ? "imóvel" : "imóveis"} na planta`, href: link({ busca: "1", planta: "1" }), foto: fotoDe(planta.itens), opcoes: plantaOpc.length > 1 ? plantaOpc : [] } : null,
+    mar.total || arte.mar ? { k: "mar", t: "Vista para o mar?", s: `${mar.total} ${mar.total === 1 ? "imóvel" : "imóveis"} com vista para o mar`, href: link({ busca: "1", vista: "mar" }), foto: fotoDe(mar.itens) } : null,
+    alto.total + superAlto.total || arte.alto ? { k: "alto", t: "Alto padrão?", s: `${alto.total + superAlto.total} a partir de ${moeda(PADROES.alto.de)}`, href: link({ busca: "1", padrao: alto.total ? "alto" : "super" }), foto: fotoDe(altoItens), opcoes: altoOpc } : null,
     aluguel.length ? { t: "Para alugar", s: `${aluguel.length} ${aluguel.length === 1 ? "imóvel" : "imóveis"} disponíveis`, href: link({ busca: "1", finalidade: "aluguel" }), foto: fotoDe(aluguel) } : null,
     regioes[0] ? { t: regioes[0].bairro, s: `${regioes[0].total} ${regioes[0].total === 1 ? "imóvel" : "imóveis"} no bairro`, href: link({ busca: "1", bairro: regioes[0].bairro }), foto: fotoDe(F.catalogo(org.id, F.filtrosDe({ bairro: regioes[0].bairro })).itens, 2) } : null,
     { t: "Todos os imóveis", s: `${r.total} disponíveis`, href: link({ busca: "1" }), foto: fotoDe(todos.itens, 3) },
@@ -852,7 +866,9 @@ export function paginaPortal(ctx, query) {
 </section>
 <main class="wrap">
   ${atalhos.length ? `<div class="atalhos">${atalhos.map(a => {
-    const card = `<a class="atalho" href="${esc(a.href)}">${a.foto ? imgFoto(a.foto, { alt: a.t, sizes: "(max-width: 760px) 50vw, 300px" }) : ""}<div><b>${esc(a.t)}</b><span>nós temos a solução.</span></div></a>`;
+    const card = a.k && arte[a.k]
+      ? `<a class="atalho com-arte" href="${esc(a.href)}"><img src="${esc(arte[a.k])}" alt="${esc(a.t)} nós temos a solução." loading="lazy" decoding="async"></a>`
+      : `<a class="atalho" href="${esc(a.href)}">${a.foto ? imgFoto(a.foto, { alt: a.t, sizes: "(max-width: 760px) 50vw, 300px" }) : ""}<div><b>${esc(a.t)}</b><span>nós temos a solução.</span></div></a>`;
     return a.opcoes?.length ? `<div class="atalho-box">${card}<div class="opcoes">${a.opcoes.map(o => `<a href="${esc(o.href)}">${esc(o.t)} <span>${o.n}</span></a>`).join("")}</div></div>` : card;
   }).join("")}</div>` : ""}
   ${venda.length ? `<section class="secao">${secaoTopo("Selecionados", "Destaques de venda", link({ busca: "1", finalidade: "venda" }))}${carrossel(venda.slice(0, 10), i => cartao(ctx, i))}</section>` : ""}

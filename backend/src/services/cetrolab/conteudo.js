@@ -29,6 +29,21 @@ const REDES = {
 const NOMES_REDES = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube" };
 
 const ler = (orgId) => db.prepare("SELECT * FROM cetrolab_conteudo WHERE org_id = ?").get(orgId) || {};
+/* A ARTE DE CADA ATALHO DO MODELO PRIME (09/12/2026, site da Chiabai): a
+   imagem pronta, com o texto já desenhado nela, no lugar da foto do catálogo.
+   JSON { familia: {url, chave}, planta, mar, alto }. */
+export const ATALHOS_ARTE = { familia: "A família cresceu?", planta: "Imóveis na planta?", mar: "Frente mar", alto: "Alto padrão?" };
+const artesDe = (t) => { try { const v = JSON.parse(t || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; } };
+const urlsDasArtes = (t) => Object.fromEntries(Object.entries(artesDe(t)).filter(([k, v]) => ATALHOS_ARTE[k] && v?.url).map(([k, v]) => [k, v.url]));
+export function arteDoAtalho(orgId, k) { return artesDe(ler(orgId).atalhos)[k] || null; }
+export function gravarArteDoAtalho(orgId, k, arte) {
+  const artes = artesDe(ler(orgId).atalhos);
+  if (arte) artes[k] = arte; else delete artes[k];
+  const v = Object.keys(artes).length ? JSON.stringify(artes) : null;
+  db.prepare(`INSERT INTO cetrolab_conteudo (org_id, atalhos, atualizado_em) VALUES (?, ?, ?)
+    ON CONFLICT(org_id) DO UPDATE SET atalhos = excluded.atalhos, atualizado_em = excluded.atualizado_em`).run(orgId, v, Date.now());
+  return conteudoDoSite(orgId);
+}
 const json = (t, padrao) => { try { const v = JSON.parse(t || ""); return Array.isArray(v) ? v : padrao; } catch { return padrao; } };
 
 // A equipe que PODE ser escolhida: gente ativa da conta, sem o master do CETRO.
@@ -47,6 +62,7 @@ export function conteudoDoSite(orgId) {
     equipe: json(c.equipe, []),
     depoimentos: json(c.depoimentos, []),
     creci: c.creci || "", endereco: c.endereco || "", telefones: telefonesDe(c.telefones), privacidade: c.privacidade || "",
+    atalhos: urlsDasArtes(c.atalhos), atalhos_nomes: ATALHOS_ARTE,
     pessoas: equipeDaConta(orgId).map(u => ({ id: u.id, nome: u.name, cargo: cargoDe(u.role), tem_foto: !!u.avatar_url })),
   };
 }
@@ -134,5 +150,6 @@ export function conteudoPublico(orgId) {
     equipe,
     depoimentos: json(c.depoimentos, []),
     creci: c.creci || null, endereco: c.endereco || null, telefones: telefonesDe(c.telefones), privacidade: c.privacidade || null,
+    atalhos: urlsDasArtes(c.atalhos),
   };
 }

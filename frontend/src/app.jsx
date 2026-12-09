@@ -2223,6 +2223,8 @@ function ConCRM(){
     modeloDoSite:(modelo)=>api("/site/modelo",{method:"POST",body:{modelo}}),
     conteudoDoSite:()=>api("/site/conteudo"),
     salvarConteudoDoSite:(corpo)=>api("/site/conteudo",{method:"PATCH",body:corpo}),
+    arteDoAtalho:(k,mime,base64)=>api(`/site/conteudo/atalho/${k}`,{method:"POST",body:{mime,base64}}),
+    tirarArteDoAtalho:(k)=>api(`/site/conteudo/atalho/${k}`,{method:"DELETE"}),
     planosCetrolab:()=>api("/orgs/cetrolab/planos"),
     salvarPlanoCetrolab:(id,b)=>api(id?`/orgs/cetrolab/planos/${id}`:"/orgs/cetrolab/planos",{method:id?"PATCH":"POST",body:b}),
     salvarSite:(b)=>api("/site",{method:"PATCH",body:b}),
@@ -21174,6 +21176,47 @@ Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir para saber quais 
 
 // Os três telefones do rodapé, sempre três caixas (as vazias não vão ao servidor).
 const tres=(l)=>[0,1,2].map(n=>{const t=(l||[])[n];return t?fmtTel(t.length<=11?"55"+t:t):"";});
+/* As imagens dos atalhos do modelo Prime (09/12/2026): a arte pronta da
+   imobiliária, com o texto já desenhado, no lugar da foto do catálogo. Salva
+   ao escolher o arquivo, à parte do botão "Salvar conteúdo". */
+function ArtesDosAtalhos({c,acoes,isMobile,aoAtualizar}){
+  const [andando,setAndando]=useState(""); const [erro,setErro]=useState("");
+  const nomes=c.atalhos_nomes||{familia:"A família cresceu?",planta:"Imóveis na planta?",mar:"Frente mar",alto:"Alto padrão?"};
+  const artes=c.atalhos||{};
+  async function escolher(k,arq){
+    if(!arq) return;
+    if(!/^image\/(png|jpeg|webp)$/.test(arq.type)) return setErro("Use uma imagem PNG, JPG ou WEBP.");
+    if(arq.size>3*1024*1024) return setErro("Imagem muito grande. O limite é 3 MB.");
+    setErro(""); setAndando(k);
+    try{
+      const base64=await new Promise((ok,falha)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=()=>falha(new Error("Não consegui ler o arquivo."));r.readAsDataURL(arq);});
+      aoAtualizar(await acoes.arteDoAtalho(k,arq.type,base64));
+    }catch(e){ setErro(e.message); }finally{ setAndando(""); }
+  }
+  async function tirar(k){
+    setErro(""); setAndando(k);
+    try{ aoAtualizar(await acoes.tirarArteDoAtalho(k)); }catch(e){ setErro(e.message); }finally{ setAndando(""); }
+  }
+  return <div>
+    {rotulo("Imagens dos atalhos (modelo Prime)")}
+    <div style={{color:C.faint,fontSize:12,marginBottom:8,lineHeight:1.5}}>A arte aparece inteira no atalho, sem texto por cima. Formato deitado (3:2); para ficar nítida, use 1000 px de largura ou mais.</div>
+    <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,minmax(0,1fr))",gap:10}}>
+      {Object.entries(nomes).map(([k,t])=><div key={k} style={{border:`1px solid ${C.line}`,borderRadius:10,padding:8,background:"#fff"}}>
+        <div style={{fontSize:12.5,fontWeight:700,color:C.ink,marginBottom:6}}>{t}</div>
+        <div style={{aspectRatio:"323/213",borderRadius:6,overflow:"hidden",background:C.surface,display:"flex",alignItems:"center",justifyContent:"center",color:C.faint,fontSize:11.5,textAlign:"center"}}>
+          {artes[k]?<img src={artes[k]} alt={t} style={{width:"100%",height:"100%",objectFit:"cover"}}/>:"Foto do catálogo"}</div>
+        <div style={{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}}>
+          <label style={{fontSize:12,fontWeight:600,color:C.green,cursor:andando?"default":"pointer"}}>
+            {andando===k?"Enviando…":artes[k]?"Trocar":"Enviar imagem"}
+            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!andando} style={{display:"none"}} onChange={e=>{escolher(k,e.target.files[0]);e.target.value="";}}/></label>
+          {artes[k]&&<button onClick={()=>tirar(k)} disabled={!!andando} style={{border:"none",background:"none",padding:0,fontSize:12,color:C.sub,cursor:"pointer"}}>Tirar</button>}
+        </div>
+      </div>)}
+    </div>
+    {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:6}}>{erro}</div>}
+  </div>;
+}
+
 function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
   const [c,setC]=useState(null); const [f,setF]=useState(null);
   const [erro,setErro]=useState(""); const [ok,setOk]=useState(""); const [salvando,setSalvando]=useState(false);
@@ -21197,6 +21240,7 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
     {!embutido&&<div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700}}>Conteúdo do site</div>}
     <div style={{color:C.faint,fontSize:12,marginTop:embutido?0:3,marginBottom:14,lineHeight:1.5}}>Aparece nos modelos Institucional e Prime. O que ficar em branco não aparece no site.</div>
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      <ArtesDosAtalhos c={c} acoes={acoes} isMobile={isMobile} aoAtualizar={r=>setC(x=>({...x,atalhos:r.atalhos}))}/>
       <div>{rotulo("Sobre nós")}
         <textarea value={f.sobre} onChange={e=>setF({...f,sobre:e.target.value})} rows={5} maxLength={1500}
           placeholder="Quem é a imobiliária, há quanto tempo atua, onde, o que a diferencia." style={{...entrada,resize:"vertical",lineHeight:1.55}}/>
