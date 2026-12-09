@@ -29,7 +29,7 @@ export function aplicarRepetido(orgId, lead, canal, extras = {}) {
     if (!c || !c.repetido || c.repetido === "atual") return null;
     // A gestão do lead que voltou é a do corretor que está com ele (o gerente dele); sem dono, a da casa.
     const gestor = (lead.assigned_to && gerenteDe(orgId, lead.assigned_to)) || gestorDaConta(orgId);
-    const avisarGestor = (texto) => { if (gestor) avisar(gestor, { titulo: "Lead voltou", corpo: texto, leadId: lead.id }).catch(() => {}); };
+    const avisarGestor = (texto) => { if (gestor) avisar(gestor, { titulo: "Lead voltou", corpo: texto, tipo: "transferencia", leadId: lead.id }).catch(() => {}); };
     if (c.repetido === "gestor") {
       if (!gestor || lead.assigned_to === gestor) return null;
       trocarResponsavel(lead, gestor, null, "repetido");
@@ -47,7 +47,7 @@ export function aplicarRepetido(orgId, lead, canal, extras = {}) {
       const u = { id: origem };
       if (!u || lead.assigned_to === u.id) return null;
       trocarResponsavel(lead, u.id, null, "repetido");
-      avisar(u.id, { titulo: "Lead voltou para você", corpo: `${lead.name} entrou de novo pela catraca ${c.nome}.`, leadId: lead.id }).catch(() => {});
+      avisar(u.id, { titulo: "Lead voltou para você", corpo: `${lead.name} entrou de novo pela catraca ${c.nome}.`, tipo: "transferencia", leadId: lead.id }).catch(() => {});
       return { politica: "origem", para: u.id };
     }
     if (c.repetido === "etapa" && c.repetido_stage_id) {

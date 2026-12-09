@@ -40,9 +40,42 @@ export function quemCuidaDaFila(orgId) {
   return db.prepare(`${base} AND role IN ('sdr', 'adm')`).all(orgId).map(u => u.id).filter(id => !ehGerenteRestrito(orgId, id));
 }
 
+/* QUAIS AVISOS CADA PESSOA QUER (09/12/2026, pedido do Ali). Cada aviso
+   leva um `tipo`; a pessoa desliga os tipos que não quer em Minha conta →
+   Notificações. Nulo = recebe todos (ninguém deixa de ser avisado por causa
+   da publicação). Aviso sem tipo (suporte, segurança, crédito, teste) sai
+   sempre — não é escolha de rotina. A conferência mora AQUI, num lugar só:
+   espalhada pelos remetentes, o próximo aviso novo esqueceria dela. */
+export const TIPOS_AVISO = [
+  { k: "lead_novo", rotulo: "Lead novo com você" },
+  { k: "mensagem", rotulo: "Mensagem do cliente" },
+  { k: "transferencia", rotulo: "Lead transferido para você ou tirado de você" },
+  { k: "sem_resposta", rotulo: "Cliente esperando resposta" },
+  { k: "prazo", rotulo: "Prazo da etapa vencido" },
+  { k: "tarefa", rotulo: "Tarefas: lembrete e tarefa vencida" },
+  { k: "plantao", rotulo: "Plantão do dia" },
+  { k: "automacao", rotulo: "Avisos das automações (fluxos)" },
+  { k: "lotes", rotulo: "Reservas de lote" },
+];
+export function preferenciasDe(userId) {
+  let p = null;
+  try { p = JSON.parse(db.prepare("SELECT notificacoes_json FROM users WHERE id = ?").get(userId)?.notificacoes_json || "null"); } catch (e) {}
+  return Object.fromEntries(TIPOS_AVISO.map(t => [t.k, !(p && p[t.k] === false)]));
+}
+export function querAviso(userId, tipo) {
+  if (!tipo || !userId) return true;
+  return preferenciasDe(userId)[tipo] !== false;
+}
+export function salvarPreferencias(userId, escolhas) {
+  const p = {};
+  for (const t of TIPOS_AVISO) p[t.k] = !(escolhas && escolhas[t.k] === false);
+  db.prepare("UPDATE users SET notificacoes_json = ? WHERE id = ?").run(JSON.stringify(p), userId);
+  return p;
+}
+
 /* Avisa quem está com o lead; sem dono, quem cuida da fila. Nunca lança. */
 export function avisarDoLead(orgId, assignedTo, aviso) {
-  const ids = assignedTo ? [assignedTo] : quemCuidaDaFila(orgId);
+  const ids = (assignedTo ? [assignedTo] : quemCuidaDaFila(orgId)).filter(id => querAviso(id, aviso.tipo));
   // Só nos testes: o servidor roda em outro processo, e esta linha é como o
   // teste sabe quem foi chamado sem depender de um serviço de push de verdade.
   if (process.env.PUSH_REGISTRAR === "1") for (const id of ids) console.log(`[push-teste] ${id} | ${aviso.titulo}`);
@@ -91,7 +124,8 @@ export function linhasDaPessoa(userId) {
 
 /* Dispara para todos os aparelhos do usuário. Não lança nunca: push é aviso,
    não pode derrubar o recebimento de um lead nem o repasse de uma conversa. */
-export async function avisar(userId, { titulo, corpo, leadId }) {
+export async function avisar(userId, { titulo, corpo, leadId, tipo }) {
+  if (!querAviso(userId, tipo)) return { enviados: 0, desligado: true };
   // Só para os testes conferirem quem foi chamado (o mesmo de avisarDoLead).
   if (process.env.PUSH_REGISTRAR === "1" && userId) console.log(`[push-aviso] ${userId} | ${titulo} | ${corpo}`);
   if (!configurado() || !userId) return { enviados: 0 };

@@ -150,7 +150,7 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
       avisarDoLead(orgId, lead.assigned_to, {
         titulo: `${lead.name} escreveu ${de}`,
         corpo: "A mensagem não entra no CRM. Chame o cliente pelo número da imobiliária.",
-        leadId: lead.id,
+        tipo: "mensagem", leadId: lead.id,
       });
     }
     return lembrar({ em: Date.now(), evento, provider, resultado: fromMe
@@ -361,8 +361,8 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
     const resumo = corpo.length > 90 ? corpo.slice(0, 90) + "…" : corpo;
     const naFila = lead.assigned_to ? "" : " (na fila, sem dono)";
     avisarDoLead(orgId, lead.assigned_to, ehNovo
-      ? { titulo: "Novo lead no WhatsApp" + naFila, corpo: `${lead.name} acabou de chamar. Responda agora — os primeiros minutos decidem.`, leadId: lead.id }
-      : { titulo: `${lead.name} respondeu${naFila}`, corpo: resumo, leadId: lead.id });
+      ? { titulo: "Novo lead no WhatsApp" + naFila, corpo: `${lead.name} acabou de chamar. Responda agora — os primeiros minutos decidem.`, tipo: "lead_novo", leadId: lead.id }
+      : { titulo: `${lead.name} respondeu${naFila}`, corpo: resumo, tipo: "mensagem", leadId: lead.id });
   }
 
   lembrar({ em: Date.now(), evento, provider, resultado: fromMe ? "ok (enviada pelo celular)" : "ok", lead: lead.name, tipo });

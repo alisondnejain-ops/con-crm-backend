@@ -113,7 +113,7 @@ export function expirarVencidas(orgId = null) {
     if (!r.changes) continue;
     registrar(l.org_id, l, "venceu", "disponivel", null, { obs: "A reserva venceu sem virar venda." });
     if (l.corretor_id) avisar(l.corretor_id, { titulo: `Reserva do lote ${l.codigo} venceu`,
-      corpo: `O lote ${l.codigo}${l.cliente ? ` (${l.cliente})` : ""} voltou a ficar disponível para todos.`, leadId: l.lead_id || undefined }).catch(() => {});
+      corpo: `O lote ${l.codigo}${l.cliente ? ` (${l.cliente})` : ""} voltou a ficar disponível para todos.`, tipo: "lotes", leadId: l.lead_id || undefined }).catch(() => {});
   }
   return vencidas.length;
 }
@@ -191,7 +191,7 @@ export function liberar(orgId, user, loteId) {
     atualizado_em=?, atualizado_por=? WHERE id = ?`).run(Date.now(), user.id, l.id);
   registrar(orgId, l, "liberou", "disponivel", user);
   if (l.corretor_id && l.corretor_id !== user.id) avisar(l.corretor_id, { titulo: `Reserva do lote ${l.codigo} liberada`,
-    corpo: `A gestão liberou a reserva do lote ${l.codigo}${l.cliente ? ` (${l.cliente})` : ""}.` }).catch(() => {});
+    corpo: `A gestão liberou a reserva do lote ${l.codigo}${l.cliente ? ` (${l.cliente})` : ""}.`, tipo: "lotes" }).catch(() => {});
   return { ok: true };
 }
 
@@ -224,7 +224,7 @@ export function vender(orgId, user, loteId, { lead_id, cliente } = {}) {
     .run(leadId || null, nome || null, agora, agora, user.id, l.id);
   registrar(orgId, l, "vendeu", "vendido", user, { lead_id: leadId || null, cliente: nome || null });
   if (l.corretor_id && l.corretor_id !== user.id) avisar(l.corretor_id, { titulo: `Lote ${l.codigo} vendido`,
-    corpo: `O lote ${l.codigo}${nome ? ` (${nome})` : ""} foi marcado como vendido.`, leadId: leadId || undefined }).catch(() => {});
+    corpo: `O lote ${l.codigo}${nome ? ` (${nome})` : ""} foi marcado como vendido.`, tipo: "lotes", leadId: leadId || undefined }).catch(() => {});
   return { ok: true };
 }
 

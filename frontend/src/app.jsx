@@ -2108,6 +2108,8 @@ function ConCRM(){
     pushInscrever:(subscription)=>api("/push/inscrever",{method:"POST",body:{subscription}}),
     pushCancelar:(endpoint)=>api("/push/cancelar",{method:"POST",body:{endpoint}}),
     pushTeste:()=>api("/push/teste",{method:"POST"}),
+    pushPreferencias:()=>api("/push/preferencias"),
+    salvarPushPreferencias:(escolhas)=>api("/push/preferencias",{method:"PUT",body:{escolhas}}),
     // Anexos e localização saem pelo número da Conecta, como qualquer mensagem.
     anexar:acao((leadId,arquivos,texto)=>api(`/leads/${leadId}/anexo`,{method:"POST",body:{arquivos,texto}})),
     /* VÍDEO SOBE CRU, NÃO PELO `api()`. (14/09/2026, pedido do Ali: "aumenta
@@ -18040,6 +18042,40 @@ function Notificacoes({acoes,isMobile}){
     </div>
     {estado.aparelhos>0&&<div style={{color:C.faint,fontSize:11.5}}>
       {estado.aparelhos} aparelho(s) seu(s) recebendo notificações.</div>}
+    {(ativoAqui||estado.aparelhos>0)&&<EscolhaDeAvisos acoes={acoes}/>}
+  </div>;
+}
+
+/* QUAIS AVISOS RECEBER (09/12/2026, pedido do Ali). Aparece depois de ativar,
+   para todo papel. Tocar liga ou desliga e já salva — vale em todos os
+   aparelhos da pessoa. Quem decide de verdade é o servidor (services/push.js
+   → querAviso); aqui só se escolhe. */
+function EscolhaDeAvisos({acoes}){
+  const [d,setD]=useState(null);
+  const [erro,setErro]=useState("");
+  useEffect(()=>{ let vivo=true;
+    acoes.pushPreferencias().then(r=>{ if(vivo) setD(r); }).catch(e=>{ if(vivo) setErro(e.message); });
+    return()=>{vivo=false;}; },[]);
+  if(erro) return <div style={{color:C.hot,fontSize:12}}>{erro}</div>;
+  if(!d) return null;
+  const tipos=d.tipos.filter(t=>t.k!=="lotes"||contaEmpreendimento());
+  async function trocar(k){
+    const antes=d.escolhas, escolhas={...antes,[k]:!antes[k]};
+    setD({...d,escolhas}); setErro("");
+    try{ await acoes.salvarPushPreferencias(escolhas); }
+    catch(e){ setD({...d,escolhas:antes}); setErro(e.message||"Não consegui salvar."); }
+  }
+  return <div style={{borderTop:`1px solid ${C.line}`,paddingTop:12,display:"flex",flexDirection:"column",gap:4}}>
+    <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Quais avisos você quer receber</div>
+    {tipos.map(t=>{ const on=d.escolhas[t.k]!==false;
+      return <button key={t.k} onClick={()=>trocar(t.k)} role="switch" aria-checked={on}
+        style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,background:"transparent",border:"none",
+          padding:"9px 2px",cursor:"pointer",textAlign:"left",color:C.ink,fontSize:13}}>
+        <span>{t.rotulo}</span>
+        <span style={{width:38,height:22,borderRadius:11,background:on?C.green:C.line,position:"relative",flexShrink:0,transition:"background .15s"}}>
+          <span style={{position:"absolute",top:3,left:on?19:3,width:16,height:16,borderRadius:8,background:"#fff",transition:"left .15s"}}/></span>
+      </button>; })}
+    <div style={{color:C.faint,fontSize:11.5,marginTop:4}}>Avisos do suporte e de segurança da conta chegam sempre.</div>
   </div>;
 }
 

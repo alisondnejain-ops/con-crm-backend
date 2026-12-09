@@ -224,7 +224,7 @@ export async function decidir(orgId, user, id, decisao) {
     new Promise(r => setTimeout(() => r(0), 8000))]);
   // Caiu na mão de outra pessoa (a catraca do número da casa): ela precisa saber.
   if (novo && lead.assigned_to && lead.assigned_to !== user.id)
-    avisar(lead.assigned_to, { titulo: "Novo lead no WhatsApp", corpo: `${lead.name} acabou de chamar.`, leadId: lead.id }).catch(() => {});
+    avisar(lead.assigned_to, { titulo: "Novo lead no WhatsApp", corpo: `${lead.name} acabou de chamar.`, tipo: "lead_novo", leadId: lead.id }).catch(() => {});
   return { ok: true, decisao, lead_id: lead.id, novo, recuperadas };
 }
 

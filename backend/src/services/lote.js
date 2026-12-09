@@ -450,7 +450,7 @@ export function passarLeads(orgId, { deId, paraId, incluirFinalizados = false, q
      lead de verdade passaria sem ninguém saber. */
   if (passados) {
     avisar(paraId, { titulo: `${passados} lead(s) passados para você`,
-      corpo: `Vieram de ${previa.de}. Estão na sua caixa de atendimento.` }).catch(() => {});
+      corpo: `Vieram de ${previa.de}. Estão na sua caixa de atendimento.`, tipo: "transferencia" }).catch(() => {});
   }
   console.log(`[lote] ${passados} lead(s) passados de ${previa.de} para ${previa.para}`);
   return { ...previa, passados };

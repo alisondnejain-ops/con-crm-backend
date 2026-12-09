@@ -122,7 +122,7 @@ function acionarCatraca(leadId, stageId, userId) {
     db.prepare("UPDATE leads SET catraca_id = ? WHERE id = ?").run(r.catraca.id, lead.id);
     trocarResponsavel({ ...lead, catraca_id: r.catraca.id }, r.userId, userId, "automatica");
     const nome = db.prepare("SELECT name FROM users WHERE id = ?").get(r.userId)?.name || null;
-    avisar(r.userId, { titulo: "Novo lead com você", corpo: `${lead.name || "Um lead"} chegou pela catraca ${r.catraca.nome}. Fale agora.`, leadId: lead.id }).catch(() => {});
+    avisar(r.userId, { titulo: "Novo lead com você", corpo: `${lead.name || "Um lead"} chegou pela catraca ${r.catraca.nome}. Fale agora.`, tipo: "lead_novo", leadId: lead.id }).catch(() => {});
     console.log(`[catraca] etapa acionou "${r.catraca.nome}" em ${lead.org_id} — lead entregue`);
     return { responsavel: r.userId, responsavel_nome: nome, catraca: r.catraca };
   } catch (e) {

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authRequired } from "../auth.js";
-import { chavePublica, configurado, inscrever, cancelar, inscricoesDe, avisar, trocar } from "../services/push.js";
+import { chavePublica, configurado, inscrever, cancelar, inscricoesDe, avisar, trocar, TIPOS_AVISO, preferenciasDe, salvarPreferencias } from "../services/push.js";
 import db from "../db.js";
 import { podeTentar, ipDe } from "../seguranca.js";
 
@@ -72,6 +72,13 @@ r.get("/push/situacao", authRequired, (req, res) =>
 
 // Manda uma notificação de teste para o próprio usuário. Sem isto, a única
 // forma de saber se funcionou seria esperar um lead chegar de verdade.
+/* Quais avisos a pessoa quer no celular (09/12/2026). Cada um mexe só nas
+   próprias escolhas — o id vem do crachá, nunca do corpo. */
+r.get("/push/preferencias", authRequired, (req, res) =>
+  res.json({ tipos: TIPOS_AVISO, escolhas: preferenciasDe(req.user.id) }));
+r.put("/push/preferencias", authRequired, (req, res) =>
+  res.json({ ok: true, escolhas: salvarPreferencias(req.user.id, req.body && req.body.escolhas) }));
+
 r.post("/push/teste", authRequired, async (req, res) => {
   if (!configurado()) return res.status(503).json({ error: "Notificações não configuradas no servidor." });
   const r = await avisar(req.user.id, {

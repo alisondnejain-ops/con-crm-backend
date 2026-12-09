@@ -139,7 +139,7 @@ export async function agirNosVencidos(orgId, agora = Date.now()) {
       db.prepare("UPDATE leads SET prazo_repasses = ?, prazo_repasse_em = ? WHERE id = ?").run(l.seguidos + 1, agora, l.id);
       if (!ja) {
         feitos.push({ lead_id: l.id, de: l.assigned_to, para: l.assigned_to, tarefa: true });
-        avisar(l.assigned_to, { titulo: "Prazo vencido", corpo: `${l.name}: o prazo da etapa ${l.etapa_nome} venceu. Ficou uma tarefa para falar com o cliente.`, leadId: l.id }).catch(() => {});
+        avisar(l.assigned_to, { titulo: "Prazo vencido", corpo: `${l.name}: o prazo da etapa ${l.etapa_nome} venceu. Ficou uma tarefa para falar com o cliente.`, tipo: "prazo", leadId: l.id }).catch(() => {});
       }
       continue;
     }
@@ -170,11 +170,11 @@ export async function agirNosVencidos(orgId, agora = Date.now()) {
        quem veio (05/12/2026, pedido do Ali): sem isso, um "Lead para você"
        solto parece lead novo, e ele não sabe que é cliente que esfriou. */
     avisar(destino, ehGerente
-      ? { titulo: "Lead da sua equipe para você", corpo: `${l.name} estava com ${l.dono_nome} e o prazo da etapa ${l.etapa_nome} venceu. Agora está com você.`, leadId: l.id }
-      : { titulo: "Lead para você", corpo: `${l.name} — o prazo da etapa ${l.etapa_nome} venceu com ${l.dono_nome}.`, leadId: l.id }).catch(() => {});
+      ? { titulo: "Lead da sua equipe para você", corpo: `${l.name} estava com ${l.dono_nome} e o prazo da etapa ${l.etapa_nome} venceu. Agora está com você.`, tipo: "transferencia", leadId: l.id }
+      : { titulo: "Lead para você", corpo: `${l.name} — o prazo da etapa ${l.etapa_nome} venceu com ${l.dono_nome}.`, tipo: "transferencia", leadId: l.id }).catch(() => {});
     avisar(l.assigned_to, ehGerente
-      ? { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente (${novo?.name || "gerente"}): o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }
-      : { titulo: "Lead repassado", corpo: `${l.name} foi para ${novo?.name || "outra pessoa"}: o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }).catch(() => {});
+      ? { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente (${novo?.name || "gerente"}): o prazo da etapa ${l.etapa_nome} venceu.`, tipo: "transferencia", leadId: l.id }
+      : { titulo: "Lead repassado", corpo: `${l.name} foi para ${novo?.name || "outra pessoa"}: o prazo da etapa ${l.etapa_nome} venceu.`, tipo: "transferencia", leadId: l.id }).catch(() => {});
   }
   return feitos;
 }

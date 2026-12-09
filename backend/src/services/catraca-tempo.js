@@ -75,7 +75,7 @@ export async function agirSemResposta(orgId, agora = Date.now()) {
       const alvo = l.tempo_acao === "aguardar" ? l.assigned_to : gerenteDe(orgId, l.assigned_to);
       if (alvo) avisar(alvo, { titulo: l.tempo_acao === "aguardar" ? "Cliente esperando você" : "Lead sem atendimento",
         corpo: l.tempo_acao === "aguardar" ? `${l.name} — ninguém falou com o cliente em ${l.tempo_resposta_min} min.`
-          : `${l.name} está com ${l.dono_nome} há ${l.tempo_resposta_min} min sem conversa (catraca ${l.catraca_nome}).`, leadId: l.id }).catch(() => {});
+          : `${l.name} está com ${l.dono_nome} há ${l.tempo_resposta_min} min sem conversa (catraca ${l.catraca_nome}).`, tipo: "sem_resposta", leadId: l.id }).catch(() => {});
       feitos.push({ lead_id: l.id, acao: l.tempo_acao });
       continue;
     }
@@ -87,8 +87,8 @@ export async function agirSemResposta(orgId, agora = Date.now()) {
       const g = gerenteDe(orgId, l.assigned_to);
       if (!g || !trocarResponsavel(l, g, null, "ao_gerente", { manterFunil: true })) continue;
       feitos.push({ lead_id: l.id, de: l.assigned_to, para: g });
-      avisar(g, { titulo: "Lead da sua equipe para você", corpo: `${l.name} estava com ${l.dono_nome}, que não falou com o cliente em ${l.tempo_resposta_min} min (catraca ${l.catraca_nome}). Agora está com você.`, leadId: l.id }).catch(() => {});
-      avisar(l.assigned_to, { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente: ninguém falou com o cliente em ${l.tempo_resposta_min} min.`, leadId: l.id }).catch(() => {});
+      avisar(g, { titulo: "Lead da sua equipe para você", corpo: `${l.name} estava com ${l.dono_nome}, que não falou com o cliente em ${l.tempo_resposta_min} min (catraca ${l.catraca_nome}). Agora está com você.`, tipo: "transferencia", leadId: l.id }).catch(() => {});
+      avisar(l.assigned_to, { titulo: "Você perdeu um lead", corpo: `${l.name} foi para o seu gerente: ninguém falou com o cliente em ${l.tempo_resposta_min} min.`, tipo: "transferencia", leadId: l.id }).catch(() => {});
       continue;
     }
     const f = filaDaCatraca(orgId, l.catraca_id);
@@ -101,8 +101,8 @@ export async function agirSemResposta(orgId, agora = Date.now()) {
     db.prepare("UPDATE leads SET catraca_voltas = COALESCE(catraca_voltas, 0) + 1 WHERE id = ?").run(l.id);
     feitos.push({ lead_id: l.id, de: l.assigned_to, para: proximo.id });
     console.log(`[catraca] ${l.name}: ${l.dono_nome} não pegou em ${l.tempo_resposta_min} min — foi para o próximo de "${l.catraca_nome}"`);
-    avisar(proximo.id, { titulo: "Lead para você", corpo: `${l.name} — ${l.dono_nome} não falou com o cliente em ${l.tempo_resposta_min} min.`, leadId: l.id }).catch(() => {});
-    avisar(l.assigned_to, { titulo: "Lead repassado", corpo: `${l.name} foi para ${proximo.name}: ninguém falou com o cliente em ${l.tempo_resposta_min} min.`, leadId: l.id }).catch(() => {});
+    avisar(proximo.id, { titulo: "Lead para você", corpo: `${l.name} — ${l.dono_nome} não falou com o cliente em ${l.tempo_resposta_min} min.`, tipo: "transferencia", leadId: l.id }).catch(() => {});
+    avisar(l.assigned_to, { titulo: "Lead repassado", corpo: `${l.name} foi para ${proximo.name}: ninguém falou com o cliente em ${l.tempo_resposta_min} min.`, tipo: "transferencia", leadId: l.id }).catch(() => {});
   }
   return feitos;
 }

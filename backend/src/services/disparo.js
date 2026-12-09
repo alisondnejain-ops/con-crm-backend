@@ -1142,7 +1142,7 @@ function executarAcao(e, no) {
     }
     if (lead.assigned_to === novo) return { ok: "o responsável já era esse" };
     trocarResponsavel(lead, novo, null, "automatica");
-    if (novo) avisar(novo, { titulo: "Novo lead com você", corpo: `${lead.name || "Um lead"} chegou pela automação. Fale agora.`, leadId: lead.id }).catch(() => {});
+    if (novo) avisar(novo, { titulo: "Novo lead com você", corpo: `${lead.name || "Um lead"} chegou pela automação. Fale agora.`, tipo: "lead_novo", leadId: lead.id }).catch(() => {});
     return { ok: como };
   }
   if (no.tipo === "tarefa") {
@@ -1154,7 +1154,7 @@ function executarAcao(e, no) {
       feito.push(`tarefa criada: ${d.titulo}`);
     }
     const msgAviso = { titulo: d.aviso || d.titulo || `${lead.name || "Um lead"} respondeu`,
-      corpo: `${lead.name || "Lead"} · pela automação`, leadId: lead.id };
+      corpo: `${lead.name || "Lead"} · pela automação`, tipo: "automacao", leadId: lead.id };
     if (d.avisar) { avisarDoLead(org, lead.assigned_to || null, msgAviso); feito.push("aviso a quem está com o lead"); }
     if (d.avisar_gestao) {
       // Só a gestão que enxerga o lead (a diretoria e o gerente de quem está com ele), 08/12/2026.

@@ -70,17 +70,17 @@ export function avisarVencimentos(orgId, agora = Date.now()) {
     db.prepare("UPDATE tarefas SET lembrete_enviado_em = ? WHERE id = ?").run(agora, t.id);
     avisar(t.user_id, { titulo: `Lembrete: ${antes(t.lembrar_min)}, às ${hora(t.quando)}`,
       corpo: `${t.lead_nome ? t.lead_nome + ": " : ""}${t.titulo}${t.produto && !String(t.titulo).includes(t.produto) ? " · " + t.produto : ""}`,
-      leadId: t.lead_id || undefined }).catch(() => {});
+      tipo: "tarefa", leadId: t.lead_id || undefined }).catch(() => {});
     feitos.lembretes++;
   }
   for (const l of prazosParaAvisar(orgId, agora)) {
     db.prepare("UPDATE leads SET prazo_avisado_em = ? WHERE id = ?").run(agora, l.id);
-    avisar(l.assigned_to, { titulo: "Prazo da etapa vencido", corpo: `${l.name}: o prazo da etapa ${l.etapa_nome} venceu.`, leadId: l.id }).catch(() => {});
+    avisar(l.assigned_to, { titulo: "Prazo da etapa vencido", corpo: `${l.name}: o prazo da etapa ${l.etapa_nome} venceu.`, tipo: "prazo", leadId: l.id }).catch(() => {});
     feitos.prazos++;
   }
   for (const t of tarefasParaAvisar(orgId, agora)) {
     db.prepare("UPDATE tarefas SET vencida_avisada_em = ? WHERE id = ?").run(agora, t.id);
-    avisar(t.user_id, { titulo: "Tarefa vencida", corpo: `${t.lead_nome ? t.lead_nome + ": " : ""}${t.titulo}`, leadId: t.lead_id || undefined }).catch(() => {});
+    avisar(t.user_id, { titulo: "Tarefa vencida", corpo: `${t.lead_nome ? t.lead_nome + ": " : ""}${t.titulo}`, tipo: "tarefa", leadId: t.lead_id || undefined }).catch(() => {});
     feitos.tarefas++;
   }
   return feitos;
