@@ -42,7 +42,8 @@ const fonte = (ctx) => ctx.fonte || fonteReal;
 const zap = (ctx, texto) => (ctx.demo ? "#whatsapp" : wa(ctx.cfg.whatsapp, texto));
 
 const IC = {
-  menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+  fone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" fill="currentColor" stroke="none"/></svg>',
   lupa: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>',
   baixo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
   cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
@@ -425,6 +426,119 @@ video{width:100%;border-radius:18px;background:#000}
 .nav>a.fav-link.tem{display:inline-flex}
 .gaveta a.g.fav-link.tem{display:block}
 @media (max-width:760px){.grade.em-lista .card{flex-direction:column}.grade.em-lista .card .foto{flex-basis:auto;aspect-ratio:4/3;min-height:0}}
+
+/* ===== Visual do site da Chiabai (09/12/2026): fundo escuro, título em caixa
+   alta centralizado, busca escura com o botão na cor da marca, menu lateral,
+   atalhos com letra cursiva e títulos de seção centralizados. ===== */
+body{background:#262626;color:#F2F2F2;font-family:'Lato',system-ui,sans-serif}
+.serif{font-family:'Lato',system-ui,sans-serif;font-weight:700;letter-spacing:0}
+.topo,.topo.solido,.topo.claro{color:#fff}
+.topo.solido,.topo.claro{background:rgba(24,24,24,.94);box-shadow:none}
+.topo.solido .marca .clara,.topo.claro .marca .clara{display:block}
+.topo.solido .marca .escura,.topo.claro .marca .escura{display:none}
+.marca img{height:52px;max-width:200px}
+.nav{display:none}
+.ico-btn{display:inline-flex;background:transparent;width:48px}
+.ico-btn svg{width:28px;height:28px}
+.zap{background:transparent;padding:0 6px;font-weight:700;font-size:14.5px;gap:10px}
+.zap svg{width:18px;height:18px}
+.gaveta .fundo{background:rgba(0,0,0,.35)}
+.gaveta .folha{background:rgba(28,28,28,.97);color:#fff;width:min(300px,86vw);padding-top:calc(16px + var(--previa,0px))}
+.gaveta .fechar{background:transparent;color:#fff}
+.gaveta a.g,.gaveta summary.g{display:block;text-decoration:none;padding:12px 14px;border-radius:8px;font-weight:700;font-size:14px;letter-spacing:.6px;text-transform:uppercase;cursor:pointer;list-style:none;color:#fff}
+.gaveta summary.g::-webkit-details-marker{display:none}
+.gaveta a.g:hover,.gaveta summary.g:hover{background:rgba(255,255,255,.08)}
+.gaveta .gd[open]>summary{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.gaveta a.gs{display:block;text-decoration:none;padding:8px 14px 8px 26px;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:#C9C9C9}
+.gaveta a.gs:hover{color:#fff}
+.gaveta a.gs.fav-link{display:none}.gaveta a.gs.fav-link.tem{display:block}
+.gaveta .grupo{color:#fff;font-size:11.5px;padding:10px 14px 2px 20px}
+.capa{min-height:min(78vh,640px);align-items:center;background:#1B1B1B}
+.capa::after{background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,.25) 50%,rgba(0,0,0,.5) 100%)}
+.capa .wrap{text-align:center;padding-top:110px;padding-bottom:40px;max-width:980px}
+.capa h1{font-family:'Lato',sans-serif;font-weight:900;text-transform:uppercase;font-size:clamp(24px,3.4vw,40px);line-height:1.15;margin:0 auto 6px;max-width:none;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.capa p.sub2{font-size:clamp(13px,1.2vw,15px);margin:0 auto 22px;max-width:none;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.busca{background:rgba(22,22,22,.86);color:#fff;border-radius:6px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.35);gap:8px;align-items:stretch;text-align:left}
+select,input{background-color:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:6px;min-height:40px;font-size:14px;padding:0 12px}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");background-size:18px;padding-right:32px}
+select option{color:#16181B;background:#fff}
+input::placeholder{color:#D6D6D6}
+select:focus,input:focus{border-color:#fff;background-color:rgba(255,255,255,.06)}
+.campo{gap:0}
+.btn{border-radius:6px;min-height:46px;font-size:15px}
+.btn-buscar{min-height:auto;padding:0 22px;font-weight:700}
+.porcod{background:rgba(255,255,255,.18);border-radius:999px;padding:3px 3px 3px 14px;backdrop-filter:blur(6px)}
+.porcod input{border:0;min-height:34px;width:130px;font-size:13px}
+.porcod button{min-height:34px;border-radius:999px;background:rgba(255,255,255,.9);color:#16181B;padding:0 12px;font-size:13px}
+.linha-cod{justify-content:center;margin-top:18px}
+.linha-cod .porcod{background:rgba(255,255,255,.18)}
+@media (min-width:761px){
+  .busca.recolhe{grid-template-columns:repeat(3,minmax(0,1fr)) auto auto}
+  .busca.recolhe .btn-buscar{grid-row:span 2;grid-column:5}
+  .busca.recolhe .mais{min-height:40px;border-radius:999px;background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);font-size:13px;padding:0 14px;grid-column:4;grid-row:1}
+  .busca.recolhe.aberta .extras{grid-column:1/5;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+}
+.atalhos{gap:18px;padding-top:42px}
+.atalho{min-height:170px;border-radius:2px;align-items:center;justify-content:center;text-align:center}
+.atalho::after{background:rgba(0,0,0,.18)}
+.atalho div{padding:12px}
+.atalho b{font-family:'Allura',cursive;font-weight:400;font-size:clamp(30px,2.8vw,40px);line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.atalho span{display:block;font-family:'Allura',cursive;font-size:20px;opacity:1;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.atalho-box .opcoes a{background:#1E1E1E;color:#fff;box-shadow:none;border-radius:4px}
+.atalho-box .opcoes a span{color:#9A9A9A}
+@media (hover:hover) and (min-width:761px){
+  .atalho-box .opcoes{left:0;right:auto;top:100%;background:#1E1E1E;border-radius:4px;padding:6px;min-width:190px}
+  .atalho-box .opcoes a:hover{background:rgba(255,255,255,.08);color:#fff}
+}
+.secao-topo{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;margin-bottom:26px}
+.secao-topo h2{font-family:'Lato',sans-serif;font-weight:700;font-size:clamp(20px,2vw,26px);margin:0}
+.pilulas{display:flex;gap:6px}
+.pilulas span,.pilulas a{font-size:13px;text-decoration:none;padding:6px 14px;border-radius:999px;color:#fff}
+.pilulas .on{box-shadow:inset 0 0 0 1px #fff}
+.pilulas a:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.mover{background:#1E1E1E;color:#fff;box-shadow:none}
+.card{background:#333;color:#fff;border-radius:6px;box-shadow:none}
+.card:hover{box-shadow:0 18px 36px rgba(0,0,0,.4)}
+.card .foto{background:#3F3F3F}
+.card .selo{background:rgba(30,30,30,.82);color:#fff;font-weight:700;border-radius:999px}
+.card .fav{background:transparent;color:#fff}
+.card .lugar,.card .tipo-card,.card .cod{color:#BDBDBD}
+.feat{color:#DADADA}.feat svg{color:#9A9A9A}
+.card .rodape-card{border-top-color:rgba(255,255,255,.1)}
+.card .preco small{color:#BDBDBD}
+.servicos{background:#1E1E1E;border-radius:6px}
+.servicos::before{display:none}
+.serv{border-radius:6px}
+.sobre .texto,.numeros div,.depo,.pessoa,.regiao,.vazio,.texto-pagina,.bloco,.specs div,.lateral{background:#333;color:#EDEDED;box-shadow:none;border-radius:6px}
+.depo p,.sobre .texto,.texto-pagina,.bloco .texto{color:#DADADA}
+.numeros span,.pessoa span,.regiao a span,.specs span,.lateral .rot,.lateral .cod,.lateral .preco small,.custos{color:#BDBDBD}
+.regiao a{color:#E5E5E5;border-top-color:rgba(255,255,255,.1)}
+.etiq span{background:#333;box-shadow:none}
+.corpo .onde,.volta,.lista-topo span{color:#C9C9C9}
+.btn-claro{background:#333;color:#fff}.btn-linha{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
+.lista-capa{padding-top:100px}
+.lista-capa .busca{box-shadow:none}
+.lista-barra select{background-color:#333;box-shadow:none}
+.vista-btn{background:#333;box-shadow:none}
+.vista-btn button{color:#BDBDBD}.vista-btn button[aria-pressed="true"]{background:#fff;color:#16181B}
+.mosaico .todas{position:absolute;right:16px;bottom:16px;background:#1E1E1E;color:#fff}
+.rodape{background:#1A1A1A;margin-top:70px}
+dialog.folha-busca{background:#222;color:#fff}
+dialog.folha-busca .busca{background:transparent}
+dialog.folha-busca .fechar{background:#333;color:#fff}
+@media (max-width:760px){
+  .zap span{display:inline}
+  .zap{width:auto;padding:0 4px;font-size:13px}
+  .marca img{height:40px}
+  .capa{min-height:72vh;min-height:72svh}
+  .abrir-busca{background:rgba(22,22,22,.86);color:#fff;border-radius:6px;min-height:54px;box-shadow:none;border:1px solid rgba(255,255,255,.3)}
+  .abrir-busca span{color:#D6D6D6}
+  .abrir-busca i{width:auto;padding:0 12px;border-radius:4px;font-style:normal;font-weight:700;font-size:13px}
+  .atalho{min-height:120px}
+  .atalho b{font-size:28px}.atalho span{font-size:17px}
+  .barra-cel{background:#1E1E1E}
+  .barra-cel .preco small{color:#BDBDBD}
+}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 `;
 
@@ -484,7 +598,7 @@ function cartao(ctx, i) {
   const feat = caracteristicas(i, true).map(([ic, v, r]) => `<span>${ICO[ic]}${esc(v)}${r ? " " + esc(r) : ""}</span>`).join("");
   return `<a class="card" href="${esc(comPrevia(ctx, hrefImovel(ctx, i)))}">
   <div class="foto">${fotosDoCartao(i)}
-    <span class="selo">${i.finalidade === "aluguel" ? "ALUGUEL" : i.empreendimento ? "LANÇAMENTO" : "VENDA"}</span>
+    <span class="selo">CÓD ${esc(i.codigo)}</span>
     <button class="fav" type="button" data-id="${esc(i.id)}" aria-pressed="false" aria-label="Guardar nos favoritos">${IC.coracao}</button>
     ${i.fotos.length > 1 ? `<span class="cnt">${IC.fotos}${i.fotos.length}</span>` : ""}</div>
   <div class="txt">
@@ -500,7 +614,7 @@ function carrossel(itens, html, extra = "") {
   return `<div class="carrossel"><div class="trilho ${extra}">${itens.map(html).join("")}</div>
     ${itens.length > 1 ? `<button class="mover ant" type="button" aria-label="Anterior">${ICO.voltar}</button><button class="mover prox" type="button" aria-label="Próximo">${ICO.seta}</button>` : ""}</div>`;
 }
-const secaoTopo = (rot, titulo, href, id) => `<div class="secao-topo"${id ? ` id="${id}"` : ""}><div>${rot ? `<div class="rot">${esc(rot)}</div>` : ""}<h2 class="serif">${esc(titulo)}</h2></div>${href ? `<a class="vertodos" href="${esc(href)}">Ver todos ${ICO.seta}</a>` : ""}</div>`;
+const secaoTopo = (rot, titulo, href, id) => `<div class="secao-topo"${id ? ` id="${id}"` : ""}><h2>${esc(titulo)}</h2>${href ? `<div class="pilulas"><span class="on">Destaques</span><a href="${esc(href)}">Veja mais</a></div>` : ""}</div>`;
 
 /* A casca de toda página: topo, gaveta, rodapé, WhatsApp flutuante. */
 function moldura(ctx, { titulo, descricao, url, imagem, corpo, pixelExtra = "", indexar = true, classeBody = "", dados = null, conteudo, topoClaro = false, extraFim = "", tipos = [] }) {
@@ -540,10 +654,10 @@ ${indexar && !ctx.previa && !ctx.demo ? "" : '<meta name="robots" content="noind
 <meta property="og:type" content="website"><meta property="og:site_name" content="${esc(org.name)}">
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}">
 <meta property="og:url" content="${esc(url)}">${imagem ? `<meta property="og:image" content="${esc(imagem)}"><meta name="twitter:card" content="summary_large_image">` : ""}
-<meta name="theme-color" content="#16181B">
+<meta name="theme-color" content="#262626">
 ${logo ? `<link rel="icon" href="${esc(logo)}">` : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Allura&display=swap" rel="stylesheet">
 <style>:root{--marca:${esc(marca.cor)}}${CSS}</style>
 ${pixel(cfg, pixelExtra)}${jsonLd(dados)}
 </head><body class="${classeBody}" data-conta="${esc(org.id)}">${gtmBody(cfg)}
@@ -569,24 +683,26 @@ ${ctx.demo ? `<div class="previa">${esc(ctx.demo)}</div>` : ctx.previa ? `<div c
     <a class="fav-link" data-base="${esc(L.todos)}" href="${esc(L.todos)}">${IC.coracao}<span>Favoritos (<span data-n>0</span>)</span></a>
   </nav>
   <div class="acoes">
-    <a class="zap" data-contato href="${esc(L.falar)}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">${ICO.wpp}<span>${cfg.whatsapp ? esc(telefoneLegivel(cfg.whatsapp)) : "WhatsApp"}</span></a>
+    <a class="zap" data-contato href="${esc(L.falar)}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">${IC.fone}<span>${cfg.whatsapp ? esc(telefoneLegivel(cfg.whatsapp)) : "WhatsApp"}</span></a>
     <button class="ico-btn" type="button" data-abre-menu aria-label="Abrir o menu">${IC.menu}</button>
   </div>
 </div></header>
 <div class="gaveta" role="dialog" aria-label="Menu"><div class="fundo" data-fecha></div><div class="folha">
-  <div class="linha"><a class="marca" href="${esc(home)}" style="color:#16181B">${logo ? `<img src="${esc(logo)}" alt="${esc(org.name)}">` : esc(org.name)}</a><button class="fechar" type="button" data-fecha aria-label="Fechar">${ICO.fechar}</button></div>
-  <div class="grupo">Imóveis</div>
-  <a class="g" href="${esc(L.venda)}">Comprar</a><a class="g" href="${esc(L.aluguel)}">Alugar</a><a class="g" href="${esc(L.lanc)}">Lançamentos</a>
-  <a class="g fav-link" data-base="${esc(L.todos)}" href="${esc(L.todos)}">Meus favoritos (<span data-n>0</span>)</a>
-  ${tiposMenu.length ? `<div class="grupo">Tipos de imóvel</div>${tiposMenu.map(t => `<a class="g" href="${esc(busca({ busca: "1", tipo: t.v }))}">${esc(t.t)}</a>`).join("")}` : ""}
-  <div class="grupo">Serviços</div>
-  <a class="g" href="${esc(L.encomenda)}" data-contato target="_blank" rel="noopener">Imóvel sob encomenda</a>
-  <a class="g" href="${esc(L.financiar)}" data-contato target="_blank" rel="noopener">Financiamento</a>
-  <a class="g" href="${esc(L.anunciar)}" data-contato target="_blank" rel="noopener">Cadastre seu imóvel</a>
-  <div class="grupo">Institucional</div>
-  ${sobre ? `<a class="g" href="${esc(ancora("sobre"))}">Sobre nós</a>` : ""}<a class="g" href="${esc(L.trabalhe)}" data-contato target="_blank" rel="noopener">Trabalhe conosco</a>
-  ${c.privacidade ? `<a class="g" href="${esc(L.privacidade)}">Política de privacidade</a>` : ""}<a class="g" href="${esc(ancora("contato"))}">Contato</a>
-  <a class="btn btn-zap" style="margin-top:auto" data-contato href="${esc(L.falar)}" target="_blank" rel="noopener">${ICO.wpp}Falar no WhatsApp</a>
+  <div class="linha"><span></span><button class="fechar" type="button" data-fecha aria-label="Fechar">${ICO.fechar}</button></div>
+  <a class="g" href="${esc(home)}">Home</a>
+  <details class="gd"><summary class="g">Imóveis</summary>
+    <a class="gs" href="${esc(L.lanc)}">Lançamentos</a>
+    <div class="grupo">Finalidades</div><a class="gs" href="${esc(L.venda)}">Comprar</a><a class="gs" href="${esc(L.aluguel)}">Alugar</a>
+    ${tiposMenu.length ? `<div class="grupo">Tipos</div>${tiposMenu.map(t => `<a class="gs" href="${esc(busca({ busca: "1", tipo: t.v }))}">${esc(t.t)}</a>`).join("")}` : ""}
+    <a class="gs fav-link" data-base="${esc(L.todos)}" href="${esc(L.todos)}">Meus favoritos (<span data-n>0</span>)</a></details>
+  <details class="gd"><summary class="g">Serviços</summary>
+    <a class="gs" href="${esc(L.encomenda)}" data-contato target="_blank" rel="noopener">Imóvel sob encomenda</a>
+    <a class="gs" href="${esc(L.financiar)}" data-contato target="_blank" rel="noopener">Financiamento</a>
+    <a class="gs" href="${esc(L.anunciar)}" data-contato target="_blank" rel="noopener">Cadastre seu imóvel</a></details>
+  <details class="gd"><summary class="g">Institucional</summary>
+    ${sobre ? `<a class="gs" href="${esc(ancora("sobre"))}">Sobre nós</a>` : ""}<a class="gs" href="${esc(L.trabalhe)}" data-contato target="_blank" rel="noopener">Trabalhe conosco</a>
+    ${c.privacidade ? `<a class="gs" href="${esc(L.privacidade)}">Política de privacidade</a>` : ""}</details>
+  <a class="g" href="${esc(ancora("contato"))}">Contato</a>
 </div></div>
 ${corpo}
 <footer class="rodape" id="contato"><div class="wrap">
@@ -618,27 +734,25 @@ ${SCRIPT}
    um deles está escolhido. Na folha do celular aparece tudo. */
 function formBusca(ctx, f, cidades, bairros, sufixo = "", tipos = []) {
   const recolhe = sufixo !== "f";
-  const aberta = !!(f.quartos || f.ate);
+  const aberta = !!(f.quartos || f.ate || f.cidade);
   const opc = (lista, sel, vazio) => `<option value="">${vazio}</option>` + lista.map(v => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
   const fin = f.finalidade || "venda";
   const id = (n) => `b${sufixo}-${n}`;
   return `<form class="busca${recolhe ? " recolhe" : ""}${aberta ? " aberta" : ""}" method="get" action="${esc(inicio(ctx))}" role="search">
     <input type="hidden" name="busca" value="1">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}${f.ordem ? `<input type="hidden" name="ordem" value="${esc(f.ordem)}">` : ""}
-    <div class="topo-busca"><div class="abas" role="radiogroup" aria-label="Quero">
-      <label><input type="radio" name="finalidade" value="venda"${fin === "venda" ? " checked" : ""}><span>Comprar</span></label>
-      <label><input type="radio" name="finalidade" value="aluguel"${fin === "aluguel" ? " checked" : ""}><span>Alugar</span></label></div></div>
-    <div class="campo"><label for="${id("tipo")}">Tipo</label><select id="${id("tipo")}" name="tipo">${pecas.opcoesDeTipo(tipos, f.tipo)}</select></div>
-    <div class="campo"><label for="${id("cidade")}">Cidade</label><select id="${id("cidade")}" name="cidade">${opc(cidades, f.cidade, "Todas")}</select></div>
-    <div class="campo"><label for="${id("bairro")}">Bairro</label><select id="${id("bairro")}" name="bairro">${opc(bairros, f.bairro, "Todos")}</select></div>
-    <div class="extras"><div class="campo"><label for="${id("quartos")}">Quartos</label><select id="${id("quartos")}" name="quartos">
-      <option value="">Qualquer</option>${[1, 2, 3, 4].map(q => `<option value="${q}"${f.quartos === q ? " selected" : ""}>${q} ou mais</option>`).join("")}</select></div>
-    <div class="campo"><label for="${id("ate")}">Valor até (R$)</label><input id="${id("ate")}" name="ate" inputmode="numeric" placeholder="Sem limite" value="${f.ate || ""}"></div></div>
+    <div class="campo"><label class="sr" for="${id("fin")}">Quero</label><select id="${id("fin")}" name="finalidade"><option value="venda"${fin === "venda" ? " selected" : ""}>Comprar</option><option value="aluguel"${fin === "aluguel" ? " selected" : ""}>Alugar</option></select></div>
+    <div class="campo"><label class="sr" for="${id("tipo")}">Tipo</label><select id="${id("tipo")}" name="tipo">${pecas.opcoesDeTipo(tipos, f.tipo, "Tipo")}</select></div>
+    <div class="campo"><label class="sr" for="${id("bairro")}">Bairro</label><select id="${id("bairro")}" name="bairro">${opc(bairros, f.bairro, "Bairro")}</select></div>
+    <div class="extras"><div class="campo"><label class="sr" for="${id("cidade")}">Cidade</label><select id="${id("cidade")}" name="cidade">${opc(cidades, f.cidade, "Cidade")}</select></div>
+    <div class="campo"><label class="sr" for="${id("ate")}">Valor até (R$)</label><input id="${id("ate")}" name="ate" inputmode="numeric" placeholder="Valor até R$" value="${f.ate || ""}"></div>
+    <div class="campo"><label class="sr" for="${id("quartos")}">Dormitórios</label><select id="${id("quartos")}" name="quartos">
+      <option value="">Dormitórios</option>${[1, 2, 3, 4].map(q => `<option value="${q}"${f.quartos === q ? " selected" : ""}>${q} ou mais</option>`).join("")}</select></div></div>
     ${recolhe ? `<button class="mais" type="button" data-mais aria-expanded="${aberta}">${IC.filtro}<span>${aberta ? "Menos filtros" : "Mais filtros"}</span></button>` : ""}
-    <button class="btn btn-marca btn-buscar" type="submit">${IC.lupa}Buscar</button>
+    <button class="btn btn-marca btn-buscar" type="submit">Encontrar imóvel</button>
   </form>`;
 }
 const formCodigo = (ctx) => `<form class="porcod" method="get" action="${esc(inicio(ctx))}" role="search">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}
-  <input name="codigo" placeholder="Buscar por código" maxlength="6" aria-label="Código do imóvel" autocomplete="off"><button type="submit">Ir</button></form>`;
+  <input name="codigo" placeholder="Busca por código" maxlength="6" aria-label="Código do imóvel" autocomplete="off"><button type="submit">Ir</button></form>`;
 
 const buscando = (q, f) => q.busca === "1" || q.todos === "1" || !!(f.finalidade || f.tipo || f.cidade || f.bairro || f.quartos || f.ate || f.codigo || f.lancamentos || f.estagio || f.planta || f.vista || f.padrao || f.favoritos || f.ordem) || f.p > 1;
 
@@ -700,16 +814,15 @@ export function paginaPortal(ctx, query) {
 <section class="capa" aria-label="Busque seu imóvel">
   ${capaImovel ? imgFoto(capaImovel.fotos[0], { alt: altDaFoto(capaImovel), sizes: "100vw", lazy: false }) : ""}
   <div class="wrap">
-    <span class="kick">${IC.pin}${r.total} ${r.total === 1 ? "imóvel disponível" : "imóveis disponíveis"}</span>
-    <h1 class="serif">${esc(cfg.frase || "Encontre o imóvel perfeito dos seus sonhos")}</h1>
-    <p class="sub2">Invista com confiança, segurança e a orientação de uma equipe de corretores especializada.</p>
+    <h1>${esc(cfg.frase || "Encontre o imóvel perfeito dos seus sonhos")}</h1>
+    <p class="sub2">Invista em imóveis com confiança, segurança e a orientação da nossa equipe de corretores especializada</p>
     <div class="busca-desk" id="buscar">${formBusca(ctx, f, todos.cidades, bairros, "c", todos.tipos)}<div class="linha-cod">${formCodigo(ctx)}</div></div>
-    <button class="abrir-busca" type="button" data-abre-busca>${IC.lupa}<span>Cidade, bairro, quartos…</span><i>${ICO.seta}</i></button>
+    <button class="abrir-busca" type="button" data-abre-busca>${IC.lupa}<span>Tipo, cidade, bairro…</span><i>Encontrar imóvel</i></button>
   </div>
 </section>
 <main class="wrap">
   ${atalhos.length ? `<div class="atalhos">${atalhos.map(a => {
-    const card = `<a class="atalho" href="${esc(a.href)}">${a.foto ? imgFoto(a.foto, { alt: a.t, sizes: "(max-width: 760px) 50vw, 300px" }) : ""}<div><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div></a>`;
+    const card = `<a class="atalho" href="${esc(a.href)}">${a.foto ? imgFoto(a.foto, { alt: a.t, sizes: "(max-width: 760px) 50vw, 300px" }) : ""}<div><b>${esc(a.t)}</b><span>nós temos a solução.</span></div></a>`;
     return a.opcoes?.length ? `<div class="atalho-box">${card}<div class="opcoes">${a.opcoes.map(o => `<a href="${esc(o.href)}">${esc(o.t)} <span>${o.n}</span></a>`).join("")}</div></div>` : card;
   }).join("")}</div>` : ""}
   ${venda.length ? `<section class="secao">${secaoTopo("Selecionados", "Destaques de venda", link({ busca: "1", finalidade: "venda" }))}${carrossel(venda.slice(0, 10), i => cartao(ctx, i))}</section>` : ""}
