@@ -20592,7 +20592,7 @@ function UnidadesSoLeitura({produtoId,acoes}){
 function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   // Mesmo caso das conversas: filtro escolhido é trabalho da pessoa, e voltar
   // do segundo plano não pode desfazê-lo.
-  const [f,setF]=usarEscolha("imoveis.filtros",{q:"",tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:"",captador:""});
+  const [f,setF]=usarEscolha("imoveis.filtros",{q:"",tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_min:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:"",captador:""});
   const [busca,setBusca]=usarEscolha("imoveis.busca","");
   const [lista,setLista]=useState(null);
   const [opcoes,setOpcoes]=useState({cidades:[],bairros:[]});
@@ -20609,7 +20609,7 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   const [semConta,setSemConta]=useState([]); const [ligando,setLigando]=useState(false);
   useEffect(()=>{ if(supervisor) acoes.captadoresSemConta().then(r=>setSemConta(r.captadores||[])).catch(()=>{}); },[recarga]);
   // A busca não conta: ela fica sempre à vista, fora do bloco recolhível.
-  const filtrosAtivos=[f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,f.captador].filter(Boolean).length;
+  const filtrosAtivos=[f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_min,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,f.captador].filter(Boolean).length;
 
   useEffect(()=>{const t=setTimeout(()=>setF(p=>({...p,q:busca})),350);return()=>clearTimeout(t);},[busca]);
   useEffect(()=>{acoes.produtoOpcoes().then(setOpcoes).catch(()=>{});},[recarga]);
@@ -20620,7 +20620,7 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
     if(f.captador){ delete params.captador; if(f.captador.startsWith("nome:")) params.captador_nome=f.captador.slice(5); else params.captador=f.captador; }
     acoes.produtos(params).then(r=>vivo&&setLista(r)).catch(e=>vivo&&setErro(e.message));
     return()=>{vivo=false;};
-  },[f.q,f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,f.captador,recarga]);
+  },[f.q,f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_min,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,f.captador,recarga]);
 
   const atualizar=()=>setRecarga(r=>r+1);
   // Desenha 60 cartões por vez (catálogo de milhares de imóveis travava a tela); filtro novo volta ao começo.
@@ -20647,7 +20647,11 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   const sel={height:36,minWidth:isMobile?0:150,flex:isMobile?1:"0 0 auto",border:"1px solid #dce4db",borderRadius:10,background:"#fff",padding:"0 11px",
     color:"#4a6250",fontSize:isMobile?16:12,outline:"none"};
   const selAtivo=v=>v?{...sel,background:C.greenSoft,borderColor:C.green+"66",color:C.ink}:sel;
-  const maisAtivos=[f.cidade,f.bairro,f.quartos,f.valor_max,f.pagamento,f.status,f.estagio,f.moeda,f.area_min,f.disponivel].filter(Boolean).length;
+  // Faixas de valor (09/12/2026): paravam em R$ 500 mil e escondiam o alto padrão.
+  // Locação usa o valor mensal; sem finalidade escolhida, a régua de venda.
+  const faixasValor=f.finalidade==="aluguel"?[500,1000,1500,2000,3000,5000,8000,12000,20000,30000]
+    :[100000,150000,200000,300000,500000,800000,1000000,1500000,2000000,3000000,5000000,10000000,20000000];
+  const maisAtivos=[f.cidade,f.bairro,f.quartos,f.valor_min,f.valor_max,f.pagamento,f.status,f.estagio,f.moeda,f.area_min,f.disponivel].filter(Boolean).length;
   const pastilha=(t,c,bg)=><span style={{display:"inline-block",fontSize:10.5,fontWeight:700,color:c||"#47805b",background:bg||"#e6f1e9",borderRadius:6,padding:"3px 8px",whiteSpace:"nowrap"}}>{t}</span>;
 
   return <div style={{height:"100%",overflowY:"auto",padding:isMobile?14:"22px 20px"}}>
@@ -20693,7 +20697,7 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
           <Icon n="sliders" size={13}/>Mais filtros
           {maisAtivos>0&&<span style={{minWidth:17,height:17,padding:"0 5px",borderRadius:999,background:C.green,color:"#fff",fontSize:10.5,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center"}}>{maisAtivos}</span>}
         </button>
-        {filtrosAtivos>0&&<button onClick={()=>setF({...f,tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:"",captador:""})}
+        {filtrosAtivos>0&&<button onClick={()=>setF({...f,tipo:"",finalidade:"",cidade:"",bairro:"",quartos:"",valor_min:"",valor_max:"",modalidade:"",pagamento:"",status:"",categoria:"",estagio:"",moeda:"",area_min:"",disponivel:"",captador:""})}
           style={{border:"none",background:"transparent",color:C.faint,fontSize:11.5,cursor:"pointer",textDecoration:"underline"}}>limpar filtros</button>}
       </div>
       {filtrosAbertos&&<div style={{display:"flex",gap:8,flexWrap:"wrap",background:C.card,border:"1px solid #e0e7db",borderRadius:14,padding:12,marginBottom:18}}>
@@ -20704,7 +20708,8 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
           ["Cidade",f.cidade,"cidade",opcoes.cidades.map(c=>({v:c,t:c}))],
           ["Bairro",f.bairro,"bairro",opcoes.bairros.map(c=>({v:c,t:c}))],
           ["Quartos",f.quartos,"quartos",[1,2,3,4].map(n=>({v:n,t:`${n}+ quartos`}))],
-          ["Até R$",f.valor_max,"valor_max",[100000,150000,200000,300000,500000].map(v=>({v,t:"até "+fmtMoeda(v)}))],
+          ["De R$",f.valor_min,"valor_min",faixasValor.map(v=>({v,t:"a partir de "+fmtMoeda(v)}))],
+          ["Até R$",f.valor_max,"valor_max",faixasValor.map(v=>({v,t:"até "+fmtMoeda(v)}))],
           ["Pagamento",f.pagamento,"pagamento",FICHA_IMOVEL.PAGAMENTOS.map(x=>({v:x.v,t:x.t}))],
           ...(supervisor?[["Situação",f.status,"status",Object.entries(SITUACAO_PRODUTO).map(([v,s])=>({v,t:s.t}))]]:[])]
           .map(([label,valor,chave,opts])=><select key={chave} value={valor} onChange={e=>setF({...f,[chave]:e.target.value})} style={{...selAtivo(valor),flex:isMobile?"1 1 45%":"0 0 auto"}}>
