@@ -1,3 +1,4 @@
+import { googleConfigurado } from "../services/google-agenda.js";
 import { pagarmeConfigurado, ambientePagarme, ambientePagarmeConfere } from "../services/pagarme.js";
 import { transcricaoConfigurada } from "../services/leitura-midia.js";
 import { Router } from "express";
@@ -143,8 +144,9 @@ r.get("/integracoes", async (_req, res) => {
     },
     // Google Agenda e Meet (31/10/2026, services/google-agenda.js).
     google_agenda: {
-      configurado: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-      falta: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? null : "GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET (cliente OAuth do Google Cloud, com a API do Calendar ligada)",
+      configurado: googleConfigurado(),
+      falta: !(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) ? "GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET (cliente OAuth do Google Cloud, com a API do Calendar ligada)"
+        : !googleConfigurado() ? "CRYPTO_KEY (a permissão do Google só é guardada criptografada)" : null,
       cole_este_redirect_no_google: `${base}/conectar-google/retorno`,
       contas_ligadas: master ? db.prepare("SELECT COUNT(*) n FROM google_contas").get().n : undefined,
     },
