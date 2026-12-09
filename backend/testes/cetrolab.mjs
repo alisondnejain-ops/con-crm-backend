@@ -225,6 +225,13 @@ try {
   assert.ok(pr.html.includes("padrao=alto") && pr.html.includes("padrao=super"), "alto padrão com as duas faixas");
   assert.ok(pr.html.includes("Mais filtros"), "quartos e valor ficam em Mais filtros");
   assert.ok(pr.html.includes("tipo=apartamento"), "o menu lista os tipos do catálogo");
+  { const sel = pr.html.match(/name="tipo">([\s\S]*?)<\/select>/)[1];
+    const nomes = [...sel.matchAll(/>([^<]+)<\/option>/g)].map(m => m[1]).slice(1);
+    assert.deepEqual(nomes, ["Apartamento", "Casa", "Casa em condomínio", "Cobertura", "Loja", "Sala", "Studio", "Empreendimentos", "Loteamento", "Terreno", "Comercial", "Rural"], "o filtro de tipo é a lista fixa pedida"); }
+  db.prepare("UPDATE produtos SET categoria = 'cobertura' WHERE id = ?").run(mar);
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&tipo=cobertura");
+  assert.ok(pr.html.includes("Frente Mar Azul") && !pr.html.includes("Mansão do Lago"), "filtrar por Cobertura");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime");
   assert.ok(pr.html.includes('data-id="') && pr.html.includes("fav-link"), "coração nos cartões e o link dos favoritos");
   pr = await pagina("/imoveis/rota-imoveis?previa=prime&padrao=alto");
   assert.ok(pr.html.includes("Frente Mar Azul") && !pr.html.includes("Mansão do Lago") && !pr.html.includes("Apartamento na Orla"), "alto padrão: de 1,5 mi a 3 mi");

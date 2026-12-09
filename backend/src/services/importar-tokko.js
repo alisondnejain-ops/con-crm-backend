@@ -85,11 +85,17 @@ const UF = { "Acre": "AC", "Alagoas": "AL", "Amapá": "AP", "Amazonas": "AM", "B
   "Rio Grande do Sul": "RS", "Rondônia": "RO", "Roraima": "RR", "Santa Catarina": "SC", "São Paulo": "SP", "Sergipe": "SE", "Tocantins": "TO" };
 
 // O `type > name` do Tokko (em inglês, como vem no backup).
-const CATEGORIA = { "Apartment": "apartamento", "Terrace": "apartamento", "Studio or Kitchenette": "apartamento", "Garden Apartment": "apartamento",
-  "Penthouse": "apartamento", "Duplex": "apartamento", "Flat": "apartamento", "Loft": "apartamento",
-  "House": "casa", "Condo": "casa", "Country House": "rural", "Farm": "rural", "Ranch": "rural",
-  "Land": "terreno", "Bussiness Premises": "comercial", "Business Premises": "comercial", "Office": "comercial",
+const CATEGORIA = { "Apartment": "apartamento", "Terrace": "cobertura", "Studio or Kitchenette": "studio", "Garden Apartment": "apartamento",
+  "Penthouse": "cobertura", "Duplex": "apartamento", "Flat": "apartamento", "Loft": "apartamento",
+  "House": "casa", "Condo": "casa_condominio", "Country House": "rural", "Farm": "rural", "Ranch": "rural",
+  "Land": "terreno", "Bussiness Premises": "loja", "Business Premises": "loja", "Office": "sala",
   "Warehouse": "comercial", "Building": "comercial", "Hotel": "comercial", "Garage": "comercial" };
+/* Até 09/12/2026 cobertura, studio, casa em condomínio, loja e sala não
+   existiam e entravam como apartamento/casa/comercial. Subir o backup de novo
+   corrige o tipo desses — só quando o imóvel ainda está com o tipo antigo
+   (o que alguém trocou na mão não é tocado). */
+const CATEGORIA_ANTES = { "Terrace": "apartamento", "Studio or Kitchenette": "apartamento", "Penthouse": "apartamento",
+  "Condo": "casa", "Bussiness Premises": "comercial", "Business Premises": "comercial", "Office": "comercial" };
 
 // As características do Tokko que têm par exato na ficha. As outras ficam de fora.
 const CARACTERISTICA = {
@@ -128,6 +134,7 @@ export function converterImovel(no, { todos = false } = {}) {
 
   const tipoTokko = txt(no, "type/name");
   const categoria = CATEGORIA[tipoTokko] || "apartamento";
+  const categoria_antes = CATEGORIA_ANTES[tipoTokko] || null;
   const local = txt(no, "location/full_location").split("|").map(s => s.trim());
   const [, estado = "", cidade = "", ...resto] = local;
   const bairro = resto.join(" - ") || txt(no, "location/name");
@@ -171,7 +178,7 @@ export function converterImovel(no, { todos = false } = {}) {
   return {
     tokko_id: id,
     status: status === "3" ? "reservado" : status === "2" ? "ativo" : "inativo",
-    categoria, finalidade, titulo, moeda,
+    categoria, categoria_antes, finalidade, titulo, moeda,
     valor, valor_aluguel: venda && aluguel ? aluguel.preco : null,
     quartos: num(no, "suite_amount"), suites: num(no, "total_suites"), banheiros: num(no, "bathroom_amount"),
     lavabos: num(no, "toilet_amount"), vagas: num(no, "parking_lot_amount"),
@@ -238,6 +245,7 @@ export function previa(orgId, lidos) {
     reservados: novos.filter(p => p.status === "reservado").length,
     inativos: novos.filter(p => p.status === "inativo").length,
     ja_importados: lidos.imoveis.length - novos.length,
+    reclassificar: paraReclassificar(orgId, lidos).length,
     fora: lidos.fora,
     fotos: novos.reduce((s, p) => s + p.fotos.length, 0),
     sem_foto: novos.filter(p => !p.fotos.length).length,
@@ -247,8 +255,18 @@ export function previa(orgId, lidos) {
   };
 }
 
+// Os já importados que ainda estão com o tipo antigo e ganham o tipo novo.
+function paraReclassificar(orgId, lidos) {
+  const atual = new Map(db.prepare("SELECT id, importado_de, categoria FROM produtos WHERE org_id=? AND importado_de LIKE 'tokko:%'").all(orgId)
+    .map(r => [r.importado_de, r]));
+  return lidos.imoveis.map(p => ({ p, r: atual.get("tokko:" + p.tokko_id) }))
+    .filter(({ p, r }) => r && p.categoria_antes && r.categoria === p.categoria_antes && p.categoria !== r.categoria)
+    .map(({ p, r }) => ({ id: r.id, categoria: p.categoria }));
+}
+
 export function importar(orgId, user, lidos) {
   const ja = new Set(db.prepare("SELECT importado_de FROM produtos WHERE org_id=? AND importado_de LIKE 'tokko:%'").all(orgId).map(r => r.importado_de));
+  const reclassificar = paraReclassificar(orgId, lidos);
   const equipe = captadoresDaConta(orgId);
   const comissaoCorretor = db.prepare("SELECT comissao_corretor_pct c FROM orgs WHERE id=?").get(orgId)?.c ?? null;
   const insProd = db.prepare(`INSERT INTO produtos (id,org_id,tipo,finalidade,titulo,formato,quartos,banheiros,valor,metragem,cidade,bairro,endereco,
@@ -288,6 +306,8 @@ export function importar(orgId, user, lidos) {
       for (const f of p.fotos) { insFoto.run("m_" + randomUUID(), id, f.url, f.ordem, agora + criados, f.legenda, f.planta ? 1 : null); fotos++; }
       criados++;
     }
+    const upd = db.prepare("UPDATE produtos SET categoria=?, atualizado_em=? WHERE id=? AND org_id=?");
+    for (const x of reclassificar) upd.run(x.categoria, agora, x.id, orgId);
   })();
-  return { criados, fotos, ja_importados: lidos.imoveis.length - criados };
+  return { criados, fotos, ja_importados: lidos.imoveis.length - criados, reclassificados: reclassificar.length };
 }

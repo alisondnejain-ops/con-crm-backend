@@ -18,7 +18,8 @@ import { PAGAMENTOS, GARANTIAS, CARACTERISTICAS, DETALHES, IPTU_PERIODOS, ROTULO
    limites de mídia, relatórios) os lê. Cadastro antigo, sem categoria, é
    lido pelo tipo/formato de sempre. Estágio da obra é outra dimensão. */
 export const CATEGORIAS = { empreendimento: "Empreendimento", loteamento: "Loteamento", terreno: "Terreno", pronto: "Imóvel pronto",
-  casa: "Casa", apartamento: "Apartamento", comercial: "Comercial", rural: "Rural" };
+  casa: "Casa", casa_condominio: "Casa em condomínio", apartamento: "Apartamento", cobertura: "Cobertura", studio: "Studio",
+  sala: "Sala", loja: "Loja", comercial: "Comercial", rural: "Rural" };
 export const ESTAGIOS = { lancamento: "Lançamento", construcao: "Em construção", pronto: "Pronto" };
 const COM_UNIDADES = new Set(["empreendimento", "loteamento"]);
 export function categoriaDe(p) {

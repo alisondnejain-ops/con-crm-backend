@@ -539,6 +539,32 @@ dialog.folha-busca .fechar{background:#333;color:#fff}
   .barra-cel{background:#1E1E1E}
   .barra-cel .preco small{color:#BDBDBD}
 }
+/* Busca maior e fotos mais visíveis (09/12/2026, pedido do Ali: no site de
+   referência a caixa de busca e as fotos são maiores). */
+@media (min-width:761px){
+  .capa .wrap{max-width:1180px}
+  .busca{padding:18px;gap:12px}
+  .busca select,.busca input{min-height:54px;font-size:15.5px;padding-left:16px}
+  .busca.recolhe .mais{min-height:54px;font-size:14px;padding:0 20px}
+  .busca .btn-buscar{font-size:16px;padding:0 34px}
+  .linha-cod .porcod input{min-height:40px;width:170px;font-size:14px}
+  .linha-cod .porcod button{min-height:40px;font-size:14px;padding:0 16px}
+  .atalhos{gap:16px;padding-top:48px}
+  .atalho{min-height:280px}
+  .atalho b{font-size:clamp(36px,3.2vw,48px)}
+  .atalho span{font-size:24px}
+  .trilho>*{flex-basis:calc((100% - 36px)/3)}
+  .grade{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:22px}
+}
+@media (min-width:761px) and (max-width:1180px){
+  .atalho{min-height:240px}
+  .trilho>*{flex-basis:calc((100% - 18px)/2)}
+}
+@media (max-width:760px){
+  .atalhos{grid-template-columns:1fr}
+  .atalho{min-height:190px}
+  .trilho>*{flex-basis:90%}
+}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 `;
 
@@ -578,7 +604,11 @@ var av=document.querySelector('.aviso-demo');if(av)document.querySelectorAll('a[
 })();</script>`;
 
 const precoDe = (i) => (i.valor ? moeda(i.valor, i.moeda) + (i.finalidade === "aluguel" ? "<small>/mês</small>" : "") : "Consulte");
-const CATEGORIA = { empreendimento: "Lançamento", loteamento: "Loteamento", terreno: "Terreno", pronto: "Imóvel pronto", casa: "Casa", apartamento: "Apartamento", comercial: "Comercial", rural: "Rural", cobertura: "Cobertura" };
+const CATEGORIA = { empreendimento: "Lançamento", loteamento: "Loteamento", terreno: "Terreno", pronto: "Imóvel pronto", casa: "Casa", apartamento: "Apartamento", comercial: "Comercial", rural: "Rural",
+  casa_condominio: "Casa em condomínio", cobertura: "Cobertura", studio: "Studio", sala: "Sala", loja: "Loja" };
+/* O filtro de tipo do Prime é a lista FIXA que a Chiabai pediu (09/12/2026),
+   tenha ou não imóvel de cada tipo no catálogo. */
+const TIPOS_PRIME = Object.entries(pecas.TIPOS_SITE).filter(([v]) => v !== "pronto").map(([v, t]) => ({ v, t }));
 const tipoTexto = (i) => CATEGORIA[i.categoria] || (i.tipo === "terreno" ? "Terreno" : i.empreendimento ? "Lançamento" : "Imóvel");
 
 /* As fotos do cartão passam ali mesmo, sem abrir o imóvel (até 5 — o resto
@@ -642,8 +672,8 @@ function moldura(ctx, { titulo, descricao, url, imagem, corpo, pixelExtra = "", 
   const redes = Object.entries(c.redes || {}).filter(([, u]) => u).map(([k, u]) =>
     `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${k === "youtube" ? "YouTube" : k[0].toUpperCase() + k.slice(1)}">${k === "instagram" ? IC.insta : k === "facebook" ? IC.face : IC.yt}</a>`).join("");
   const sobre = c.sobre || c.equipe.length;
-  // Os tipos do menu são os que existem no catálogo (lançamento já tem item próprio).
-  const tiposMenu = (tipos || []).filter(t => t.v !== "empreendimento");
+  // Os tipos do menu são a lista fixa do Prime (a mesma do filtro de busca).
+  const tiposMenu = TIPOS_PRIME;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 ${gtmHead(cfg)}${verificacaoGoogle(cfg)}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -741,7 +771,7 @@ function formBusca(ctx, f, cidades, bairros, sufixo = "", tipos = []) {
   return `<form class="busca${recolhe ? " recolhe" : ""}${aberta ? " aberta" : ""}" method="get" action="${esc(inicio(ctx))}" role="search">
     <input type="hidden" name="busca" value="1">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}${f.ordem ? `<input type="hidden" name="ordem" value="${esc(f.ordem)}">` : ""}
     <div class="campo"><label class="sr" for="${id("fin")}">Quero</label><select id="${id("fin")}" name="finalidade"><option value="venda"${fin === "venda" ? " selected" : ""}>Comprar</option><option value="aluguel"${fin === "aluguel" ? " selected" : ""}>Alugar</option></select></div>
-    <div class="campo"><label class="sr" for="${id("tipo")}">Tipo</label><select id="${id("tipo")}" name="tipo">${pecas.opcoesDeTipo(tipos, f.tipo, "Tipo")}</select></div>
+    <div class="campo"><label class="sr" for="${id("tipo")}">Tipo</label><select id="${id("tipo")}" name="tipo">${pecas.opcoesDeTipo(TIPOS_PRIME, f.tipo, "Tipo")}</select></div>
     <div class="campo"><label class="sr" for="${id("bairro")}">Bairro</label><select id="${id("bairro")}" name="bairro">${opc(bairros, f.bairro, "Bairro")}</select></div>
     <div class="extras"><div class="campo"><label class="sr" for="${id("cidade")}">Cidade</label><select id="${id("cidade")}" name="cidade">${opc(cidades, f.cidade, "Cidade")}</select></div>
     <div class="campo"><label class="sr" for="${id("ate")}">Valor até (R$)</label><input id="${id("ate")}" name="ate" inputmode="numeric" placeholder="Valor até R$" value="${f.ate || ""}"></div>

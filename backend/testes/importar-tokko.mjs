@@ -99,5 +99,17 @@ await caso("6. Com 'todos', os indisponíveis e em avaliação entram como inati
   r = await get(M, `/produtos`); assert.ok(!(r.body.produtos || r.body).some(p => p.status === "inativo")); // o corretor não vê
   assert.equal(db.prepare("SELECT COUNT(*) n FROM produtos").get().n, 4);
 });
+await caso("7. Subir de novo corrige o tipo antigo (Condo → casa em condomínio), sem tocar no que foi trocado na mão", async () => {
+  const x = `<?xml version="1.0" encoding="UTF-8"?><properties>${imovel({ id: "20", status: "2", tipo: "Condo" })}${imovel({ id: "21", status: "2", tipo: "Office" })}</properties>`;
+  r = await enviar(G, x, false); assert.equal(r.body.criados, 2);
+  assert.equal(db.prepare("SELECT categoria FROM produtos WHERE importado_de='tokko:20'").get().categoria, "casa_condominio");
+  // Como ficaram os importados antes de 09/12/2026: tipo reduzido; e um trocado na mão.
+  db.prepare("UPDATE produtos SET categoria='casa' WHERE importado_de='tokko:20'").run();
+  db.prepare("UPDATE produtos SET categoria='apartamento' WHERE importado_de='tokko:21'").run();
+  r = await enviar(G, x, true); assert.equal(r.body.entram, 0); assert.equal(r.body.reclassificar, 1);
+  r = await enviar(G, x, false); assert.equal(r.body.reclassificados, 1);
+  assert.equal(db.prepare("SELECT categoria FROM produtos WHERE importado_de='tokko:20'").get().categoria, "casa_condominio");
+  assert.equal(db.prepare("SELECT categoria FROM produtos WHERE importado_de='tokko:21'").get().categoria, "apartamento");
+});
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — importar do Tokko.");
 process.exit(falhas ? 1 : 0);

@@ -574,8 +574,11 @@ const FAIXAS = {
    Cadastro antigo sem categoria segue a regra de `categoriaDe`
    (produtos.routes.js): terreno pelo tipo, empreendimento pelo formato, o
    resto é casa. `?tipo=casa` e `?tipo=terreno` dos links antigos continuam valendo. */
-export const TIPOS_SITE = { apartamento: "Apartamento", casa: "Casa", terreno: "Terreno", comercial: "Comercial",
-  rural: "Rural", empreendimento: "Lançamento", loteamento: "Loteamento", pronto: "Imóvel pronto" };
+/* A ordem é a do filtro do site da Chiabai (09/12/2026, pedido do Ali);
+   "Imóvel pronto" fica no fim, fora da lista fixa do modelo Prime. */
+export const TIPOS_SITE = { apartamento: "Apartamento", casa: "Casa", casa_condominio: "Casa em condomínio", cobertura: "Cobertura",
+  loja: "Loja", sala: "Sala", studio: "Studio", empreendimento: "Empreendimentos", loteamento: "Loteamento", terreno: "Terreno",
+  comercial: "Comercial", rural: "Rural", pronto: "Imóvel pronto" };
 const CATEGORIA_SQL = "COALESCE(categoria, CASE WHEN tipo = 'terreno' THEN 'terreno' WHEN formato = 'empreendimento' THEN 'empreendimento' ELSE 'casa' END)";
 function tiposDoCatalogo(orgId) {
   const n = {};
@@ -1278,7 +1281,7 @@ export function paginaPausada(ctx) {
    daqui, um lugar só. Um modelo que reescrevesse o Pixel ou o caminho do
    imóvel divergiria do Clássico no primeiro conserto. */
 export const pecas = { caracteristicasHtml, imgFoto, altDaFoto, tituloDoImovel, verificacaoGoogle, dadosDaImobiliaria, dadosDoImovel, resumoDoImovel, pixelDoImovel, esc, abs, inicio, caminho, hrefImovel, jsonLd, gtmHead, gtmBody, pixel, moeda, numero, precoTexto,
-  telefoneLegivel, wa, caracteristicas, ICO, FAIXAS, secaoUnidades, opcoesDeTipo };
+  telefoneLegivel, wa, caracteristicas, ICO, FAIXAS, secaoUnidades, opcoesDeTipo, TIPOS_SITE };
 
 /* ===== SITEMAP E ROBOTS (04/10/2026) =====
    O mapa que o Google lê para achar cada imóvel: a página inicial e todo
