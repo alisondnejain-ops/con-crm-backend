@@ -179,6 +179,10 @@ export function salvarSite(orgId, b = {}) {
     if (v && v.erro) return { erro: v.erro };
     novo.google_verificacao = v || null;
   }
+  if (b.capa_foco !== undefined) {
+    if (!FOCOS_CAPA[b.capa_foco]) return { erro: "Escolha em cima, no meio ou embaixo." };
+    novo.capa_foco = b.capa_foco === "cima" ? null : b.capa_foco;
+  }
   if (b.logo_tamanho !== undefined) {
     const n = b.logo_tamanho === null || b.logo_tamanho === "" ? 100 : Number(b.logo_tamanho);
     if (!TAMANHOS_LOGO.includes(n)) return { erro: "Escolha um dos tamanhos da logo." };
@@ -191,12 +195,12 @@ export function salvarSite(orgId, b = {}) {
 
   db.prepare(`UPDATE sites SET slug=?, ligado=?, whatsapp=?, pixel_id=?, frase=?, dominio=?, dominio_destino=?, dominio_estado=?,
       dominio_detalhe=?, dominio_conferido_em=?, dominio_railway_id=?, dominio_registros=?, gtm_id=?, seo_titulo=?, seo_descricao=?,
-      nome_site=?, google_verificacao=?, logo_tamanho=?, atualizado_em=? WHERE org_id=?`)
+      nome_site=?, google_verificacao=?, logo_tamanho=?, capa_foco=?, atualizado_em=? WHERE org_id=?`)
     .run(novo.slug, novo.ligado, novo.whatsapp, novo.pixel_id, novo.frase, novo.dominio || null, novo.dominio_destino || null,
       novo.dominio_estado || null, novo.dominio_detalhe || null, novo.dominio_conferido_em || null,
       novo.dominio_railway_id || null, novo.dominio_registros || null,
       novo.gtm_id || null, novo.seo_titulo || null, novo.seo_descricao || null,
-      novo.nome_site || null, novo.google_verificacao || null, novo.logo_tamanho || null, Date.now(), orgId);
+      novo.nome_site || null, novo.google_verificacao || null, novo.logo_tamanho || null, novo.capa_foco || null, Date.now(), orgId);
   esquecerDominios();
   return { cfg: configDoSite(orgId), remover: novo._remover || null, mudouDominio: !!novo._mudouDominio };
 }
@@ -205,6 +209,9 @@ export function salvarSite(orgId, b = {}) {
    cada modelo usa, então vale igual nos cinco modelos e nas telas de cada um.
    No celular o aumento para em 170% e a logo não passa de 55% da tela,
    senão empurra o telefone e o menu para fora. */
+/* Para onde a capa recorta a foto de fundo (09/12/2026): a foto é deitada e a
+   capa, mais estreita (sobretudo no celular), mostra só uma faixa dela. */
+export const FOCOS_CAPA = { cima: "50% 22%", meio: "50% 50%", baixo: "50% 80%" };
 export const TAMANHOS_LOGO = [80, 100, 130, 160, 200, 250, 300, 350];
 export function comTamanhoDaLogo(ctx, html) {
   const n = Number(ctx?.cfg?.logo_tamanho);
@@ -515,6 +522,7 @@ export function publico(p) {
     tipo: p.tipo === "terreno" ? "terreno" : "casa",
     // O tipo do cadastro (casa, apartamento, terreno…) — o rótulo que o modelo Prime escreve no imóvel.
     categoria: p.categoria || null,
+    destaque: !!p.destaque_site,
     // Empreendimento é o que o cadastro chama de casa "empreendimento" (x casa
     // solta): é o que o modelo Institucional mostra como lançamento.
     empreendimento: p.tipo === "casa" && p.formato === "empreendimento",
@@ -631,6 +639,8 @@ export function filtrosDe(q = {}) {
     // de empreendimentos (os "Lançamentos" do modelo Institucional).
     codigo: /^[0-9a-f]{6}$/i.test(String(q.codigo || "").trim()) ? String(q.codigo).trim().toUpperCase() : "",
     lancamentos: q.lancamentos === "1",
+    // Só os imóveis marcados "Destacar no site" (09/12/2026).
+    destaque: q.destaque === "1",
     /* Os atalhos do modelo Prime (09/12/2026, site da Chiabai): imóveis na
        planta (estágio da obra), vista para o mar, faixa de alto padrão, a
        ordem da lista e os favoritos que o visitante marcou no aparelho dele. */
@@ -661,6 +671,7 @@ export function catalogo(orgId, f) {
   // O código é o começo do id (ver `codigoDe`), sem o "p_" e sem os hífens.
   if (f.codigo) { where.push("UPPER(SUBSTR(REPLACE(SUBSTR(id,3),'-',''),1,6)) = ?"); args.push(f.codigo); }
   if (f.lancamentos) where.push("tipo = 'casa' AND formato = 'empreendimento'");
+  if (f.destaque) where.push("destaque_site = 1");
   if (f.estagio) { where.push("estagio = ?"); args.push(f.estagio); }
   if (f.planta) where.push("(estagio IN ('lancamento','construcao') OR (tipo = 'casa' AND formato = 'empreendimento'))");
   if (f.vista === "mar") where.push(`caracteristicas LIKE '%"vista_mar"%'`);
@@ -1299,7 +1310,7 @@ export function paginaPausada(ctx) {
    daqui, um lugar só. Um modelo que reescrevesse o Pixel ou o caminho do
    imóvel divergiria do Clássico no primeiro conserto. */
 export const pecas = { caracteristicasHtml, imgFoto, altDaFoto, tituloDoImovel, verificacaoGoogle, dadosDaImobiliaria, dadosDoImovel, resumoDoImovel, pixelDoImovel, esc, abs, inicio, caminho, hrefImovel, jsonLd, gtmHead, gtmBody, pixel, moeda, numero, precoTexto,
-  telefoneLegivel, wa, caracteristicas, ICO, FAIXAS, secaoUnidades, opcoesDeTipo, TIPOS_SITE };
+  telefoneLegivel, wa, caracteristicas, ICO, FAIXAS, secaoUnidades, opcoesDeTipo, TIPOS_SITE, FOCOS_CAPA };
 
 /* ===== SITEMAP E ROBOTS (04/10/2026) =====
    O mapa que o Google lê para achar cada imóvel: a página inicial e todo

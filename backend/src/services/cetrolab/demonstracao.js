@@ -38,7 +38,7 @@ function fonteDe(lista, conteudo) {
   const passa = (i, f) => (!f.finalidade || i.finalidade === f.finalidade) && (!f.tipo || (i.categoria || i.tipo) === f.tipo)
     && (!f.cidade || i.lugar.cidade === f.cidade) && (!f.bairro || i.lugar.bairro === f.bairro)
     && (!f.quartos || (i.quartos || 0) >= f.quartos) && (!f.ate || (i.valor && i.valor <= f.ate))
-    && (!f.codigo || i.codigo === f.codigo) && (!f.lancamentos || i.empreendimento)
+    && (!f.codigo || i.codigo === f.codigo) && (!f.lancamentos || i.empreendimento) && (!f.destaque || i.destaque)
     // A demonstração não tem estágio da obra nem características: só o lançamento conta como "na planta".
     && !f.estagio && !f.vista && (!f.planta || i.empreendimento)
     && (!f.padrao || (i.finalidade === "venda" && i.valor >= PADROES[f.padrao].de && (!PADROES[f.padrao].ate || i.valor < PADROES[f.padrao].ate)))
