@@ -133,5 +133,17 @@ db.prepare("UPDATE leads SET canal_id = ? WHERE id = ?").run(linha.id, lead().id
 await import("../src/services/linha-solta.js?start2");
 assert.equal(lead().canal_id, null, "o lead preso devia voltar ao número da imobiliária");
 
+console.log("11. O gerente conversa pelo WhatsApp dele num lead que nunca foi dele: ninguém é avisado");
+novo("u_diego", "Diego Reis");
+const linhaDiego = C.criarCanalDoCorretor(org, "u_diego").canal;
+C.salvarConexao(linhaDiego.id, { host: "https://diego.uazapi.com", token: "token-do-diego" });
+db.prepare("UPDATE canais SET triagem = 0 WHERE id = ?").run(linhaDiego.id);
+db.prepare("UPDATE leads SET assigned_to = 'u_marina', canal_id = NULL WHERE id = ?").run(lead().id);
+chamados();
+await chega("token-do-diego", "Diego, pode me ligar?", "d1");
+await chega("token-do-diego", "Estou esperando", "d2");
+assert.deepEqual(chamados(), [], "a Marina não pode ser avisada da conversa do Diego");
+assert.ok(!temMsg("Diego, pode me ligar?"));
+
 console.log("\nOK — linha pessoal do antigo dono solta no repasse.");
 fim(0);
