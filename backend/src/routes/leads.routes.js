@@ -624,8 +624,10 @@ r.post("/import", roles("adm"), (req, res) => {
       /* Sem temperatura na planilha, o lead entra SEM temperatura — a regra
          de 16/08/2026 ("nenhum caminho de entrada marca temperatura") valia
          para tudo menos para esta rota, que ainda preenchia MORNO. */
-      const temperatura = TEMPERATURAS.includes(String(l.temperatura || "").toUpperCase())
-        ? String(l.temperatura).toUpperCase() : null;
+      /* "Quente", "quente 🔥", "Lead frio" também valem (09/12/2026): a
+         planilha de outro CRM raramente escreve a palavra sozinha. */
+      const tBruta = String(l.temperatura || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+      const temperatura = TEMPERATURAS.find(t => tBruta.includes(t.slice(0, 4))) || null;
       /* Dono: primeiro o que o gestor decidiu na tela; se ele não decidiu
          aquele nome, o acerto exato pelo nome da equipe; senão, fila. */
       const chave = String(l.corretor || "").trim().toLowerCase();
