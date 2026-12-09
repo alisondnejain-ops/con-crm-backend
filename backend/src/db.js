@@ -1442,7 +1442,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS sites (
     ["dominio_railway_id", "TEXT"], ["dominio_registros", "TEXT"],
     // 16/10/2026: o nome da marca no site (vazio = o nome da conta) e o código
     // de verificação do Google Search Console.
-    ["nome_site", "TEXT"], ["google_verificacao", "TEXT"]])
+    ["nome_site", "TEXT"], ["google_verificacao", "TEXT"],
+    // 09/12/2026: o tamanho da logo no site, em % do tamanho do modelo (nulo = 100).
+    ["logo_tamanho", "INTEGER"]])
     if (!cols.includes(c)) db.exec(`ALTER TABLE sites ADD COLUMN ${c} ${ddl}`);
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_sites_dominio ON sites(dominio) WHERE dominio IS NOT NULL");
   /* CETROLAB (12/10/2026): o modelo visual do site. Nulo = o Clássico, que é o

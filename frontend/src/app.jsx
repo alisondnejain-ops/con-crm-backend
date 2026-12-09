@@ -21319,8 +21319,9 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
             <ModelosDoSite d={d} acoes={acoes} aoMudar={carregar} aoAtualizar={setD} isMobile={isMobile} irPara={irPara} cartao={cartao} embutido/>
           </GavetaSite>;})()}
         <GavetaSite titulo="Marca do site" isMobile={isMobile} aberta={aberta==="marca"} onAlternar={()=>alternar("marca")}
-          resumo="Logo e cor de destaque do site da imobiliária">
+          resumo={`Logo, tamanho da logo (${d.logo_tamanho||100}%) e cor de destaque`}>
           <IdentidadeConfig acoes={acoes} isMobile={isMobile}/>
+          <TamanhoDaLogo d={d} acoes={acoes} aoAtualizar={setD}/>
         </GavetaSite>
         <GavetaSite titulo="Conteúdo do site" isMobile={isMobile} aberta={aberta==="conteudo"} onAlternar={()=>alternar("conteudo")}
           resumo={resumoConteudo?`${resumoConteudo} · usado no Institucional e no Prime`:"Sobre nós, redes, equipe e depoimentos"}>
@@ -23665,6 +23666,32 @@ function PonteZapierMake({acoes,isMobile}){
    mesma cor. A tela oferece essa versão num botão em vez de só mostrar o erro:
    dizer "não pode" para quem acabou de colar a cor da marca dele, sem nenhuma
    saída, é o mesmo que dizer "desista da sua cor". */
+/* O tamanho da logo no site (09/12/2026): salva no toque e vale nos cinco
+   modelos (em % do tamanho de cada um). Não passa pelo formulário do site,
+   para não gravar junto o que estiver sendo digitado nas outras gavetas. */
+function TamanhoDaLogo({d,acoes,aoAtualizar}){
+  const [salvando,setSalvando]=useState(0); const [erro,setErro]=useState(""); const [ok,setOk]=useState(false);
+  const atual=d.logo_tamanho||100;
+  const NOMES={80:"Menor",100:"Padrão",130:"Maior",160:"Grande",200:"Muito grande",250:"Máxima"};
+  async function escolher(n){
+    if(n===atual||salvando) return;
+    setSalvando(n); setErro(""); setOk(false);
+    try{ const r=await acoes.salvarSite({logo_tamanho:n}); aoAtualizar(r); setOk(true); setTimeout(()=>setOk(false),2200); }
+    catch(e){ setErro(e.message); }finally{ setSalvando(0); }
+  }
+  return <div style={{marginTop:18,paddingTop:16,borderTop:`1px solid ${C.line}`}}>
+    <div style={{fontWeight:700,fontSize:14,color:C.ink,marginBottom:4}}>Tamanho da logo no site {ok&&<span style={{color:C.green,fontWeight:600,fontSize:12.5}}>✓ salvo</span>}</div>
+    <div style={{fontSize:12.5,color:C.sub,marginBottom:10}}>Vale no topo e no rodapé, em todos os modelos. No celular o aumento para em 130%.</div>
+    <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+      {(d.tamanhos_logo||[80,100,130,160,200,250]).map(n=>{const on=n===atual;
+        return <button key={n} onClick={()=>escolher(n)} disabled={!!salvando}
+          style={{border:`1px solid ${on?C.green:C.line}`,background:on?C.greenSoft:"#fff",color:on?C.greenDeep:C.ink,borderRadius:10,padding:"9px 14px",fontSize:13,fontWeight:on?700:500,cursor:salvando?"default":"pointer",minHeight:38}}>
+          {salvando===n?"Salvando…":`${NOMES[n]||n+"%"} · ${n}%`}</button>;})}
+    </div>
+    {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:8}}>{erro}</div>}
+  </div>;
+}
+
 function IdentidadeConfig({acoes,isMobile}){
   const [salvo,setSalvo]=useState(null);      // o que está no servidor
   const [cor,setCor]=useState("");            // rascunho da cor

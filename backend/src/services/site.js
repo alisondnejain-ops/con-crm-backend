@@ -179,6 +179,11 @@ export function salvarSite(orgId, b = {}) {
     if (v && v.erro) return { erro: v.erro };
     novo.google_verificacao = v || null;
   }
+  if (b.logo_tamanho !== undefined) {
+    const n = b.logo_tamanho === null || b.logo_tamanho === "" ? 100 : Number(b.logo_tamanho);
+    if (!TAMANHOS_LOGO.includes(n)) return { erro: "Escolha um dos tamanhos da logo." };
+    novo.logo_tamanho = n === 100 ? null : n;
+  }
   if (b.ligado !== undefined) novo.ligado = b.ligado ? 1 : 0;
   // Site no ar sem WhatsApp seria uma vitrine sem porta: o visitante gosta do
   // imóvel e não tem como falar com ninguém.
@@ -186,14 +191,27 @@ export function salvarSite(orgId, b = {}) {
 
   db.prepare(`UPDATE sites SET slug=?, ligado=?, whatsapp=?, pixel_id=?, frase=?, dominio=?, dominio_destino=?, dominio_estado=?,
       dominio_detalhe=?, dominio_conferido_em=?, dominio_railway_id=?, dominio_registros=?, gtm_id=?, seo_titulo=?, seo_descricao=?,
-      nome_site=?, google_verificacao=?, atualizado_em=? WHERE org_id=?`)
+      nome_site=?, google_verificacao=?, logo_tamanho=?, atualizado_em=? WHERE org_id=?`)
     .run(novo.slug, novo.ligado, novo.whatsapp, novo.pixel_id, novo.frase, novo.dominio || null, novo.dominio_destino || null,
       novo.dominio_estado || null, novo.dominio_detalhe || null, novo.dominio_conferido_em || null,
       novo.dominio_railway_id || null, novo.dominio_registros || null,
       novo.gtm_id || null, novo.seo_titulo || null, novo.seo_descricao || null,
-      novo.nome_site || null, novo.google_verificacao || null, Date.now(), orgId);
+      novo.nome_site || null, novo.google_verificacao || null, novo.logo_tamanho || null, Date.now(), orgId);
   esquecerDominios();
   return { cfg: configDoSite(orgId), remover: novo._remover || null, mudouDominio: !!novo._mudouDominio };
+}
+
+/* O TAMANHO DA LOGO NO SITE (09/12/2026, pedido do Ali): em % do tamanho que
+   cada modelo usa, então vale igual nos cinco modelos e nas telas de cada um.
+   No celular o aumento para em 130% e a logo não passa de metade da tela,
+   senão empurra o telefone e o menu para fora. */
+export const TAMANHOS_LOGO = [80, 100, 130, 160, 200, 250];
+export function comTamanhoDaLogo(ctx, html) {
+  const n = Number(ctx?.cfg?.logo_tamanho);
+  if (!n || n === 100 || !TAMANHOS_LOGO.includes(n) || typeof html !== "string") return html;
+  const z = n / 100, zCel = Math.min(z, 1.3);
+  const css = `<style>.marca img{zoom:${z}}.topo .marca{padding:6px 0}@media (max-width:760px){.marca{min-width:0;flex-shrink:1}.marca img{zoom:${zCel};max-width:calc(46vw / ${zCel})}}</style>`;
+  return html.includes("</head>") ? html.replace("</head>", css + "</head>") : html;
 }
 
 /* ===== O SITE NO DOMÍNIO DA IMOBILIÁRIA (04/10/2026, pedido do Ali) =====

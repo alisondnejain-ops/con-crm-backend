@@ -265,6 +265,19 @@ try {
   pr = await pagina("/imoveis/rota-imoveis?previa=prime");
   assert.ok(!pr.html.includes("pagina=privacidade"), "sem texto, sem link da política");
 
+  caso("Tamanho da logo no site: vale em todo modelo, recusa tamanho fora da lista");
+  assert.ok(!pr.html.includes(".marca img{zoom"), "padrão não mexe em nada");
+  assert.equal((await gestor.send("PATCH", "/site", { logo_tamanho: 333 })).status, 400);
+  r = await gestor.send("PATCH", "/site", { logo_tamanho: 200 });
+  assert.equal(r.status, 200); assert.equal(r.body.logo_tamanho, 200);
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime");
+  assert.ok(pr.html.includes(".marca img{zoom:2}") && pr.html.includes("zoom:1.3"), "logo maior no Prime, limitada no celular");
+  pr = await pagina("/imoveis/rota-imoveis");
+  assert.ok(pr.html.includes(".marca img{zoom:2}"), "e no modelo no ar");
+  await gestor.send("PATCH", "/site", { logo_tamanho: 100 });
+  pr = await pagina("/imoveis/rota-imoveis");
+  assert.ok(!pr.html.includes(".marca img{zoom"), "voltar ao padrão tira o ajuste");
+
   console.log("\nTudo certo ✅");
 } catch (e) {
   console.error("\nFALHOU:", e.message);
