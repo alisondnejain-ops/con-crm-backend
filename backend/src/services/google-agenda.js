@@ -20,7 +20,7 @@
    marcar uma tarefa no CRM. A falha fica escrita na tarefa. */
 import db from "../db.js";
 import { randomUUID } from "crypto";
-import { fechar, abrir } from "./cofre.js";
+import { fechar, abrir, cofreLigado } from "./cofre.js";
 
 const OAUTH = () => (process.env.GOOGLE_OAUTH_URL || "https://oauth2.googleapis.com").replace(/\/$/, "");
 const AUTH = () => (process.env.GOOGLE_AUTH_URL || "https://accounts.google.com").replace(/\/$/, "");
@@ -28,7 +28,10 @@ const API = () => (process.env.GOOGLE_API_URL || "https://www.googleapis.com").r
 const ESCOPOS = "https://www.googleapis.com/auth/calendar.events";
 const TEMPO = 15000;
 
-export const googleConfigurado = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+/* A permissão do Google (refresh_token) só é guardada CRIPTOGRAFADA
+   (09/12/2026, exigência da verificação do Google e o que a política de
+   privacidade promete): sem a CRYPTO_KEY no servidor, a conexão nem aparece. */
+export const googleConfigurado = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && cofreLigado());
 
 export function urlDeLogin(state, redirect) {
   const q = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: redirect, response_type: "code",
@@ -47,6 +50,7 @@ async function postarForm(url, campos) {
 export async function conectar(user, code, redirect) {
   const d = await postarForm(`${OAUTH()}/token`, { code, client_id: process.env.GOOGLE_CLIENT_ID,
     client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: redirect, grant_type: "authorization_code" });
+  if (!cofreLigado()) throw new Error("o servidor está sem a chave de criptografia (CRYPTO_KEY); a permissão do Google não é guardada sem ela.");
   if (!d.refresh_token) throw new Error("o Google não devolveu a permissão permanente. Tire o acesso do CETRO na sua conta Google e conecte de novo.");
   db.prepare(`INSERT INTO google_contas (user_id, org_id, refresh_token, conectado_em) VALUES (?,?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET org_id = excluded.org_id, refresh_token = excluded.refresh_token, conectado_em = excluded.conectado_em`)

@@ -27,7 +27,7 @@
 <body>
 <main>
 <h1>Política de privacidade</h1>
-<div class="data">CETRO CRM · conhubcrm.com.br · atualizada em 01/10/2026</div>
+<div class="data">CETRO CRM · conhubcrm.com.br · atualizada em 09/12/2026</div>
 
 <p>O CETRO é um sistema de atendimento (CRM) usado por imobiliárias e corretores de imóveis para organizar os contatos que recebem de clientes interessados. Esta página explica quais dados o CETRO trata, para quê, e como pedir acesso ou exclusão.</p>
 
@@ -40,6 +40,17 @@
   <li><b>Da equipe que usa o sistema:</b> nome, e-mail, telefone e senha (guardada de forma irreversível).</li>
   <li><b>Do Facebook e do Instagram, quando a imobiliária conecta a página:</b> a lista das páginas que a pessoa administra, para ela escolher qual conectar; uma chave de acesso da página escolhida, guardada criptografada; e os dados dos leads dos formulários de anúncio daquela página (nome, telefone, e-mail, respostas, e o nome da campanha e do formulário).</li>
 </ul>
+
+<h2>Dados do Google (Google Agenda)</h2>
+<p>Quem usa o CETRO pode, se quiser, conectar a própria conta Google para que as tarefas e visitas marcadas no CRM apareçam na sua Google Agenda. Para isso o CETRO pede uma única permissão: <b>ver e editar eventos da agenda</b> (<code>calendar.events</code>).</p>
+<ul>
+  <li><b>O que o CETRO faz com essa permissão:</b> cria, atualiza e apaga na agenda principal da pessoa somente os eventos das tarefas que ela mesma marcou no CETRO, e, quando pedido, gera o link do Google Meet da reunião. O CETRO <b>não lê</b> os outros eventos da agenda.</li>
+  <li><b>O que vai para o Google:</b> o título da tarefa, o nome do cliente, a data e o horário, e um link de volta para a conversa no CETRO. Telefone, e-mail e conversas do cliente não são enviados.</li>
+  <li><b>O que o CETRO guarda:</b> apenas a chave de acesso que o Google entrega ao conectar (o "token de atualização"), <b>criptografada</b>, e o identificador do evento criado, para poder atualizá-lo ou apagá-lo depois. Não guardamos o conteúdo da sua agenda.</li>
+  <li><b>Por quanto tempo:</b> até a pessoa desconectar a conta em Minha conta. Ao desconectar, a chave é apagada do CETRO na hora e o acesso é revogado no Google. Também é possível tirar o acesso a qualquer momento em <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Os eventos já criados ficam na agenda da pessoa, que pode apagá-los.</li>
+  <li><b>Compartilhamento:</b> os dados do Google não são vendidos, não são usados para publicidade, não são usados para treinar modelos de inteligência artificial e não são compartilhados com terceiros. Ninguém da equipe do CETRO lê esses dados, salvo com a autorização da pessoa, para cumprir a lei ou para investigar um problema de segurança.</li>
+</ul>
+<p>O uso e a transferência, para qualquer outro aplicativo, das informações recebidas das APIs do Google seguem a <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso Limitado.</p>
 
 <h2>Para que usamos</h2>
 <ul>
@@ -55,8 +66,17 @@
 <h2>Por quanto tempo</h2>
 <p>Enquanto a imobiliária mantiver a conta no CETRO ou até ela pedir a exclusão. Ao desconectar uma página do Facebook, a chave de acesso dela é apagada na hora.</p>
 
-<h2>Segurança</h2>
-<p>O acesso ao sistema exige login, cada imobiliária só enxerga os próprios dados e as chaves de acesso das páginas do Facebook ficam criptografadas.</p>
+<h2>Segurança e proteção de dados sensíveis</h2>
+<p>Tratamos como sensíveis as chaves de acesso a contas de terceiros (Google, Facebook, WhatsApp), as senhas e os dados pessoais e financeiros dos clientes (como CPF e renda informados em formulários). Os mecanismos de proteção são:</p>
+<ul>
+  <li><b>Criptografia no trânsito:</b> toda comunicação com o CETRO e com as APIs do Google, da Meta e dos demais serviços usa HTTPS (TLS).</li>
+  <li><b>Criptografia no armazenamento:</b> a chave de acesso do Google é guardada criptografada com AES-256-GCM, com a chave de criptografia separada do banco de dados — sem ela configurada, o CETRO não aceita conectar o Google. As chaves das páginas do Facebook também ficam criptografadas.</li>
+  <li><b>Senhas:</b> guardadas com bcrypt, de forma irreversível. Ninguém, nem a equipe do CETRO, consegue ver a senha de alguém.</li>
+  <li><b>Controle de acesso:</b> todo acesso exige login; cada imobiliária só enxerga os próprios dados; dentro dela, cada pessoa só vê o que o papel dela permite. Quatro senhas erradas seguidas bloqueiam a conta até a troca de senha pelo e-mail.</li>
+  <li><b>Acesso do suporte:</b> a equipe do CETRO entra na conta de uma imobiliária com um código temporário que só a gestão dela vê, ou com uma autorização que a gestão pode desligar a qualquer momento; cada entrada fica registrada e visível para ela.</li>
+  <li><b>Menor privilégio:</b> pedimos aos serviços externos só as permissões necessárias para a função que a pessoa ligou (no Google, apenas os eventos da agenda).</li>
+  <li><b>Registros e resposta a incidentes:</b> os registros técnicos não guardam chaves de acesso nem senhas, e os telefones aparecem mascarados; em caso de incidente de segurança, os responsáveis são avisados conforme a LGPD.</li>
+</ul>
 
 <h2>Seus direitos</h2>
 <p>Pela LGPD, você pode pedir para saber quais dados seus existem, corrigi-los ou pedir que sejam eliminados. O caminho mais rápido é falar com a imobiliária com quem você conversou: ela consegue exportar ou anonimizar seus dados direto no sistema. Você também pode falar com o CETRO pelos contatos do site <a href="https://www.conhubcrm.com.br">conhubcrm.com.br</a>. Para excluir dados vindos do Facebook, veja <a href="/exclusao-de-dados">como pedir a exclusão</a>.</p>
