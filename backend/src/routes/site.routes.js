@@ -9,7 +9,7 @@ import db from "../db.js";
 import { railwayPronto, removerDominio } from "../services/railway.js";
 import {
   configDoSite, salvarSite, registrosDoSite, siteDoSlug, siteDoDominio, orgDoDominio, imovelDoSite, slugify, marcaDoSite, verificarDominio,
-  paginaAviso, paginaInexistente, paginaPausada, sitemap, robots, FRASE_PADRAO,
+  paginaAviso, paginaInexistente, paginaPausada, sitemap, robots, FRASE_PADRAO, TAMANHOS_LOGO, comTamanhoDaLogo,
 } from "../services/site.js";
 import { MODELOS, desenhar, desenharModelo, escolherModelo, modeloEfetivo, podeUsarModelo } from "../services/cetrolab/index.js";
 import { contextoDaPrevia } from "../services/cetrolab/demonstracao.js";
@@ -39,12 +39,12 @@ function pronto(s, res, extra) {
    o Express manda ETag, e página que não mudou volta como 304, sem corpo —
    o custo de sempre conferir é quase nenhum, e preço trocado ou imóvel vendido
    aparece na hora. */
-const servir = (res, html, status = 200) =>
-  res.status(status).type("html").set("Cache-Control", "no-cache").send(html);
+const servir = (res, ctx, html, status = 200) =>
+  res.status(status).type("html").set("Cache-Control", "no-cache").send(comTamanhoDaLogo(ctx, html));
 
 paginas.get("/:slug", (req, res) => {
   const ctx = contexto(req, res); if (!ctx) return;
-  servir(res, desenhar(ctx, "portal", req.query, req.query.previa));
+  servir(res, ctx, desenhar(ctx, "portal", req.query, req.query.previa));
 });
 // ANTES de "/:slug/:id": senão "sitemap.xml" seria lido como o id de um imóvel.
 paginas.get("/:slug/sitemap.xml", (req, res) => {
@@ -57,17 +57,17 @@ paginas.get(["/:slug/:id", "/:slug/:id/:titulo"], (req, res) => paginaDoImovel(c
 function paginaDoImovel(ctx, req, res) {
   if (!ctx) return;
   const r = imovelDoSite(ctx.org.id, req.params.id);
-  if (!r.existe) return servir(res, paginaAviso(ctx, { titulo: "Imóvel não encontrado", texto: "Este endereço não corresponde a nenhum imóvel. Veja os que estão disponíveis ou fale com a gente." }), 404);
+  if (!r.existe) return servir(res, ctx, paginaAviso(ctx, { titulo: "Imóvel não encontrado", texto: "Este endereço não corresponde a nenhum imóvel. Veja os que estão disponíveis ou fale com a gente." }), 404);
   if (!r.disponivel) {
     const fechado = r.status === "vendido" ? "Este imóvel já foi vendido." : r.status === "alugado" ? "Este imóvel já foi alugado." : "Este imóvel não está mais disponível.";
-    return servir(res, paginaAviso(ctx, { titulo: r.titulo, texto: `${fechado} Temos outras opções parecidas — dá uma olhada ou chama a gente no WhatsApp.` }), 410);
+    return servir(res, ctx, paginaAviso(ctx, { titulo: r.titulo, texto: `${fechado} Temos outras opções parecidas — dá uma olhada ou chama a gente no WhatsApp.` }), 410);
   }
   // Título trocado depois de o link circular: leva para o endereço atual, em
   // vez de manter no ar um endereço que diz uma coisa e mostra outra.
   const certo = slugify(r.imovel.titulo) || "imovel";
   if (req.params.titulo !== certo)
     return res.redirect(301, `${ctx.raiz}/${r.imovel.id}/${certo}${req.query.previa ? "?previa=" + encodeURIComponent(String(req.query.previa)) : ""}`);
-  servir(res, desenhar(ctx, "imovel", r.imovel, req.query.previa));
+  servir(res, ctx, desenhar(ctx, "imovel", r.imovel, req.query.previa));
 }
 
 /* ===== PRÉVIA COM IMÓVEIS DE EXEMPLO (23/11/2026) =====
@@ -112,12 +112,12 @@ dominioProprio.use((req, res, next) => {
     return res.set("Cache-Control", "no-store").json({ site: marcaDoSite(achado.org_id) });
   const ctx = pronto(siteDoDominio(req.get("host")), res, { base, raiz: "" });
   if (!ctx) return;
-  if (req.path === "/") return servir(res, desenhar(ctx, "portal", req.query, req.query.previa));
+  if (req.path === "/") return servir(res, ctx, desenhar(ctx, "portal", req.query, req.query.previa));
   if (req.path === "/sitemap.xml") return res.type("application/xml").set("Cache-Control", "no-cache").send(sitemap(ctx));
   if (req.path === "/robots.txt") return res.type("text/plain").set("Cache-Control", "no-cache").send(robots(ctx));
   const m = req.path.match(/^\/([^/]+)(?:\/([^/]+))?\/?$/);
   if (m && !/\./.test(m[1])) { req.params = { id: m[1], titulo: m[2] }; return paginaDoImovel(ctx, req, res); }
-  return servir(res, paginaAviso(ctx, { titulo: "Página não encontrada", texto: "Este endereço não existe. Veja os imóveis disponíveis ou fale com a gente." }), 404);
+  return servir(res, ctx, paginaAviso(ctx, { titulo: "Página não encontrada", texto: "Este endereço não existe. Veja os imóveis disponíveis ou fale com a gente." }), 404);
 });
 
 /* ===== GESTÃO (logado) ===== */
@@ -133,6 +133,7 @@ function resposta(req) {
     org_nome: (db.prepare("SELECT name FROM orgs WHERE id = ?").get(req.user.org_id) || {}).name || "",
     gtm_id: c.gtm_id || "", seo_titulo: c.seo_titulo || "", seo_descricao: c.seo_descricao || "",
     nome_site: c.nome_site || "", google_verificacao: c.google_verificacao || "",
+    logo_tamanho: c.logo_tamanho || 100, tamanhos_logo: TAMANHOS_LOGO,
     // O endereço que se cadastra no Search Console (propriedade "Prefixo do
     // URL") e o mapa do site que se envia lá: o domínio próprio, quando ativo;
     // senão, o endereço do site no CETRO.
