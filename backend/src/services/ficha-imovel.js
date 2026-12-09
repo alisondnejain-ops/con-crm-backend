@@ -42,8 +42,8 @@ export const GARANTIAS = [
    "varanda gourmet", e casa pronta raramente precisa de "asfalto" — mas o
    servidor aceita qualquer chave da lista em qualquer tipo: esconder é só para
    a tela não virar um formulário de imposto. */
-const TODOS = ["empreendimento", "loteamento", "terreno", "pronto", "casa", "apartamento", "comercial", "rural"];
-const CONSTRUIDO = ["empreendimento", "pronto", "casa", "apartamento", "comercial", "rural"];
+const TODOS = ["empreendimento", "loteamento", "terreno", "pronto", "casa", "casa_condominio", "apartamento", "cobertura", "studio", "sala", "loja", "comercial", "rural"];
+const CONSTRUIDO = ["empreendimento", "pronto", "casa", "casa_condominio", "apartamento", "cobertura", "studio", "sala", "loja", "comercial", "rural"];
 export const CARACTERISTICAS = [
   { grupo: "ambientes", titulo: "Ambientes", para: CONSTRUIDO, itens: [
     { v: "varanda", t: "Varanda" }, { v: "varanda_gourmet", t: "Varanda gourmet" }, { v: "sacada", t: "Sacada" },
@@ -62,7 +62,7 @@ export const CARACTERISTICAS = [
     { v: "medidor_agua", t: "Medidor de água individual" }, { v: "gas_encanado", t: "Gás encanado" },
     { v: "fibra", t: "Internet por fibra" }, { v: "vista_livre", t: "Vista livre" }, { v: "vista_mar", t: "Vista para o mar" },
   ] },
-  { grupo: "lazer", titulo: "Lazer e condomínio", para: ["empreendimento", "loteamento", "pronto", "casa", "apartamento", "comercial"], itens: [
+  { grupo: "lazer", titulo: "Lazer e condomínio", para: ["empreendimento", "loteamento", "pronto", "casa", "casa_condominio", "apartamento", "cobertura", "studio", "sala", "loja", "comercial"], itens: [
     { v: "piscina", t: "Piscina" }, { v: "academia", t: "Academia" }, { v: "salao_festas", t: "Salão de festas" },
     { v: "espaco_gourmet", t: "Espaço gourmet" }, { v: "churrasqueira", t: "Churrasqueira" }, { v: "playground", t: "Playground" },
     { v: "brinquedoteca", t: "Brinquedoteca" }, { v: "quadra", t: "Quadra poliesportiva" }, { v: "beach_tennis", t: "Quadra de areia / beach tennis" },
@@ -75,7 +75,7 @@ export const CARACTERISTICAS = [
     { v: "cerca_eletrica", t: "Cerca elétrica" }, { v: "alarme", t: "Alarme" }, { v: "portao_eletronico", t: "Portão eletrônico" },
     { v: "condominio_fechado", t: "Condomínio fechado" }, { v: "interfone", t: "Interfone" },
   ] },
-  { grupo: "infra", titulo: "Infraestrutura", para: ["loteamento", "terreno", "rural", "casa"], itens: [
+  { grupo: "infra", titulo: "Infraestrutura", para: ["loteamento", "terreno", "rural", "casa", "casa_condominio"], itens: [
     { v: "agua", t: "Água encanada" }, { v: "energia", t: "Energia elétrica" }, { v: "esgoto", t: "Rede de esgoto" },
     { v: "gas_natural", t: "Gás natural" }, { v: "asfalto", t: "Rua asfaltada" }, { v: "iluminacao", t: "Iluminação pública" },
     { v: "murado", t: "Murado" }, { v: "poco", t: "Poço artesiano" },

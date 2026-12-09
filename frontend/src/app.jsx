@@ -20444,7 +20444,7 @@ const SITUACAO_PRODUTO={
 };
 const LIMITE_MIDIA={casa:{foto:10,video:1},terreno:{foto:4,video:1}};
 /* Imóveis do CETRO (capítulo 12): espelho das listas de routes/produtos.routes.js. */
-const CATEGORIAS_IMOVEL={empreendimento:"Empreendimento",loteamento:"Loteamento",terreno:"Terreno",pronto:"Imóvel pronto",casa:"Casa",apartamento:"Apartamento",comercial:"Comercial",rural:"Rural"};
+const CATEGORIAS_IMOVEL={empreendimento:"Empreendimento",loteamento:"Loteamento",terreno:"Terreno",pronto:"Imóvel pronto",casa:"Casa",casa_condominio:"Casa em condomínio",apartamento:"Apartamento",cobertura:"Cobertura",studio:"Studio",sala:"Sala",loja:"Loja",comercial:"Comercial",rural:"Rural"};
 const ESTAGIOS_IMOVEL={lancamento:"Lançamento",construcao:"Em construção",pronto:"Pronto"};
 const COM_UNIDADES_IMOVEL=new Set(["empreendimento","loteamento"]);
 const SITUACOES_UNIDADE={disponivel:"Disponível",reservado:"Reservado",vendido:"Vendido",alugado:"Alugado",indisponivel:"Indisponível"};
@@ -20809,7 +20809,7 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
   };
   const linha=(t,v,cor)=><div style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,padding:"5px 0",borderBottom:`1px solid ${C.line}`}}>
     <span style={{color:C.sub}}>{t}</span><b style={{color:cor||C.ink}}>{v}</b></div>;
-  const NOME_CAT={apartamento:"Apartamento",casa:"Casa",terreno:"Terreno",comercial:"Comercial",rural:"Rural"};
+  const NOME_CAT=CATEGORIAS_IMOVEL;
   return <div className="tela-cheia" style={{position:"fixed",inset:0,background:"rgba(10,45,36,.45)",zIndex:300,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}
     onClick={e=>{if(e.target===e.currentTarget&&!andando)aoFechar(!!feito);}}>
     <div style={{background:"#fff",width:"100%",maxWidth:560,maxHeight:isMobile?"92dvh":"88vh",overflowY:"auto",borderRadius:isMobile?"16px 16px 0 0":16,padding:isMobile?16:22,boxShadow:SOMBRA}}>
@@ -20838,6 +20838,7 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
         {previa.reservados>0&&linha("…dos quais reservados",previa.reservados)}
         {previa.inativos>0&&linha("…dos quais inativos (indisponíveis ou em avaliação no Tokko)",previa.inativos)}
         {previa.ja_importados>0&&linha("Já importados antes (ficam como estão)",previa.ja_importados)}
+        {previa.reclassificar>0&&linha("…dos quais ganham o tipo certo (cobertura, studio, casa em condomínio, loja, sala)",previa.reclassificar,C.green)}
         {(previa.fora?.indisponivel||0)>0&&linha("Ficam de fora: indisponíveis",previa.fora.indisponivel)}
         {(previa.fora?.sem_cidade||0)>0&&linha("Ficam de fora: sem cidade no Tokko",previa.fora.sem_cidade)}
         {(previa.fora?.em_avaliacao||0)>0&&linha("Ficam de fora: em avaliação",previa.fora.em_avaliacao)}
@@ -20850,12 +20851,12 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
             {c.nome} · {c.imoveis} {c.na_equipe?<span style={{color:C.green}}>→ {c.na_equipe}</span>:<span style={{color:C.faint}}>(não está na equipe: fica só o nome)</span>}</div>)}
         </div>}
         <div style={{fontSize:12,color:C.faint,marginTop:12,lineHeight:1.5}}>As fotos são copiadas do Tokko para o CETRO aos poucos, depois de importar. Os imóveis não vão para os portais sozinhos; no site, aparecem os disponíveis.</div>
-        {previa.entram>0
-          ?<button onClick={confirmar} disabled={!!andando} style={{...BOTAO_PRIMARIO,marginTop:14,width:"100%",justifyContent:"center"}}>Importar {previa.entram} imóve{previa.entram===1?"l":"is"}</button>
+        {previa.entram>0||previa.reclassificar>0
+          ?<button onClick={confirmar} disabled={!!andando} style={{...BOTAO_PRIMARIO,marginTop:14,width:"100%",justifyContent:"center"}}>{previa.entram>0?`Importar ${previa.entram} imóve${previa.entram===1?"l":"is"}`:`Corrigir o tipo de ${previa.reclassificar} imóve${previa.reclassificar===1?"l":"is"}`}</button>
           :<div style={{marginTop:14,fontSize:13,color:C.sub}}>Nada novo para importar.</div>}
       </div>}
       {feito&&<div style={{marginTop:10}}>
-        <div style={{fontSize:15,fontWeight:700,color:C.green,marginBottom:8}}>Pronto: {feito.criados} imóve{feito.criados===1?"l":"is"} no catálogo.</div>
+        <div style={{fontSize:15,fontWeight:700,color:C.green,marginBottom:8}}>Pronto: {feito.criados} imóve{feito.criados===1?"l":"is"} no catálogo{feito.reclassificados>0?` · ${feito.reclassificados} com o tipo corrigido`:""}.</div>
         <div style={{fontSize:13,color:C.sub,lineHeight:1.5}}>{feito.fotos} fotos estão sendo copiadas do Tokko em segundo plano — leva algumas horas, e enquanto isso os imóveis já aparecem com as fotos de lá.</div>
         <button onClick={()=>aoFechar(true)} style={{...BOTAO_PRIMARIO,marginTop:14}}>Ver o catálogo</button>
       </div>}
@@ -21750,7 +21751,7 @@ function FormularioProduto({produto,pessoas,equipeToda,acoes,isMobile,aoFechar,s
   const partCorretor=numeroBR(f.comissao_corretor_pct);
 
   const construido=!["terreno","loteamento"].includes(f.categoria);
-  const vertical=["apartamento","comercial","empreendimento"].includes(f.categoria);
+  const vertical=["apartamento","cobertura","studio","sala","comercial","empreendimento"].includes(f.categoria);
   const aluguel=f.finalidade==="aluguel";
   const alternar=(campo,v)=>setF(x=>({...x,[campo]:(x[campo]||[]).includes(v)?x[campo].filter(y=>y!==v):[...(x[campo]||[]),v]}));
   const setDet=(k)=>(e)=>setF(x=>({...x,detalhes:{...(x.detalhes||{}),[k]:e.target.value||undefined}}));
@@ -22105,7 +22106,7 @@ function DetalheProduto({produto:p,acoes,isMobile,supervisor,session,aoFechar,ao
           ["Entrega prevista",p.entrega],["Quartos",p.quartos],["Suítes",p.suites],["Banheiros",p.banheiros],["Lavabos",p.lavabos],["Salas",p.salas],
           ["Vagas",p.vagas],["Andar",p.andar],["Unidade",p.unidade_numero],["Ano de construção",p.ano_construcao],
           ...["ocupacao","mobilia","posicao","sol","garagem"].map(k=>[F.DETALHES[k].t,dt(k)])]);
-        const areas=grade([[["apartamento","comercial","empreendimento"].includes(p.categoria)?"Área privativa":"Área construída",p.area_util?`${p.area_util} m²`:null],
+        const areas=grade([[["apartamento","cobertura","studio","sala","comercial","empreendimento"].includes(p.categoria)?"Área privativa":"Área construída",p.area_util?`${p.area_util} m²`:null],
           ["Área total",p.area_total?`${p.area_total} m²`:null],["Terreno",p.metragem?`${p.metragem} m²`:null],
           ["Área",p.area_min||p.area_max?[p.area_min,p.area_max].filter(Boolean).join(" a ")+" m²":null]]);
         const tem=new Set(p.caracteristicas||[]);
