@@ -540,6 +540,7 @@ export async function avisarPlantaoDeHoje(orgId, agora = Date.now()) {
       const r = await avisar(userId, {
         titulo: "Hoje é seu dia de plantão",
         corpo: `Você está na escala de ${turnos.join(" e ")}. Fique de prontidão para os leads que entrarem.`,
+        tipo: "plantao",
       });
       enviados += (r && r.enviados) || 0;
     } catch (e) { console.error("[plantao] falha ao avisar:", e.message); }

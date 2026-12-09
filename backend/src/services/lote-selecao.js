@@ -135,7 +135,7 @@ export function aplicarLote(orgId, quem, pedido = {}) {
     }
   } finally { EM_CURSO.delete(orgId); }
   for (const [uid, n] of Object.entries(porPessoa))
-    avisar(uid, { titulo: `${n} lead(s) passados para você`, corpo: "A gestão reorganizou a carteira. Estão na sua caixa." }).catch(() => {});
+    avisar(uid, { titulo: `${n} lead(s) passados para você`, corpo: "A gestão reorganizou a carteira. Estão na sua caixa.", tipo: "transferencia" }).catch(() => {});
   console.log(`[lote] ação em lote: ${donos} troca(s) de dono, ${etapas} mudança(s) de etapa`);
   return { ok: true, donos, etapas, fora: p.fora.length };
 }

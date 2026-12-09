@@ -107,7 +107,7 @@ export async function avisarSemResposta(orgId, agora = Date.now()) {
         corpo: leads.length === 1
           ? `${pior.name} está sem resposta há ${tempo(pior.esperando_min)}.`
           : `O mais antigo é ${pior.name}, há ${tempo(pior.esperando_min)}.`,
-        url: "/app",
+        url: "/app", tipo: "sem_resposta",
       });
       avisados += (r && r.enviados) || 0;
     } catch (e) { console.error("[alerta] falha ao avisar:", e.message); }
@@ -146,7 +146,7 @@ export async function cutucar({ orgId, leadId, autor, recado = "" }) {
     const r = await avisar(lead.assigned_to, {
       titulo: `${quem} pediu atenção neste atendimento`,
       corpo: texto || `${lead.name} está sem resposta${ultima ? ` há ${tempo(min)}` : ""}.`,
-      url: "/app",
+      url: "/app", tipo: "sem_resposta",
     });
     enviados = (r && r.enviados) || 0;
   } catch (e) { console.error("[alerta] cutucada sem push:", e.message); }

@@ -424,7 +424,7 @@ function avisarNovoLead(userId, leadId) {
   avisar(userId, {
     titulo: "Novo lead com você",
     corpo: `${lead?.name || "Um lead"} acabou de entrar na sua lista. Fale agora — os primeiros minutos decidem.`,
-    leadId,
+    tipo: "transferencia", leadId,
   });
   if (!pushConfigurado()) return { push: false, motivo: "sem_push_no_servidor" };
   if (!inscricoesDe(userId)) return { push: false, motivo: "corretor_sem_notificacao" };

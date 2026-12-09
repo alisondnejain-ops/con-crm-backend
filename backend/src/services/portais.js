@@ -605,7 +605,7 @@ export function receberLead(orgId, dados) {
       corpo: produto ? produto.titulo
         : formulario ? (anuncio.campaign_name ? `Anúncio: ${anuncio.campaign_name}` : "Preencheu o formulário do anúncio.")
         : (mensagem || "Abra o CRM para atender."),
-      leadId: lead.id,
+      tipo: novo ? "lead_novo" : "mensagem", leadId: lead.id,
     });
   console.log(`[portais] lead ${novo ? "NOVO" : "existente"} do ${portal} (${mascararTelefone(telefone || "")})${
     novo ? (!lead.assigned_to ? " — sem atendente, foi para a fila"

@@ -664,6 +664,8 @@ addUserCol("avatar_url", "TEXT");
    mais simples, mas aí a escolha se perderia a cada aparelho novo — e foi
    "por conta" o que o Ali pediu. */
 addUserCol("barra_recolhida", "INTEGER DEFAULT 0");
+// Quais avisos no celular a pessoa quer receber (09/12/2026). Nulo = todos.
+addUserCol("notificacoes_json", "TEXT");
 addUserCol("permissoes", "TEXT");   // permissões a mais dadas pelo gestor a um corretor (31/10/2026), lista JSON                       // foto de perfil
 addUserCol("avatar_key", "TEXT");                       // caminho no armazenamento
 /* A ORDEM DO MENU de cada pessoa (05/10/2026, pedido do Ali): o corretor
