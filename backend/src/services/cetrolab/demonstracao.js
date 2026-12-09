@@ -15,7 +15,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { filtrosDe as filtrosReais, slugify, TIPOS_SITE } from "../site.js";
+import { filtrosDe as filtrosReais, slugify, TIPOS_SITE, PADROES } from "../site.js";
 
 const POR_PAGINA = 24;
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -38,11 +38,16 @@ function fonteDe(lista, conteudo) {
   const passa = (i, f) => (!f.finalidade || i.finalidade === f.finalidade) && (!f.tipo || (i.categoria || i.tipo) === f.tipo)
     && (!f.cidade || i.lugar.cidade === f.cidade) && (!f.bairro || i.lugar.bairro === f.bairro)
     && (!f.quartos || (i.quartos || 0) >= f.quartos) && (!f.ate || (i.valor && i.valor <= f.ate))
-    && (!f.codigo || i.codigo === f.codigo) && (!f.lancamentos || i.empreendimento);
+    && (!f.codigo || i.codigo === f.codigo) && (!f.lancamentos || i.empreendimento)
+    // A demonstração não tem estágio da obra nem características: só o lançamento conta como "na planta".
+    && !f.estagio && !f.vista && (!f.planta || i.empreendimento)
+    && (!f.padrao || (i.finalidade === "venda" && i.valor >= PADROES[f.padrao].de && (!PADROES[f.padrao].ate || i.valor < PADROES[f.padrao].ate)))
+    && (!f.favoritos || f.ids.includes(i.id));
+  const ordenar = (lista, o) => !o ? lista : [...lista].sort((a, b) => (!a.valor) - (!b.valor) || (o === "menor" ? a.valor - b.valor : b.valor - a.valor));
   return {
     filtrosDe: filtrosReais,
     catalogo(orgId, f) {
-      const achados = itens.filter(i => passa(i, f));
+      const achados = ordenar(itens.filter(i => passa(i, f)), f.ordem);
       const p = f.p || 1;
       return { total: achados.length, itens: achados.slice((p - 1) * POR_PAGINA, p * POR_PAGINA),
         cidades: [...new Set(itens.map(i => i.lugar.cidade).filter(Boolean))].sort(),
@@ -83,6 +88,9 @@ const PREVIAS = {
       sobre: "A Chiabai Imóveis iniciou suas atividades em 2013 para construir a sua história no mercado imobiliário do Espírito Santo de forma sólida, confiável e duradoura.\n\nÉtica profissional e transparência são imprescindíveis no mercado imobiliário. Por isso, cada cliente recebe um atendimento personalizado, que traz segurança a todos os negócios realizados.",
       redes: { instagram: "https://www.instagram.com/imobiliariachiabai/", facebook: "https://www.facebook.com/chiabaiimoveis/", youtube: null },
       equipe: [], depoimentos: [],
+      // Os dados que estão no rodapé do site público deles hoje.
+      creci: "9269-J", endereco: "Unidade Praia de Itaparica\nAvenida João Mendes, 1528 - Loja 1 (Ilhas Mauí)\nPraia de Itaparica, Vila Velha/ES",
+      telefones: ["27997881687"], privacidade: null,
     },
   },
 };

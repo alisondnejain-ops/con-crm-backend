@@ -591,6 +591,12 @@ export function opcoesDeTipo(tipos, atual, vazio = "Todos") {
   return `<option value="">${esc(vazio)}</option>` + lista.map(x => `<option value="${esc(x.v)}"${x.v === atual ? " selected" : ""}>${esc(x.t)}</option>`).join("");
 }
 
+/* Estágio da obra (o mesmo do cadastro) e as faixas de alto padrão, por
+   preço de venda em real (decisão do Ali, 09/12/2026). Mudar a faixa é mudar
+   só aqui. */
+export const ESTAGIOS_SITE = { lancamento: "Lançamento", construcao: "Em construção", pronto: "Pronto" };
+export const PADROES = { alto: { t: "Alto padrão", de: 1500000, ate: 3000000 }, super: { t: "Super alto padrão", de: 3000000, ate: 0 } };
+
 export function filtrosDe(q = {}) {
   const f = {
     finalidade: ["venda", "aluguel"].includes(q.finalidade) ? q.finalidade : "",
@@ -604,6 +610,17 @@ export function filtrosDe(q = {}) {
     // de empreendimentos (os "Lançamentos" do modelo Institucional).
     codigo: /^[0-9a-f]{6}$/i.test(String(q.codigo || "").trim()) ? String(q.codigo).trim().toUpperCase() : "",
     lancamentos: q.lancamentos === "1",
+    /* Os atalhos do modelo Prime (09/12/2026, site da Chiabai): imóveis na
+       planta (estágio da obra), vista para o mar, faixa de alto padrão, a
+       ordem da lista e os favoritos que o visitante marcou no aparelho dele. */
+    estagio: ESTAGIOS_SITE[q.estagio] ? q.estagio : "",
+    planta: q.planta === "1",
+    vista: q.vista === "mar" ? "mar" : "",
+    padrao: PADROES[q.padrao] ? q.padrao : "",
+    ordem: ["menor", "maior"].includes(q.ordem) ? q.ordem : "",
+    // Favoritos: no máximo 60 ids, só letras, números, _ e - (vão como parâmetro na consulta).
+    ids: String(q.favoritos || "").split(",").map(x => x.trim()).filter(x => /^[A-Za-z0-9_-]{4,60}$/.test(x)).slice(0, 60),
+    favoritos: q.favoritos != null && String(q.favoritos) !== "",
   };
   // Faixa de preço só vale dentro de uma finalidade: "até R$ 2.000" num
   // catálogo misturado cortaria todas as casas à venda sem ninguém entender.
@@ -623,9 +640,24 @@ export function catalogo(orgId, f) {
   // O código é o começo do id (ver `codigoDe`), sem o "p_" e sem os hífens.
   if (f.codigo) { where.push("UPPER(SUBSTR(REPLACE(SUBSTR(id,3),'-',''),1,6)) = ?"); args.push(f.codigo); }
   if (f.lancamentos) where.push("tipo = 'casa' AND formato = 'empreendimento'");
+  if (f.estagio) { where.push("estagio = ?"); args.push(f.estagio); }
+  if (f.planta) where.push("(estagio IN ('lancamento','construcao') OR (tipo = 'casa' AND formato = 'empreendimento'))");
+  if (f.vista === "mar") where.push(`caracteristicas LIKE '%"vista_mar"%'`);
+  if (f.padrao) {
+    const fx = PADROES[f.padrao];
+    where.push("COALESCE(finalidade,'venda') = 'venda' AND COALESCE(moeda,'BRL') = 'BRL' AND valor >= ?"); args.push(fx.de);
+    if (fx.ate) { where.push("valor < ?"); args.push(fx.ate); }
+  }
+  if (f.favoritos) {
+    if (!f.ids.length) where.push("0");
+    else { where.push(`id IN (${f.ids.map(() => "?").join(",")})`); args.push(...f.ids); }
+  }
   const w = where.join(" AND ");
+  // "Consulte" (sem valor) vai para o fim nas duas ordens de preço.
+  const ordem = f.ordem === "menor" ? "CASE WHEN valor > 0 THEN 0 ELSE 1 END, valor ASC, created_at DESC"
+    : f.ordem === "maior" ? "CASE WHEN valor > 0 THEN 0 ELSE 1 END, valor DESC, created_at DESC" : "created_at DESC";
   const total = db.prepare(`SELECT COUNT(*) n FROM produtos WHERE ${w}`).get(...args).n;
-  const linhas = db.prepare(`SELECT * FROM produtos WHERE ${w} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+  const linhas = db.prepare(`SELECT * FROM produtos WHERE ${w} ORDER BY ${ordem} LIMIT ? OFFSET ?`)
     .all(...args, POR_PAGINA, (f.p - 1) * POR_PAGINA);
   const cidades = db.prepare("SELECT DISTINCT cidade FROM produtos WHERE org_id = ? AND status = 'ativo' AND COALESCE(publicar_site,1) = 1 AND cidade IS NOT NULL AND cidade <> '' ORDER BY cidade").all(orgId).map(r => r.cidade);
   const disponiveis = db.prepare("SELECT COUNT(*) n FROM produtos WHERE org_id = ? AND status = 'ativo' AND COALESCE(publicar_site,1) = 1").get(orgId).n;

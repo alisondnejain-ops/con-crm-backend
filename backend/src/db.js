@@ -2571,6 +2571,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS cetrolab_conteudo (
   depoimentos TEXT,
   atualizado_em INTEGER
 )`);
+/* Dados da empresa no rodapé do site e a política de privacidade (09/12/2026,
+   site da Chiabai): CRECI, endereço da unidade, telefones e o texto da política. */
+{
+  const cols = new Set(db.prepare("PRAGMA table_info(cetrolab_conteudo)").all().map(c => c.name));
+  for (const c of ["creci", "endereco", "telefones", "privacidade"]) if (!cols.has(c)) db.exec(`ALTER TABLE cetrolab_conteudo ADD COLUMN ${c} TEXT`);
+}
 
 /* SEGURANÇA DE 14/10/2026 (pedido do Ali, depois da análise de vulnerabilidades).
 

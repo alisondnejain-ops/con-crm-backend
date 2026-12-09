@@ -30,6 +30,7 @@
    (a prévia de demonstração) e, no site de verdade, de services/cetrolab/fonte.js. */
 import { FRASE_PADRAO } from "../../site.js";
 import * as fonteReal from "../fonte.js";
+import { PADROES, ESTAGIOS_SITE, TIPOS_SITE } from "../../site.js";
 import { pecas, comPrevia } from "./comum.js";
 
 const { esc, abs, inicio, hrefImovel, jsonLd, gtmHead, gtmBody, pixel, moeda, numero, telefoneLegivel, wa,
@@ -55,6 +56,10 @@ const IC = {
   insta: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>',
   face: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M15 8h-1.5A1.5 1.5 0 0 0 12 9.5V21M9.5 13H15"/></svg>',
   yt: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/></svg>',
+  coracao: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  grade: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+  linhas: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="5" height="5" rx="1.2"/><rect x="4" y="14" width="5" height="5" rx="1.2"/><path d="M12 7.5h8M12 16.5h8"/></svg>',
+  filtro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   aspas: '<svg viewBox="0 0 24 24" aria-hidden="true" style="stroke:none"><path fill="currentColor" d="M9.5 6C6.5 7 5 9.4 5 13v5h5.5v-5.5H8c0-2 .8-3.3 2.3-4ZM18.5 6c-3 1-4.5 3.4-4.5 7v5h5.5v-5.5H17c0-2 .8-3.3 2.3-4Z"/></svg>',
 };
 
@@ -89,6 +94,9 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke
 .sub a{text-decoration:none;padding:12px 14px;border-radius:12px;font-size:14.5px;display:flex;flex-direction:column;gap:2px}
 .sub a small{color:#6B6F76;font-size:12.5px}
 .sub a:hover{background:#F3F2EE}
+.sub-rot{font-size:11.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#8A8E95;padding:12px 14px 4px;border-top:1px solid #F0EEE9;margin-top:6px}
+.sub-tipos{display:grid;grid-template-columns:1fr 1fr}
+.sub-tipos a{padding:10px 14px}
 .acoes{display:flex;align-items:center;gap:8px;margin-left:auto}
 .zap{display:inline-flex;align-items:center;gap:9px;text-decoration:none;background:#1FA855;color:#fff;border-radius:999px;padding:0 18px 0 14px;min-height:46px;font-weight:700;font-size:14.5px;white-space:nowrap}
 .zap svg{width:20px;height:20px}
@@ -230,6 +238,9 @@ select:focus,input:focus{border-color:var(--marca);background-color:#fff}
 .rodape h4{color:#fff;margin:0 0 12px;font-size:14px;letter-spacing:.6px;text-transform:uppercase}
 .rodape a{display:block;text-decoration:none;padding:6px 0;color:#C9CCD1;font-size:14.5px}
 .rodape a:hover{color:#fff}
+.rodape .endereco{white-space:pre-line;font-size:14px;line-height:1.6;margin:10px 0 4px}
+.rodape .creci{font-size:13px;font-weight:700;color:#fff;margin:6px 0}
+.texto-pagina{background:#fff;border-radius:26px;padding:clamp(22px,3vw,40px);white-space:pre-line;line-height:1.8;color:#3E4248;font-size:16px}
 .rodape .marca{color:#fff;margin-bottom:12px}
 .rodape .redes{display:flex;gap:8px;margin-top:14px}
 .rodape .redes a{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;padding:0}
@@ -249,6 +260,8 @@ dialog.folha-busca .linha-cod .porcod{background:#F1F0EC}
 .lista-topo{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:34px 0 18px}
 .lista-topo h1{margin:0;font-size:clamp(28px,3vw,40px)}
 .lista-topo span{color:#6B6F76}
+.lista-topo h1+span{display:block;margin-top:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .paginas{display:flex;gap:8px;justify-content:center;margin:32px 0 0;flex-wrap:wrap}
 .vazio{background:#fff;border-radius:26px;padding:40px;text-align:center}
 /* Página do imóvel */
@@ -363,6 +376,55 @@ video{width:100%;border-radius:18px;background:#000}
   .flutua{right:14px;bottom:14px;width:56px;height:56px}
 }
 .pedidos-cel{display:none}
+/* Mais filtros (recolhidos na capa e na lista do computador) */
+.busca .extras{display:contents}
+.busca .mais{display:none}
+@media (min-width:761px){
+  .busca.recolhe{grid-template-columns:repeat(3,minmax(0,1fr)) auto auto}
+  .busca.recolhe .mais{display:inline-flex;min-height:52px;border-radius:16px;padding:0 18px;gap:8px;align-items:center;font-weight:700;font-size:14.5px;background:#F1F0EC;color:#16181B;border:0;cursor:pointer}
+  .busca.recolhe .extras{display:none;order:5}
+  .busca.recolhe .btn-buscar{grid-column:auto}
+  .busca.recolhe.aberta .extras{display:grid;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+}
+/* Atalhos com sub-opções (Na planta: lançamento/em construção; Alto padrão: alto/super) */
+.atalho-box{position:relative;display:flex;flex-direction:column;gap:8px}
+.atalho-box .atalho{flex:1}
+.atalho-box .opcoes{display:flex;flex-wrap:wrap;gap:6px}
+.atalho-box .opcoes a{text-decoration:none;font-size:13px;font-weight:700;background:#fff;color:#16181B;border-radius:999px;padding:8px 12px;box-shadow:inset 0 0 0 1px #E8E6E1;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.atalho-box .opcoes a span{color:#8A8E95;font-weight:600}
+.atalho-box .opcoes a:hover{box-shadow:inset 0 0 0 1.5px var(--marca);color:var(--marca)}
+@media (hover:hover) and (min-width:761px){
+  .atalho-box .opcoes{position:absolute;left:12px;right:12px;top:calc(100% - 4px);z-index:5;flex-direction:column;background:#fff;border-radius:16px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.16);display:none}
+  .atalho-box .opcoes a{box-shadow:none;border-radius:10px;justify-content:space-between}
+  .atalho-box .opcoes a:hover{background:#F3F2EE;box-shadow:none}
+  .atalho-box:hover .opcoes,.atalho-box:focus-within .opcoes{display:flex}
+}
+/* Cartão: fotos que passam, tipo do imóvel e favorito */
+.card .fotos-card{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.card .fotos-card::-webkit-scrollbar{display:none}
+.card .fotos-card>*{flex:0 0 100%;position:relative;scroll-snap-align:start}
+.card .fotos-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card .passa{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#16181B;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.card .passa svg{width:16px;height:16px}
+.card .passa.ant{left:10px}.card .passa.prox{right:10px}
+@media (hover:hover){.card:hover .passa{display:flex}}
+.card .fav{position:absolute;right:10px;top:10px;z-index:3;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.95);color:#16181B;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.card .fav.ativo{color:#E1553A}
+.card .fav.ativo svg{fill:currentColor}
+.card .tipo-card{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#8A8E95}
+/* Barra da lista: ordenar e grade/lista */
+.lista-barra{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lista-barra select{min-height:44px;width:auto;background-color:#fff;box-shadow:inset 0 0 0 1px #E8E6E1}
+.vista-btn{display:flex;background:#fff;border-radius:12px;box-shadow:inset 0 0 0 1px #E8E6E1;padding:3px}
+.vista-btn button{width:40px;height:38px;border:0;border-radius:9px;background:transparent;color:#6B6F76;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.vista-btn button[aria-pressed="true"]{background:#16181B;color:#fff}
+.grade.em-lista{grid-template-columns:1fr}
+.grade.em-lista .card{flex-direction:row}
+.grade.em-lista .card .foto{flex:0 0 min(340px,42%);aspect-ratio:auto;min-height:210px}
+.nav>a.fav-link,.gaveta a.g.fav-link{display:none}
+.nav>a.fav-link.tem{display:inline-flex}
+.gaveta a.g.fav-link.tem{display:block}
+@media (max-width:760px){.grade.em-lista .card{flex-direction:column}.grade.em-lista .card .foto{flex-basis:auto;aspect-ratio:4/3;min-height:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 `;
 
@@ -388,6 +450,16 @@ function fechaLuz(){luz.classList.remove('aberta');document.body.style.overflow=
 document.querySelectorAll('[data-foto]').forEach(function(b){b.onclick=function(){abreLuz(+b.getAttribute('data-foto'))}});
 if(luz){luz.querySelector('.fechar').onclick=fechaLuz;document.addEventListener('keydown',function(e){if(!luz.classList.contains('aberta'))return;var c=luz.querySelector('.carrossel');if(e.key==='Escape')fechaLuz();if(e.key==='ArrowRight')c.querySelector('.mover.prox').click();if(e.key==='ArrowLeft')c.querySelector('.mover.ant').click()})}
 document.querySelectorAll('.ler-mais').forEach(function(b){var t=document.getElementById(b.getAttribute('data-alvo'));if(!t)return;if(t.scrollHeight<=t.clientHeight+4){t.classList.remove('curto');b.remove();return}b.onclick=function(){t.classList.remove('curto');b.remove()}});
+document.querySelectorAll('[data-mais]').forEach(function(b){b.onclick=function(){var f=b.closest('.busca');var a=f.classList.toggle('aberta');b.setAttribute('aria-expanded',a);b.lastChild.textContent=a?'Menos filtros':'Mais filtros'}});
+document.querySelectorAll('.card .foto').forEach(function(fo){var t=fo.querySelector('.fotos-card');if(!t)return;fo.querySelectorAll('.passa').forEach(function(b){b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();t.scrollBy({left:(b.classList.contains('ant')?-1:1)*t.clientWidth,behavior:'smooth'})})})});
+var CH='cetrolab-fav:'+(document.body.getAttribute('data-conta')||'');function lerFav(){try{return JSON.parse(localStorage.getItem(CH)||'[]')}catch(e){return []}}
+function gravaFav(l){try{localStorage.setItem(CH,JSON.stringify(l.slice(-60)))}catch(e){}}
+function mostraFav(){var l=lerFav();document.querySelectorAll('.card .fav').forEach(function(b){var on=l.indexOf(b.getAttribute('data-id'))>=0;b.classList.toggle('ativo',on);b.setAttribute('aria-pressed',on)});
+document.querySelectorAll('.fav-link').forEach(function(a){a.classList.toggle('tem',l.length>0);a.href=a.getAttribute('data-base')+'&favoritos='+encodeURIComponent(l.join(','));var n=a.querySelector('[data-n]');if(n)n.textContent=l.length})}
+document.querySelectorAll('.card .fav').forEach(function(b){b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();var l=lerFav(),id=b.getAttribute('data-id'),k=l.indexOf(id);if(k>=0)l.splice(k,1);else l.push(id);gravaFav(l);mostraFav()})});mostraFav();
+var gr=document.querySelector('.grade[data-vista]'),VK='cetrolab-vista';if(gr){var vb=document.querySelectorAll('[data-vista-btn]');function poe(v){gr.classList.toggle('em-lista',v==='lista');vb.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-vista-btn')===v)});try{localStorage.setItem(VK,v)}catch(e){}}
+var v0='grade';try{v0=localStorage.getItem(VK)||'grade'}catch(e){}poe(v0);vb.forEach(function(b){b.onclick=function(){poe(b.getAttribute('data-vista-btn'))}})}
+document.querySelectorAll('[data-auto-envia]').forEach(function(x){x.onchange=function(){x.form.submit()}});
 var av=document.querySelector('.aviso-demo');if(av)document.querySelectorAll('a[href="#whatsapp"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();av.style.display='block';clearTimeout(av._t);av._t=setTimeout(function(){av.style.display='none'},4200)})});
 })();</script>`;
 
@@ -395,13 +467,28 @@ const precoDe = (i) => (i.valor ? moeda(i.valor, i.moeda) + (i.finalidade === "a
 const CATEGORIA = { empreendimento: "Lançamento", loteamento: "Loteamento", terreno: "Terreno", pronto: "Imóvel pronto", casa: "Casa", apartamento: "Apartamento", comercial: "Comercial", rural: "Rural", cobertura: "Cobertura" };
 const tipoTexto = (i) => CATEGORIA[i.categoria] || (i.tipo === "terreno" ? "Terreno" : i.empreendimento ? "Lançamento" : "Imóvel");
 
+/* As fotos do cartão passam ali mesmo, sem abrir o imóvel (até 5 — o resto
+   fica na página do imóvel). Só a primeira carrega com a página; as outras,
+   quando a pessoa passa. */
+const FOTOS_CARTAO = 5;
+function fotosDoCartao(i) {
+  if (!i.fotos[0]) return `<div class="sem-foto">${ICO.casa}</div>`;
+  const sizes = "(max-width: 760px) 82vw, (max-width: 1180px) 33vw, 300px";
+  const fotos = i.fotos.slice(0, FOTOS_CARTAO);
+  if (fotos.length === 1) return imgFoto(fotos[0], { alt: altDaFoto(i), sizes });
+  return `<div class="fotos-card">${fotos.map((u, n) => `<div>${imgFoto(u, { alt: altDaFoto(i, n, i.fotos.length), sizes })}</div>`).join("")}</div>
+    <button class="passa ant" type="button" aria-label="Foto anterior">${ICO.voltar}</button><button class="passa prox" type="button" aria-label="Próxima foto">${ICO.seta}</button>`;
+}
+
 function cartao(ctx, i) {
   const feat = caracteristicas(i, true).map(([ic, v, r]) => `<span>${ICO[ic]}${esc(v)}${r ? " " + esc(r) : ""}</span>`).join("");
   return `<a class="card" href="${esc(comPrevia(ctx, hrefImovel(ctx, i)))}">
-  <div class="foto">${i.fotos[0] ? imgFoto(i.fotos[0], { alt: altDaFoto(i), sizes: "(max-width: 760px) 82vw, (max-width: 1180px) 33vw, 300px" }) : `<div class="sem-foto">${ICO.casa}</div>`}
+  <div class="foto">${fotosDoCartao(i)}
     <span class="selo">${i.finalidade === "aluguel" ? "ALUGUEL" : i.empreendimento ? "LANÇAMENTO" : "VENDA"}</span>
+    <button class="fav" type="button" data-id="${esc(i.id)}" aria-pressed="false" aria-label="Guardar nos favoritos">${IC.coracao}</button>
     ${i.fotos.length > 1 ? `<span class="cnt">${IC.fotos}${i.fotos.length}</span>` : ""}</div>
   <div class="txt">
+    <span class="tipo-card">${esc(tipoTexto(i))}</span>
     ${i.local.curta ? `<div class="lugar">${IC.pin}${esc(i.local.curta)}</div>` : ""}
     <h3>${esc(i.titulo)}</h3>
     ${feat ? `<div class="feat">${feat}</div>` : ""}
@@ -416,7 +503,7 @@ function carrossel(itens, html, extra = "") {
 const secaoTopo = (rot, titulo, href, id) => `<div class="secao-topo"${id ? ` id="${id}"` : ""}><div>${rot ? `<div class="rot">${esc(rot)}</div>` : ""}<h2 class="serif">${esc(titulo)}</h2></div>${href ? `<a class="vertodos" href="${esc(href)}">Ver todos ${ICO.seta}</a>` : ""}</div>`;
 
 /* A casca de toda página: topo, gaveta, rodapé, WhatsApp flutuante. */
-function moldura(ctx, { titulo, descricao, url, imagem, corpo, pixelExtra = "", indexar = true, classeBody = "", dados = null, conteudo, topoClaro = false, extraFim = "" }) {
+function moldura(ctx, { titulo, descricao, url, imagem, corpo, pixelExtra = "", indexar = true, classeBody = "", dados = null, conteudo, topoClaro = false, extraFim = "", tipos = [] }) {
   const { org, marca, cfg, base } = ctx;
   const logo = marca.logo ? abs(base, marca.logo) : null;
   const logoClaro = marca.logo_claro ? abs(base, marca.logo_claro) : logo;
@@ -432,6 +519,8 @@ function moldura(ctx, { titulo, descricao, url, imagem, corpo, pixelExtra = "", 
     financiar: zap(ctx, msg("quero simular um financiamento.")),
     anunciar: zap(ctx, msg("quero anunciar meu imóvel.")),
     falar: zap(ctx, msg("gostaria de ajuda para encontrar um imóvel.")),
+    trabalhe: zap(ctx, msg("gostaria de trabalhar com vocês. Meu nome é ")),
+    privacidade: comPrevia(ctx, inicio(ctx) + "?pagina=privacidade"),
   };
   const marcaHtml = (claro) => logo
     ? `<img class="clara" src="${esc(claro ? logoClaro : logo)}" alt="${esc(org.name)}"><img class="escura" src="${esc(logo)}" alt="" aria-hidden="true">`
@@ -439,6 +528,8 @@ function moldura(ctx, { titulo, descricao, url, imagem, corpo, pixelExtra = "", 
   const redes = Object.entries(c.redes || {}).filter(([, u]) => u).map(([k, u]) =>
     `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${k === "youtube" ? "YouTube" : k[0].toUpperCase() + k.slice(1)}">${k === "instagram" ? IC.insta : k === "facebook" ? IC.face : IC.yt}</a>`).join("");
   const sobre = c.sobre || c.equipe.length;
+  // Os tipos do menu são os que existem no catálogo (lançamento já tem item próprio).
+  const tiposMenu = (tipos || []).filter(t => t.v !== "empreendimento");
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 ${gtmHead(cfg)}${verificacaoGoogle(cfg)}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -455,7 +546,7 @@ ${logo ? `<link rel="icon" href="${esc(logo)}">` : ""}
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>:root{--marca:${esc(marca.cor)}}${CSS}</style>
 ${pixel(cfg, pixelExtra)}${jsonLd(dados)}
-</head><body class="${classeBody}">${gtmBody(cfg)}
+</head><body class="${classeBody}" data-conta="${esc(org.id)}">${gtmBody(cfg)}
 ${ctx.demo ? `<div class="previa">${esc(ctx.demo)}</div>` : ctx.previa ? `<div class="previa">PRÉVIA DO MODELO — o site no ar continua com o modelo escolhido</div>` : ""}
 <header class="topo${topoClaro ? " claro" : ""}"><div class="wrap">
   <a class="marca" href="${esc(home)}" aria-label="${esc(org.name)} — início">${marcaHtml(true)}</a>
@@ -463,14 +554,19 @@ ${ctx.demo ? `<div class="previa">${esc(ctx.demo)}</div>` : ctx.previa ? `<div c
     <div class="drop"><button type="button" aria-haspopup="true">Imóveis${IC.baixo}</button><div class="sub">
       <a href="${esc(L.venda)}">Comprar<small>Imóveis à venda</small></a>
       <a href="${esc(L.aluguel)}">Alugar<small>Imóveis para alugar</small></a>
-      <a href="${esc(L.todos)}">Todos os imóveis<small>Busca completa</small></a></div></div>
+      <a href="${esc(L.todos)}">Todos os imóveis<small>Busca completa</small></a>
+      ${tiposMenu.length ? `<div class="sub-rot">Tipos</div><div class="sub-tipos">${tiposMenu.map(t => `<a href="${esc(busca({ busca: "1", tipo: t.v }))}">${esc(t.t)}</a>`).join("")}</div>` : ""}</div></div>
     <a href="${esc(L.lanc)}">Lançamentos</a>
     <div class="drop"><button type="button" aria-haspopup="true">Serviços${IC.baixo}</button><div class="sub">
       <a href="${esc(L.encomenda)}" data-contato data-nome="Encomenda" target="_blank" rel="noopener">Imóvel sob encomenda<small>A gente procura por você</small></a>
       <a href="${esc(L.financiar)}" data-contato data-nome="Financiamento" target="_blank" rel="noopener">Financiamento<small>Simule com a nossa equipe</small></a>
       <a href="${esc(L.anunciar)}" data-contato data-nome="Anunciar" target="_blank" rel="noopener">Cadastre seu imóvel<small>Venda ou alugue com a gente</small></a></div></div>
-    ${sobre ? `<a href="${esc(ancora("sobre"))}">Sobre nós</a>` : ""}
+    <div class="drop"><button type="button" aria-haspopup="true">Institucional${IC.baixo}</button><div class="sub">
+      ${sobre ? `<a href="${esc(ancora("sobre"))}">Sobre nós</a>` : ""}
+      <a href="${esc(L.trabalhe)}" data-contato data-nome="Trabalhe conosco" target="_blank" rel="noopener">Trabalhe conosco<small>Mande seu contato pelo WhatsApp</small></a>
+      ${c.privacidade ? `<a href="${esc(L.privacidade)}">Política de privacidade</a>` : ""}</div></div>
     <a href="${esc(ancora("contato"))}">Contato</a>
+    <a class="fav-link" data-base="${esc(L.todos)}" href="${esc(L.todos)}">${IC.coracao}<span>Favoritos (<span data-n>0</span>)</span></a>
   </nav>
   <div class="acoes">
     <a class="zap" data-contato href="${esc(L.falar)}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">${ICO.wpp}<span>${cfg.whatsapp ? esc(telefoneLegivel(cfg.whatsapp)) : "WhatsApp"}</span></a>
@@ -481,12 +577,15 @@ ${ctx.demo ? `<div class="previa">${esc(ctx.demo)}</div>` : ctx.previa ? `<div c
   <div class="linha"><a class="marca" href="${esc(home)}" style="color:#16181B">${logo ? `<img src="${esc(logo)}" alt="${esc(org.name)}">` : esc(org.name)}</a><button class="fechar" type="button" data-fecha aria-label="Fechar">${ICO.fechar}</button></div>
   <div class="grupo">Imóveis</div>
   <a class="g" href="${esc(L.venda)}">Comprar</a><a class="g" href="${esc(L.aluguel)}">Alugar</a><a class="g" href="${esc(L.lanc)}">Lançamentos</a>
+  <a class="g fav-link" data-base="${esc(L.todos)}" href="${esc(L.todos)}">Meus favoritos (<span data-n>0</span>)</a>
+  ${tiposMenu.length ? `<div class="grupo">Tipos de imóvel</div>${tiposMenu.map(t => `<a class="g" href="${esc(busca({ busca: "1", tipo: t.v }))}">${esc(t.t)}</a>`).join("")}` : ""}
   <div class="grupo">Serviços</div>
   <a class="g" href="${esc(L.encomenda)}" data-contato target="_blank" rel="noopener">Imóvel sob encomenda</a>
   <a class="g" href="${esc(L.financiar)}" data-contato target="_blank" rel="noopener">Financiamento</a>
   <a class="g" href="${esc(L.anunciar)}" data-contato target="_blank" rel="noopener">Cadastre seu imóvel</a>
   <div class="grupo">Institucional</div>
-  ${sobre ? `<a class="g" href="${esc(ancora("sobre"))}">Sobre nós</a>` : ""}<a class="g" href="${esc(ancora("contato"))}">Contato</a>
+  ${sobre ? `<a class="g" href="${esc(ancora("sobre"))}">Sobre nós</a>` : ""}<a class="g" href="${esc(L.trabalhe)}" data-contato target="_blank" rel="noopener">Trabalhe conosco</a>
+  ${c.privacidade ? `<a class="g" href="${esc(L.privacidade)}">Política de privacidade</a>` : ""}<a class="g" href="${esc(ancora("contato"))}">Contato</a>
   <a class="btn btn-zap" style="margin-top:auto" data-contato href="${esc(L.falar)}" target="_blank" rel="noopener">${ICO.wpp}Falar no WhatsApp</a>
 </div></div>
 ${corpo}
@@ -497,7 +596,12 @@ ${corpo}
       ${redes ? `<div class="redes">${redes}</div>` : ""}</div>
     <div><h4>Imóveis</h4><a href="${esc(L.venda)}">Comprar</a><a href="${esc(L.aluguel)}">Alugar</a><a href="${esc(L.lanc)}">Lançamentos</a></div>
     <div><h4>Serviços</h4><a href="${esc(L.encomenda)}" target="_blank" rel="noopener">Imóvel sob encomenda</a><a href="${esc(L.financiar)}" target="_blank" rel="noopener">Financiamento</a><a href="${esc(L.anunciar)}" target="_blank" rel="noopener">Cadastre seu imóvel</a></div>
-    <div><h4>Contato</h4><a href="${esc(L.falar)}" data-contato target="_blank" rel="noopener">WhatsApp${cfg.whatsapp ? " · " + esc(telefoneLegivel(cfg.whatsapp)) : ""}</a></div>
+    <div><h4>Contato</h4><a href="${esc(L.falar)}" data-contato target="_blank" rel="noopener">WhatsApp${cfg.whatsapp ? " · " + esc(telefoneLegivel(cfg.whatsapp)) : ""}</a>
+      ${(c.telefones || []).map(t => `<a href="tel:+${t.length <= 11 ? "55" + t : t}">${esc(telefoneLegivel(t))}</a>`).join("")}
+      ${c.endereco ? `<p class="endereco">${esc(c.endereco)}</p>` : ""}
+      ${c.creci ? `<p class="creci">CRECI ${esc(c.creci.replace(/^creci[:\s]*/i, ""))}</p>` : ""}
+      <a href="${esc(L.trabalhe)}" data-contato target="_blank" rel="noopener">Trabalhe conosco</a>
+      ${c.privacidade ? `<a href="${esc(L.privacidade)}">Política de privacidade</a>` : ""}</div>
   </div>
   <div class="fina"><span>© ${new Date().getFullYear()} ${esc(org.name)}</span><span>${cfg.pixel_id || cfg.gtm_id ? "Este site usa cookies para medir anúncios e visitas. · " : ""}Site por Cetrolab</span></div>
 </div></footer>
@@ -509,28 +613,34 @@ ${SCRIPT}
 }
 
 /* A busca: o mesmo formulário na capa, na folha do celular e na lista. */
+/* No computador a capa e a lista mostram só tipo, cidade e bairro; quartos e
+   valor ficam em "Mais filtros" (como no site da Chiabai), e já abrem quando
+   um deles está escolhido. Na folha do celular aparece tudo. */
 function formBusca(ctx, f, cidades, bairros, sufixo = "", tipos = []) {
+  const recolhe = sufixo !== "f";
+  const aberta = !!(f.quartos || f.ate);
   const opc = (lista, sel, vazio) => `<option value="">${vazio}</option>` + lista.map(v => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
   const fin = f.finalidade || "venda";
   const id = (n) => `b${sufixo}-${n}`;
-  return `<form class="busca" method="get" action="${esc(inicio(ctx))}" role="search">
-    <input type="hidden" name="busca" value="1">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}
+  return `<form class="busca${recolhe ? " recolhe" : ""}${aberta ? " aberta" : ""}" method="get" action="${esc(inicio(ctx))}" role="search">
+    <input type="hidden" name="busca" value="1">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}${f.ordem ? `<input type="hidden" name="ordem" value="${esc(f.ordem)}">` : ""}
     <div class="topo-busca"><div class="abas" role="radiogroup" aria-label="Quero">
       <label><input type="radio" name="finalidade" value="venda"${fin === "venda" ? " checked" : ""}><span>Comprar</span></label>
       <label><input type="radio" name="finalidade" value="aluguel"${fin === "aluguel" ? " checked" : ""}><span>Alugar</span></label></div></div>
     <div class="campo"><label for="${id("tipo")}">Tipo</label><select id="${id("tipo")}" name="tipo">${pecas.opcoesDeTipo(tipos, f.tipo)}</select></div>
     <div class="campo"><label for="${id("cidade")}">Cidade</label><select id="${id("cidade")}" name="cidade">${opc(cidades, f.cidade, "Todas")}</select></div>
     <div class="campo"><label for="${id("bairro")}">Bairro</label><select id="${id("bairro")}" name="bairro">${opc(bairros, f.bairro, "Todos")}</select></div>
-    <div class="campo"><label for="${id("quartos")}">Quartos</label><select id="${id("quartos")}" name="quartos">
+    <div class="extras"><div class="campo"><label for="${id("quartos")}">Quartos</label><select id="${id("quartos")}" name="quartos">
       <option value="">Qualquer</option>${[1, 2, 3, 4].map(q => `<option value="${q}"${f.quartos === q ? " selected" : ""}>${q} ou mais</option>`).join("")}</select></div>
-    <div class="campo"><label for="${id("ate")}">Valor até (R$)</label><input id="${id("ate")}" name="ate" inputmode="numeric" placeholder="Sem limite" value="${f.ate || ""}"></div>
+    <div class="campo"><label for="${id("ate")}">Valor até (R$)</label><input id="${id("ate")}" name="ate" inputmode="numeric" placeholder="Sem limite" value="${f.ate || ""}"></div></div>
+    ${recolhe ? `<button class="mais" type="button" data-mais aria-expanded="${aberta}">${IC.filtro}<span>${aberta ? "Menos filtros" : "Mais filtros"}</span></button>` : ""}
     <button class="btn btn-marca btn-buscar" type="submit">${IC.lupa}Buscar</button>
   </form>`;
 }
 const formCodigo = (ctx) => `<form class="porcod" method="get" action="${esc(inicio(ctx))}" role="search">${ctx.previa ? `<input type="hidden" name="previa" value="${esc(ctx.previa)}">` : ""}
   <input name="codigo" placeholder="Buscar por código" maxlength="6" aria-label="Código do imóvel" autocomplete="off"><button type="submit">Ir</button></form>`;
 
-const buscando = (q, f) => q.busca === "1" || q.todos === "1" || !!(f.finalidade || f.tipo || f.cidade || f.bairro || f.quartos || f.ate || f.codigo || f.lancamentos) || f.p > 1;
+const buscando = (q, f) => q.busca === "1" || q.todos === "1" || !!(f.finalidade || f.tipo || f.cidade || f.bairro || f.quartos || f.ate || f.codigo || f.lancamentos || f.estagio || f.planta || f.vista || f.padrao || f.favoritos || f.ordem) || f.p > 1;
 
 export function paginaPortal(ctx, query) {
   const F = fonte(ctx);
@@ -539,6 +649,7 @@ export function paginaPortal(ctx, query) {
   const f = F.filtrosDe(query);
   const regioes = F.bairrosDoCatalogo(org.id);
   const bairros = regioes.map(b => b.bairro).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  if (query.pagina === "privacidade" && conteudo.privacidade) return paginaPrivacidade(ctx, conteudo, F.catalogo(org.id, F.filtrosDe({})).tipos);
   if (buscando(query, f)) return paginaLista(ctx, query, f, conteudo, bairros);
 
   const todos = F.catalogo(org.id, F.filtrosDe({}));
@@ -552,10 +663,30 @@ export function paginaPortal(ctx, query) {
   const fotoDe = (lista, n = 0) => (lista[n] && lista[n].fotos[0]) || (lista[0] && lista[0].fotos[0]) || null;
 
   /* Os atalhos só aparecem quando há o que mostrar atrás deles: um atalho que
-     abre lista vazia é o primeiro clique da pessoa caindo em "nada encontrado". */
+     abre lista vazia é o primeiro clique da pessoa caindo em "nada encontrado".
+     A ordem segue o site da Chiabai (09/12/2026): família, na planta, vista
+     para o mar e alto padrão — os dois do meio com sub-opções (estágio da
+     obra; faixa de preço), cada uma só quando tem imóvel. Faltando algum, os
+     de sempre completam os quatro. */
+  const conta = (q) => F.catalogo(org.id, F.filtrosDe(q));
+  const planta = conta({ planta: "1" });
+  const mar = conta({ vista: "mar" });
+  const alto = conta({ padrao: "alto" }), superAlto = conta({ padrao: "super" });
+  const opcoesDe = (lista) => lista.filter(o => o.n).map(o => ({ ...o, href: link(o.q) }));
+  const plantaOpc = opcoesDe([
+    { t: "Lançamento", n: conta({ estagio: "lancamento" }).total, q: { busca: "1", estagio: "lancamento" } },
+    { t: "Em construção", n: conta({ estagio: "construcao" }).total, q: { busca: "1", estagio: "construcao" } },
+  ]);
+  const altoOpc = opcoesDe([
+    { t: "Alto padrão", n: alto.total, q: { busca: "1", padrao: "alto" } },
+    { t: "Super alto padrão", n: superAlto.total, q: { busca: "1", padrao: "super" } },
+  ]);
+  const altoItens = superAlto.itens.length ? superAlto.itens : alto.itens;
   const atalhos = [
-    lanc.length ? { t: "Lançamentos", s: `${lanc.length} ${lanc.length === 1 ? "empreendimento" : "empreendimentos"} na planta`, href: link({ lancamentos: "1" }), foto: fotoDe(lanc) } : null,
-    familia.total ? { t: "Para a família", s: `${familia.total} com 3 quartos ou mais`, href: link({ busca: "1", quartos: "3" }), foto: fotoDe(familia.itens, 1) } : null,
+    familia.total ? { t: "A família cresceu?", s: `${familia.total} com 3 quartos ou mais`, href: link({ busca: "1", quartos: "3" }), foto: fotoDe(familia.itens, 1) } : null,
+    planta.total ? { t: "Imóveis na planta?", s: `${planta.total} ${planta.total === 1 ? "imóvel" : "imóveis"} na planta`, href: link({ busca: "1", planta: "1" }), foto: fotoDe(planta.itens), opcoes: plantaOpc.length > 1 ? plantaOpc : [] } : null,
+    mar.total ? { t: "Vista para o mar?", s: `${mar.total} ${mar.total === 1 ? "imóvel" : "imóveis"} com vista para o mar`, href: link({ busca: "1", vista: "mar" }), foto: fotoDe(mar.itens) } : null,
+    alto.total + superAlto.total ? { t: "Alto padrão?", s: `${alto.total + superAlto.total} a partir de ${moeda(PADROES.alto.de)}`, href: link({ busca: "1", padrao: alto.total ? "alto" : "super" }), foto: fotoDe(altoItens), opcoes: altoOpc } : null,
     aluguel.length ? { t: "Para alugar", s: `${aluguel.length} ${aluguel.length === 1 ? "imóvel" : "imóveis"} disponíveis`, href: link({ busca: "1", finalidade: "aluguel" }), foto: fotoDe(aluguel) } : null,
     regioes[0] ? { t: regioes[0].bairro, s: `${regioes[0].total} ${regioes[0].total === 1 ? "imóvel" : "imóveis"} no bairro`, href: link({ busca: "1", bairro: regioes[0].bairro }), foto: fotoDe(F.catalogo(org.id, F.filtrosDe({ bairro: regioes[0].bairro })).itens, 2) } : null,
     { t: "Todos os imóveis", s: `${r.total} disponíveis`, href: link({ busca: "1" }), foto: fotoDe(todos.itens, 3) },
@@ -577,7 +708,10 @@ export function paginaPortal(ctx, query) {
   </div>
 </section>
 <main class="wrap">
-  ${atalhos.length ? `<div class="atalhos">${atalhos.map(a => `<a class="atalho" href="${esc(a.href)}">${a.foto ? imgFoto(a.foto, { alt: a.t, sizes: "(max-width: 760px) 50vw, 300px" }) : ""}<div><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div></a>`).join("")}</div>` : ""}
+  ${atalhos.length ? `<div class="atalhos">${atalhos.map(a => {
+    const card = `<a class="atalho" href="${esc(a.href)}">${a.foto ? imgFoto(a.foto, { alt: a.t, sizes: "(max-width: 760px) 50vw, 300px" }) : ""}<div><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div></a>`;
+    return a.opcoes?.length ? `<div class="atalho-box">${card}<div class="opcoes">${a.opcoes.map(o => `<a href="${esc(o.href)}">${esc(o.t)} <span>${o.n}</span></a>`).join("")}</div></div>` : card;
+  }).join("")}</div>` : ""}
   ${venda.length ? `<section class="secao">${secaoTopo("Selecionados", "Destaques de venda", link({ busca: "1", finalidade: "venda" }))}${carrossel(venda.slice(0, 10), i => cartao(ctx, i))}</section>` : ""}
   ${lanc.length ? `<section class="secao">${secaoTopo("Na planta", "Lançamentos", link({ lancamentos: "1" }))}${carrossel(lanc.slice(0, 10), i => cartao(ctx, i))}</section>` : ""}
   <section class="servicos" aria-label="Serviços">
@@ -612,7 +746,7 @@ export function paginaPortal(ctx, query) {
   return moldura(ctx, {
     titulo: cfg.seo_titulo || `${org.name} — Imóveis à venda e para alugar`,
     descricao: cfg.seo_descricao || `${r.total} imóveis à venda e para alugar. Fale com a ${org.name} pelo WhatsApp.`,
-    url: base + inicio(ctx), corpo, conteudo, dados: ctx.demo ? null : dadosDaImobiliaria(ctx), extraFim: folhaBusca,
+    url: base + inicio(ctx), corpo, conteudo, dados: ctx.demo ? null : dadosDaImobiliaria(ctx), extraFim: folhaBusca, tipos: todos.tipos,
     imagem: capaImovel ? abs(base, capaImovel.fotos[0]) : (ctx.marca.logo ? abs(base, ctx.marca.logo) : null),
   });
 }
@@ -621,27 +755,54 @@ function paginaLista(ctx, query, f, conteudo, bairros) {
   const F = fonte(ctx);
   const { org, cfg, base } = ctx;
   const c = F.catalogo(org.id, f);
-  const pagina = (p) => {
+  // A busca atual, para a paginação e para o "Ordenar" (o que não for trocado continua).
+  const params = (troca = {}) => {
     const s = new URLSearchParams();
-    for (const k of ["finalidade", "tipo", "cidade", "bairro"]) if (f[k]) s.set(k, f[k]);
+    for (const k of ["finalidade", "tipo", "cidade", "bairro", "estagio", "vista", "padrao", "ordem"]) if (f[k]) s.set(k, f[k]);
     if (f.quartos) s.set("quartos", f.quartos); if (f.ate) s.set("ate", f.ate); if (f.codigo) s.set("codigo", f.codigo);
-    if (f.lancamentos) s.set("lancamentos", "1"); s.set("busca", "1"); if (p > 1) s.set("p", p);
+    if (f.lancamentos) s.set("lancamentos", "1"); if (f.planta) s.set("planta", "1"); if (f.favoritos) s.set("favoritos", f.ids.join(","));
+    s.set("busca", "1");
+    for (const [k, v] of Object.entries(troca)) { if (v) s.set(k, v); else s.delete(k); }
     if (ctx.previa) s.set("previa", ctx.previa);
-    return inicio(ctx) + "?" + s.toString();
+    return s;
   };
-  const titulo = f.codigo ? `Código ${f.codigo}` : f.lancamentos ? "Lançamentos" : f.bairro ? `Imóveis em ${f.bairro}` : f.finalidade === "aluguel" ? "Imóveis para alugar" : f.finalidade === "venda" ? "Imóveis à venda" : "Imóveis";
+  const pagina = (p) => inicio(ctx) + "?" + params({ p: p > 1 ? p : "" }).toString();
+  const titulo = f.favoritos ? "Meus favoritos" : f.codigo ? `Código ${f.codigo}` : f.lancamentos ? "Lançamentos"
+    : f.padrao ? PADROES[f.padrao].t : f.estagio ? `Na planta · ${ESTAGIOS_SITE[f.estagio]}` : f.planta ? "Imóveis na planta"
+    : f.vista ? "Vista para o mar" : f.bairro ? `Imóveis em ${f.bairro}` : f.tipo && TIPOS_SITE[f.tipo] ? TIPOS_SITE[f.tipo]
+    : f.finalidade === "aluguel" ? "Imóveis para alugar" : f.finalidade === "venda" ? "Imóveis à venda" : "Imóveis";
+  // O "Ordenar" é um formulário à parte que repete a busca atual nos campos escondidos.
+  const ocultos = [...params({ ordem: "" }).entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("");
+  const barra = c.itens.length ? `<div class="lista-barra"><form method="get" action="${esc(inicio(ctx))}">${ocultos}
+      <label class="sr" for="ordem">Ordenar</label><select id="ordem" name="ordem" data-auto-envia aria-label="Ordenar">
+        <option value=""${!f.ordem ? " selected" : ""}>Mais recentes</option><option value="menor"${f.ordem === "menor" ? " selected" : ""}>Menor preço</option><option value="maior"${f.ordem === "maior" ? " selected" : ""}>Maior preço</option></select>
+      <noscript><button class="btn btn-claro" type="submit">Ordenar</button></noscript></form>
+    <div class="vista-btn" role="group" aria-label="Ver em"><button type="button" data-vista-btn="grade" aria-pressed="true" aria-label="Ver em grade">${IC.grade}</button><button type="button" data-vista-btn="lista" aria-pressed="false" aria-label="Ver em lista">${IC.linhas}</button></div></div>` : "";
   const corpo = `<div class="wrap lista-capa" id="buscar">${formBusca(ctx, f, c.cidades, bairros, "l", c.tipos)}</div>
 <main class="wrap">
-  <div class="lista-topo"><h1 class="serif">${esc(titulo)}</h1><span>${c.total} ${c.total === 1 ? "imóvel encontrado" : "imóveis encontrados"}</span></div>
-  ${c.itens.length ? `<div class="grade">${c.itens.map(i => cartao(ctx, i)).join("")}</div>`
+  <div class="lista-topo"><div><h1 class="serif">${esc(titulo)}</h1><span>${c.total} ${c.total === 1 ? "imóvel encontrado" : "imóveis encontrados"}</span></div>${barra}</div>
+  ${c.itens.length ? `<div class="grade" data-vista>${c.itens.map(i => cartao(ctx, i)).join("")}</div>`
+    : f.favoritos ? `<div class="vazio"><h2 class="serif" style="margin-top:0">Nenhum favorito ainda</h2><p>Toque no coração de um imóvel para guardá-lo aqui. Os favoritos ficam neste aparelho.</p></div>`
     : `<div class="vazio"><h2 class="serif" style="margin-top:0">Nada com esses filtros agora</h2><p>Muitas vezes o imóvel certo ainda não foi anunciado. Conta pra gente o que você procura.</p>
        <a class="btn btn-zap" data-contato href="${esc(zap(ctx, `Olá! Vim pelo site da ${org.name} e não encontrei o que procuro. Pode me ajudar?`))}" target="_blank" rel="noopener">${ICO.wpp}Falar no WhatsApp</a></div>`}
   ${c.paginas > 1 ? `<nav class="paginas">${f.p > 1 ? `<a class="btn btn-claro" href="${esc(pagina(f.p - 1))}">Anterior</a>` : ""}<span class="btn btn-claro" aria-current="page">${f.p} de ${c.paginas}</span>${f.p < c.paginas ? `<a class="btn btn-claro" href="${esc(pagina(f.p + 1))}">Próxima</a>` : ""}</nav>` : ""}
 </main>`;
   return moldura(ctx, {
     titulo: `${titulo} — ${org.name}`, descricao: `${c.total} imóveis. Fale com a ${org.name} pelo WhatsApp.`,
-    url: base + inicio(ctx), corpo, conteudo, indexar: false, topoClaro: true,
+    url: base + inicio(ctx), corpo, conteudo, indexar: false, topoClaro: true, tipos: c.tipos,
   });
+}
+
+/* A política de privacidade é o texto que a imobiliária escreveu em Conteúdo
+   do site; "{imobiliaria}" vira o nome dela. Sem texto, o link nem aparece. */
+function paginaPrivacidade(ctx, conteudo, tipos) {
+  const { org, base } = ctx;
+  const texto = conteudo.privacidade.replace(/\{imobiliaria\}/g, org.name);
+  const corpo = `<main class="wrap imovel-pg"><a class="volta" href="${esc(comPrevia(ctx, inicio(ctx)))}">${ICO.voltar}Início</a>
+    <h1 class="serif" style="font-size:clamp(30px,3.6vw,44px);margin:6px 0 18px">Política de privacidade</h1>
+    <div class="texto-pagina">${esc(texto)}</div></main>`;
+  return moldura(ctx, { titulo: `Política de privacidade — ${org.name}`, descricao: `Como a ${org.name} trata os seus dados.`,
+    url: base + inicio(ctx) + "?pagina=privacidade", corpo, conteudo, topoClaro: true, tipos });
 }
 
 export function paginaImovel(ctx, i) {
@@ -654,7 +815,8 @@ export function paginaImovel(ctx, i) {
   const specs = caracteristicas(i, false).map(([ic, v, r]) => `<div>${ICO[ic]}<span><b>${esc(v)}</b><span>${esc(r || "área")}</span></span></div>`).join("");
   const custos = [i.valor_aluguel ? `Aluguel: <b>${moeda(i.valor_aluguel)}/mês</b>` : "", i.condominio ? `Condomínio: <b>${moeda(i.condominio)}/mês</b>` : "", i.iptu ? `IPTU: <b>${moeda(i.iptu)}/ano</b>` : ""].filter(Boolean);
   const fotos = i.fotos;
-  const outros = F.catalogo(org.id, F.filtrosDe({ finalidade: i.finalidade })).itens.filter(x => x.id !== i.id).slice(0, 8);
+  const doCatalogo = F.catalogo(org.id, F.filtrosDe({ finalidade: i.finalidade }));
+  const outros = doCatalogo.itens.filter(x => x.id !== i.id).slice(0, 8);
   const mosaico = fotos.slice(0, 5);
   const pedidos = (cls = "") => `<div class="pedidos ${cls}">
       <a class="btn btn-marca" data-contato data-nome="${esc(i.titulo)}" href="${esc(contato)}" target="_blank" rel="noopener">${ICO.wpp}Tenho interesse neste imóvel</a></div>`;
@@ -693,7 +855,7 @@ export function paginaImovel(ctx, i) {
     ${carrossel(fotos, (u, n) => `<div>${imgFoto(u, { alt: altDaFoto(i, n, fotos.length), sizes: "100vw", lazy: true })}</div>`)}</div>` : "";
   return moldura(ctx, {
     titulo: tituloDoImovel(ctx, i), descricao: resumoDoImovel(i), url, corpo, conteudo, topoClaro: true, extraFim: luz,
-    classeBody: "tem-barra", pixelExtra: pixelDoImovel(i), dados: ctx.demo ? null : dadosDoImovel(ctx, i, url),
+    classeBody: "tem-barra", tipos: doCatalogo.tipos, pixelExtra: pixelDoImovel(i), dados: ctx.demo ? null : dadosDoImovel(ctx, i, url),
     imagem: fotos[0] ? abs(base, fotos[0]) : (ctx.marca.logo ? abs(base, ctx.marca.logo) : null),
   });
 }
