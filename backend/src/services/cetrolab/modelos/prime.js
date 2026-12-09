@@ -314,9 +314,10 @@ video{width:100%;border-radius:18px;background:#000}
 .luz .cab{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
 .luz .cab span{font-size:14px;font-weight:600}
 .luz .fechar{background:rgba(255,255,255,.12);color:#fff}
-.luz .trilho{flex:1;gap:0;padding:0;margin:0;align-items:center}
+.luz .carrossel{flex:1;min-height:0;display:flex}
+.luz .trilho{flex:1;height:100%;gap:0;padding:0;margin:0;align-items:stretch}
 .luz .trilho>*{flex:0 0 100%;height:100%;display:flex;align-items:center;justify-content:center;padding:0 10px}
-.luz img{max-width:100%;max-height:100%;object-fit:contain}
+.luz img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
 .luz .mover{top:50%;transform:translateY(-50%);background:rgba(255,255,255,.14);color:#fff}
 .luz .mover.ant{left:14px}.luz .mover.prox{right:14px}
 .aviso-demo{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;background:#16181B;color:#fff;border-radius:16px;padding:14px 18px;font-size:14px;max-width:calc(100vw - 32px);box-shadow:0 18px 40px rgba(0,0,0,.25);display:none}
