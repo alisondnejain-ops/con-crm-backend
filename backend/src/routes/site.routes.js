@@ -134,7 +134,7 @@ function resposta(req) {
     org_nome: (db.prepare("SELECT name FROM orgs WHERE id = ?").get(req.user.org_id) || {}).name || "",
     gtm_id: c.gtm_id || "", seo_titulo: c.seo_titulo || "", seo_descricao: c.seo_descricao || "",
     nome_site: c.nome_site || "", google_verificacao: c.google_verificacao || "",
-    logo_tamanho: c.logo_tamanho || 100, tamanhos_logo: TAMANHOS_LOGO,
+    logo_tamanho: c.logo_tamanho || 100, tamanhos_logo: TAMANHOS_LOGO, capa_url: c.capa_url || null,
     // O endereço que se cadastra no Search Console (propriedade "Prefixo do
     // URL") e o mapa do site que se envia lá: o domínio próprio, quando ativo;
     // senão, o endereço do site no CETRO.
@@ -186,6 +186,35 @@ gestao.patch("/conteudo", (req, res) => {
   const r = salvarConteudo(req.user.org_id, req.body || {});
   if (r.erro) return res.status(400).json({ error: r.erro });
   res.json(r.conteudo);
+});
+
+/* A FOTO DE FUNDO DA CAPA (modelo Prime), no lugar da foto do imóvel mais
+   recente. Vira JPEG de até 2400 px, deitada pelo EXIF e sem metadados: a
+   capa é a primeira coisa que carrega, e foto de celular com 10 MB atrasaria
+   o site inteiro. Até 15 MB de envio. */
+gestao.post("/capa", async (req, res) => {
+  const { mime, base64 } = req.body || {};
+  if (!["image/png", "image/jpeg", "image/webp"].includes(mime) || !base64) return res.status(400).json({ error: "Use uma foto PNG, JPG ou WEBP." });
+  const bruto = Buffer.from(String(base64).replace(/^data:[^;]+;base64,/, ""), "base64");
+  if (bruto.length > 15 * 1024 * 1024) return res.status(413).json({ error: "Foto muito grande. O limite é 15 MB." });
+  try {
+    const { default: sharp } = await import("sharp");
+    const buffer = await sharp(bruto).rotate().resize({ width: 2400, withoutEnlargement: true }).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+    const antes = configDoSite(req.user.org_id);
+    const { url, chave } = await salvarArquivo({ buffer, mime: "image/jpeg", prefixo: `site/${req.user.org_id}/capa` });
+    db.prepare("UPDATE sites SET capa_url=?, capa_chave=?, atualizado_em=? WHERE org_id=?").run(url, chave, Date.now(), req.user.org_id);
+    if (antes.capa_chave) apagarArquivo(antes.capa_chave).catch(() => {});
+    res.json(resposta(req));
+  } catch (e) {
+    console.error("[site] foto da capa:", e.message);
+    res.status(500).json({ error: "Não consegui guardar a foto. Confira se o arquivo é uma imagem e tente de novo." });
+  }
+});
+gestao.delete("/capa", (req, res) => {
+  const antes = configDoSite(req.user.org_id);
+  if (antes.capa_chave) apagarArquivo(antes.capa_chave).catch(() => {});
+  db.prepare("UPDATE sites SET capa_url=NULL, capa_chave=NULL, atualizado_em=? WHERE org_id=?").run(Date.now(), req.user.org_id);
+  res.json(resposta(req));
 });
 
 /* A arte de cada atalho do modelo Prime: PNG, JPG ou WEBP de até 3 MB. A

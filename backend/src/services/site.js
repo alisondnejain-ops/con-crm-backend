@@ -203,14 +203,14 @@ export function salvarSite(orgId, b = {}) {
 
 /* O TAMANHO DA LOGO NO SITE (09/12/2026, pedido do Ali): em % do tamanho que
    cada modelo usa, então vale igual nos cinco modelos e nas telas de cada um.
-   No celular o aumento para em 130% e a logo não passa de metade da tela,
+   No celular o aumento para em 170% e a logo não passa de 55% da tela,
    senão empurra o telefone e o menu para fora. */
-export const TAMANHOS_LOGO = [80, 100, 130, 160, 200, 250];
+export const TAMANHOS_LOGO = [80, 100, 130, 160, 200, 250, 300, 350];
 export function comTamanhoDaLogo(ctx, html) {
   const n = Number(ctx?.cfg?.logo_tamanho);
   if (!n || n === 100 || !TAMANHOS_LOGO.includes(n) || typeof html !== "string") return html;
-  const z = n / 100, zCel = Math.min(z, 1.3);
-  const css = `<style>.marca img{zoom:${z}}.topo .marca{padding:6px 0}@media (max-width:760px){.marca{min-width:0;flex-shrink:1}.marca img{zoom:${zCel};max-width:calc(46vw / ${zCel})}}</style>`;
+  const z = n / 100, zCel = Math.min(z, 1.7);
+  const css = `<style>.marca img{zoom:${z}}.topo .marca{padding:6px 0}@media (max-width:760px){.marca{flex-shrink:0}${zCel > 1.3 ? ".zap span{display:none}" : ""}.marca img{zoom:1;height:${Math.round(38 * zCel)}px;width:auto;max-width:52vw;object-fit:contain;object-position:left center}}</style>`;
   return html.includes("</head>") ? html.replace("</head>", css + "</head>") : html;
 }
 

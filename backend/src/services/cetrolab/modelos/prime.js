@@ -498,11 +498,25 @@ dialog.folha-busca .fechar{background:#333;color:#fff}
 .atalho.com-arte{background:#1E1E1E}
 .atalho.com-arte::after{display:none}
 .atalho.com-arte img{object-fit:cover}
+/* O topo não cobre mais a página: o espaço reservado acompanha a altura real
+   da barra (--topo, medida no navegador) e ela sai da frente ao rolar para
+   baixo (09/12/2026, a barra escondia o começo das fotos do imóvel). */
+.topo{transition:background .3s,box-shadow .3s,color .3s,transform .3s}
+.topo.some{transform:translateY(calc(-100% - var(--previa,0px) - 4px))}
+html{scroll-padding-top:calc(var(--topo,76px) + 8px)}
+.imovel-pg{padding-top:calc(var(--topo,76px) + 20px)}
+.lista-capa{padding-top:calc(var(--topo,76px) + 34px)}
+.capa .wrap{padding-top:calc(var(--topo,76px) + 34px)}
+@media (max-width:760px){
+  .galeria-cel{margin:0 -16px}
+  .imovel-pg{padding-top:var(--topo,64px)}
+  .lista-capa{padding-top:calc(var(--topo,64px) + 20px)}
+}
 /* "Ver as N fotos" no canto da foto, na página do imóvel. */
 .mosaico .todas{position:absolute;right:16px;bottom:16px}
 /* Menos respiro nas laterais e 4 imóveis por linha (09/12/2026). */
 @media (min-width:1181px){
-  .wrap{max-width:1560px;padding:0 32px}
+  .wrap{max-width:1560px;padding-left:32px;padding-right:32px}
   .trilho>*{flex:0 0 calc((100% - 54px)/4)}
 }
 @media (max-width:760px){
@@ -524,7 +538,14 @@ dialog.folha-busca .fechar{background:#333;color:#fff}
    e, na demonstração, o aviso no lugar do WhatsApp. */
 const SCRIPT = `<script>(function(){
 var pv=document.querySelector('.previa');if(pv){document.body.classList.add('tem-previa');document.documentElement.style.setProperty('--previa',pv.offsetHeight+'px')}
-var topo=document.querySelector('.topo');function rolar(){if(!topo.classList.contains('claro'))topo.classList.toggle('solido',window.scrollY>40)}window.addEventListener('scroll',rolar,{passive:true});rolar();
+var topo=document.querySelector('.topo'),raiz=document.documentElement,ultimoY=window.scrollY;
+/* A página reserva a ALTURA REAL do topo (--topo): com a logo maior a barra cresce, e um espaço fixo deixava a galeria e a lista por baixo dela. */
+function medir(){raiz.style.setProperty('--topo',topo.offsetHeight+'px')}medir();window.addEventListener('resize',medir);window.addEventListener('load',medir);
+if(window.ResizeObserver)new ResizeObserver(medir).observe(topo);
+/* Rolando para baixo a barra sai da frente; rolando para cima, volta. */
+function rolar(){var y=window.scrollY;if(!topo.classList.contains('claro'))topo.classList.toggle('solido',y>40);
+if(y>topo.offsetHeight+80&&y>ultimoY+6)topo.classList.add('some');else if(y<ultimoY-6||y<=topo.offsetHeight)topo.classList.remove('some');ultimoY=y}
+window.addEventListener('scroll',rolar,{passive:true});rolar();
 var g=document.querySelector('.gaveta');document.querySelectorAll('[data-abre-menu]').forEach(function(b){b.onclick=function(){g.classList.add('aberta')}});
 if(g)g.querySelectorAll('[data-fecha],a').forEach(function(b){b.addEventListener('click',function(){g.classList.remove('aberta')})});
 var fb=document.querySelector('dialog.folha-busca');document.querySelectorAll('[data-abre-busca]').forEach(function(b){b.onclick=function(){if(fb&&fb.showModal)fb.showModal()}});
@@ -797,7 +818,7 @@ export function paginaPortal(ctx, query) {
   const msg = (t) => `Olá! Vim pelo site da ${org.name} e ${t}`;
   const corpo = `
 <section class="capa" aria-label="Busque seu imóvel">
-  ${capaImovel ? imgFoto(capaImovel.fotos[0], { alt: altDaFoto(capaImovel), sizes: "100vw", lazy: false }) : ""}
+  ${cfg.capa_url ? `<img src="${esc(cfg.capa_url)}" alt="" fetchpriority="high" decoding="async">` : capaImovel ? imgFoto(capaImovel.fotos[0], { alt: altDaFoto(capaImovel), sizes: "100vw", lazy: false }) : ""}
   <div class="wrap">
     <h1>${esc(cfg.frase || "Encontre o imóvel perfeito dos seus sonhos")}</h1>
     <p class="sub2">Invista em imóveis com confiança, segurança e a orientação da nossa equipe de corretores especializada</p>

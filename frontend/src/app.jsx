@@ -2225,6 +2225,8 @@ function ConCRM(){
     salvarConteudoDoSite:(corpo)=>api("/site/conteudo",{method:"PATCH",body:corpo}),
     arteDoAtalho:(k,mime,base64)=>api(`/site/conteudo/atalho/${k}`,{method:"POST",body:{mime,base64}}),
     tirarArteDoAtalho:(k)=>api(`/site/conteudo/atalho/${k}`,{method:"DELETE"}),
+    capaDoSite:(mime,base64)=>api("/site/capa",{method:"POST",body:{mime,base64}}),
+    tirarCapaDoSite:()=>api("/site/capa",{method:"DELETE"}),
     planosCetrolab:()=>api("/orgs/cetrolab/planos"),
     salvarPlanoCetrolab:(id,b)=>api(id?`/orgs/cetrolab/planos/${id}`:"/orgs/cetrolab/planos",{method:id?"PATCH":"POST",body:b}),
     salvarSite:(b)=>api("/site",{method:"PATCH",body:b}),
@@ -21366,6 +21368,7 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
           resumo={`Logo, tamanho da logo (${d.logo_tamanho||100}%) e cor de destaque`}>
           <IdentidadeConfig acoes={acoes} isMobile={isMobile}/>
           <TamanhoDaLogo d={d} acoes={acoes} aoAtualizar={setD}/>
+          <CapaDoSite d={d} acoes={acoes} aoAtualizar={setD}/>
         </GavetaSite>
         <GavetaSite titulo="Conteúdo do site" isMobile={isMobile} aberta={aberta==="conteudo"} onAlternar={()=>alternar("conteudo")}
           resumo={resumoConteudo?`${resumoConteudo} · usado no Institucional e no Prime`:"Sobre nós, redes, equipe e depoimentos"}>
@@ -23716,7 +23719,7 @@ function PonteZapierMake({acoes,isMobile}){
 function TamanhoDaLogo({d,acoes,aoAtualizar}){
   const [salvando,setSalvando]=useState(0); const [erro,setErro]=useState(""); const [ok,setOk]=useState(false);
   const atual=d.logo_tamanho||100;
-  const NOMES={80:"Menor",100:"Padrão",130:"Maior",160:"Grande",200:"Muito grande",250:"Máxima"};
+  const NOMES={80:"Menor",100:"Padrão",130:"Maior",160:"Grande",200:"Muito grande",250:"Enorme",300:"Gigante",350:"Máxima"};
   async function escolher(n){
     if(n===atual||salvando) return;
     setSalvando(n); setErro(""); setOk(false);
@@ -23725,12 +23728,42 @@ function TamanhoDaLogo({d,acoes,aoAtualizar}){
   }
   return <div style={{marginTop:18,paddingTop:16,borderTop:`1px solid ${C.line}`}}>
     <div style={{fontWeight:700,fontSize:14,color:C.ink,marginBottom:4}}>Tamanho da logo no site {ok&&<span style={{color:C.green,fontWeight:600,fontSize:12.5}}>✓ salvo</span>}</div>
-    <div style={{fontSize:12.5,color:C.sub,marginBottom:10}}>Vale no topo e no rodapé, em todos os modelos. No celular o aumento para em 130%.</div>
+    <div style={{fontSize:12.5,color:C.sub,marginBottom:10}}>Vale no topo e no rodapé, em todos os modelos. No celular o aumento para em 170%.</div>
     <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
-      {(d.tamanhos_logo||[80,100,130,160,200,250]).map(n=>{const on=n===atual;
+      {(d.tamanhos_logo||[80,100,130,160,200,250,300,350]).map(n=>{const on=n===atual;
         return <button key={n} onClick={()=>escolher(n)} disabled={!!salvando}
           style={{border:`1px solid ${on?C.green:C.line}`,background:on?C.greenSoft:"#fff",color:on?C.greenDeep:C.ink,borderRadius:10,padding:"9px 14px",fontSize:13,fontWeight:on?700:500,cursor:salvando?"default":"pointer",minHeight:38}}>
           {salvando===n?"Salvando…":`${NOMES[n]||n+"%"} · ${n}%`}</button>;})}
+    </div>
+    {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:8}}>{erro}</div>}
+  </div>;
+}
+
+/* A foto de fundo da capa do site (modelo Prime): sem ela, vale a foto do
+   imóvel mais recente. Salva ao escolher; o servidor reduz para 2400 px. */
+function CapaDoSite({d,acoes,aoAtualizar}){
+  const [andando,setAndando]=useState(false); const [erro,setErro]=useState("");
+  async function escolher(arq){
+    if(!arq) return;
+    if(!/^image\/(png|jpeg|webp)$/.test(arq.type)) return setErro("Use uma foto PNG, JPG ou WEBP.");
+    if(arq.size>15*1024*1024) return setErro("Foto muito grande. O limite é 15 MB.");
+    setErro(""); setAndando(true);
+    try{
+      const base64=await new Promise((ok,falha)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=()=>falha(new Error("Não consegui ler o arquivo."));r.readAsDataURL(arq);});
+      aoAtualizar(await acoes.capaDoSite(arq.type,base64));
+    }catch(e){ setErro(e.message); }finally{ setAndando(false); }
+  }
+  async function tirar(){ setErro(""); setAndando(true); try{ aoAtualizar(await acoes.tirarCapaDoSite()); }catch(e){ setErro(e.message); }finally{ setAndando(false); } }
+  return <div style={{marginTop:18,paddingTop:16,borderTop:`1px solid ${C.line}`}}>
+    <div style={{fontWeight:700,fontSize:14,color:C.ink,marginBottom:4}}>Foto de fundo da capa (modelo Prime)</div>
+    <div style={{fontSize:12.5,color:C.sub,marginBottom:10}}>Sem foto escolhida, a capa usa a foto do imóvel mais recente. Ideal: deitada, 1920 × 1080 px ou maior, com o principal no centro.</div>
+    <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+      <div style={{width:220,aspectRatio:"16/9",borderRadius:10,overflow:"hidden",background:C.surface,display:"flex",alignItems:"center",justifyContent:"center",color:C.faint,fontSize:12}}>
+        {d.capa_url?<img src={d.capa_url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:"Foto do imóvel mais recente"}</div>
+      <label style={{border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 14px",fontSize:13,fontWeight:600,color:C.ink,cursor:andando?"default":"pointer",background:"#fff"}}>
+        {andando?"Enviando…":d.capa_url?"Trocar a foto":"Escolher foto"}
+        <input type="file" accept="image/png,image/jpeg,image/webp" disabled={andando} style={{display:"none"}} onChange={e=>{escolher(e.target.files[0]);e.target.value="";}}/></label>
+      {d.capa_url&&<button onClick={tirar} disabled={andando} style={{border:"none",background:"none",fontSize:13,color:C.sub,cursor:"pointer"}}>Tirar</button>}
     </div>
     {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:8}}>{erro}</div>}
   </div>;
