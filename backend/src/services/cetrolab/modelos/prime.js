@@ -427,11 +427,10 @@ video{width:100%;border-radius:18px;background:#000}
 .gaveta a.g.fav-link.tem{display:block}
 @media (max-width:760px){.grade.em-lista .card{flex-direction:column}.grade.em-lista .card .foto{flex-basis:auto;aspect-ratio:4/3;min-height:0}}
 
-/* ===== Visual do site da Chiabai (09/12/2026): fundo escuro, título em caixa
-   alta centralizado, busca escura com o botão na cor da marca, menu lateral,
-   atalhos com letra cursiva e títulos de seção centralizados. ===== */
-body{background:#262626;color:#F2F2F2;font-family:'Lato',system-ui,sans-serif}
-.serif{font-family:'Lato',system-ui,sans-serif;font-weight:700;letter-spacing:0}
+/* ===== Primeira dobra e atalhos no visual do site da Chiabai (09/12/2026).
+   Pedido do Ali: o visual escuro vale SÓ no topo, na capa com a busca, no menu
+   lateral e nos atalhos. Os imóveis, as seções e o rodapé ficam no desenho
+   claro do Prime, que era o "harmônico". ===== */
 .topo,.topo.solido,.topo.claro{color:#fff}
 .topo.solido,.topo.claro{background:rgba(24,24,24,.94);box-shadow:none}
 .topo.solido .marca .clara,.topo.claro .marca .clara{display:block}
@@ -440,10 +439,10 @@ body{background:#262626;color:#F2F2F2;font-family:'Lato',system-ui,sans-serif}
 .nav{display:none}
 .ico-btn{display:inline-flex;background:transparent;width:48px}
 .ico-btn svg{width:28px;height:28px}
-.zap{background:transparent;padding:0 6px;font-weight:700;font-size:14.5px;gap:10px}
+.zap{background:transparent;padding:0 6px;font-weight:700;font-size:14.5px;gap:10px;font-family:'Lato',system-ui,sans-serif}
 .zap svg{width:18px;height:18px}
 .gaveta .fundo{background:rgba(0,0,0,.35)}
-.gaveta .folha{background:rgba(28,28,28,.97);color:#fff;width:min(300px,86vw);padding-top:calc(16px + var(--previa,0px))}
+.gaveta .folha{background:rgba(28,28,28,.97);color:#fff;width:min(300px,86vw);padding-top:calc(16px + var(--previa,0px));font-family:'Lato',system-ui,sans-serif}
 .gaveta .fechar{background:transparent;color:#fff}
 .gaveta a.g,.gaveta summary.g{display:block;text-decoration:none;padding:12px 14px;border-radius:8px;font-weight:700;font-size:14px;letter-spacing:.6px;text-transform:uppercase;cursor:pointer;list-style:none;color:#fff}
 .gaveta summary.g::-webkit-details-marker{display:none}
@@ -453,79 +452,59 @@ body{background:#262626;color:#F2F2F2;font-family:'Lato',system-ui,sans-serif}
 .gaveta a.gs:hover{color:#fff}
 .gaveta a.gs.fav-link{display:none}.gaveta a.gs.fav-link.tem{display:block}
 .gaveta .grupo{color:#fff;font-size:11.5px;padding:10px 14px 2px 20px}
-.capa{min-height:min(78vh,640px);align-items:center;background:#1B1B1B}
+.capa{min-height:min(78vh,640px);align-items:center;background:#1B1B1B;font-family:'Lato',system-ui,sans-serif}
 .capa::after{background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,.25) 50%,rgba(0,0,0,.5) 100%)}
 .capa .wrap{text-align:center;padding-top:110px;padding-bottom:40px;max-width:980px}
-.capa h1{font-family:'Lato',sans-serif;font-weight:900;text-transform:uppercase;font-size:clamp(24px,3.4vw,40px);line-height:1.15;margin:0 auto 6px;max-width:none;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.capa h1{font-family:'Lato',sans-serif;font-weight:900;text-transform:uppercase;font-size:clamp(24px,3.4vw,40px);line-height:1.15;margin:0 auto 6px;max-width:none;text-shadow:0 2px 14px rgba(0,0,0,.45);letter-spacing:0}
 .capa p.sub2{font-size:clamp(13px,1.2vw,15px);margin:0 auto 22px;max-width:none;text-shadow:0 1px 8px rgba(0,0,0,.5)}
-.busca{background:rgba(22,22,22,.86);color:#fff;border-radius:6px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.35);gap:8px;align-items:stretch;text-align:left}
-select,input{background-color:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:6px;min-height:40px;font-size:14px;padding:0 12px}
-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");background-size:18px;padding-right:32px}
-select option{color:#16181B;background:#fff}
-input::placeholder{color:#D6D6D6}
-select:focus,input:focus{border-color:#fff;background-color:rgba(255,255,255,.06)}
-.campo{gap:0}
-.btn{border-radius:6px;min-height:46px;font-size:15px}
-.btn-buscar{min-height:auto;padding:0 22px;font-weight:700}
-.porcod{background:rgba(255,255,255,.18);border-radius:999px;padding:3px 3px 3px 14px;backdrop-filter:blur(6px)}
-.porcod input{border:0;min-height:34px;width:130px;font-size:13px}
-.porcod button{min-height:34px;border-radius:999px;background:rgba(255,255,255,.9);color:#16181B;padding:0 12px;font-size:13px}
-.linha-cod{justify-content:center;margin-top:18px}
-.linha-cod .porcod{background:rgba(255,255,255,.18)}
+.capa .busca,dialog.folha-busca .busca{background:rgba(22,22,22,.86);color:#fff;border-radius:6px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.35);gap:8px;align-items:stretch;text-align:left}
+:is(.capa,dialog.folha-busca) :is(select,input){background-color:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:6px;min-height:40px;font-size:14px;padding:0 12px}
+:is(.capa,dialog.folha-busca) select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");background-size:18px;padding-right:32px}
+:is(.capa,dialog.folha-busca) select option{color:#16181B;background:#fff}
+:is(.capa,dialog.folha-busca) input::placeholder{color:#D6D6D6}
+:is(.capa,dialog.folha-busca) :is(select,input):focus{border-color:#fff;background-color:rgba(255,255,255,.06)}
+.capa .campo{gap:0}
+.capa .btn,dialog.folha-busca .btn{border-radius:6px;min-height:46px;font-size:15px}
+.capa .btn-buscar{min-height:auto;padding:0 22px;font-weight:700}
+.capa .porcod{background:rgba(255,255,255,.18);border-radius:999px;padding:3px 3px 3px 14px;backdrop-filter:blur(6px)}
+.capa .porcod input{border:0;min-height:34px;width:130px;font-size:13px}
+.capa .porcod button{min-height:34px;border-radius:999px;background:rgba(255,255,255,.9);color:#16181B;padding:0 12px;font-size:13px}
+.capa .linha-cod{justify-content:center;margin-top:18px}
+dialog.folha-busca{background:#222;color:#fff}
+dialog.folha-busca .busca{background:transparent;box-shadow:none}
+dialog.folha-busca .fechar{background:#333;color:#fff}
 @media (min-width:761px){
-  .busca.recolhe{grid-template-columns:repeat(3,minmax(0,1fr)) auto auto}
-  .busca.recolhe .btn-buscar{grid-row:span 2;grid-column:5}
-  .busca.recolhe .mais{min-height:40px;border-radius:999px;background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);font-size:13px;padding:0 14px;grid-column:4;grid-row:1}
-  .busca.recolhe.aberta .extras{grid-column:1/5;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .capa .busca.recolhe{grid-template-columns:repeat(3,minmax(0,1fr)) auto auto}
+  .capa .busca.recolhe .btn-buscar{grid-row:span 2;grid-column:5}
+  .capa .busca.recolhe .mais{min-height:40px;border-radius:999px;background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);font-size:13px;padding:0 14px;grid-column:4;grid-row:1}
+  .capa .busca.recolhe.aberta .extras{grid-column:1/5;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  /* Busca maior (09/12/2026). */
+  .capa .wrap{max-width:1180px}
+  .capa .busca{padding:18px;gap:12px}
+  .capa .busca :is(select,input){min-height:54px;font-size:15.5px;padding-left:16px}
+  .capa .busca.recolhe .mais{min-height:54px;font-size:14px;padding:0 20px}
+  .capa .busca .btn-buscar{font-size:16px;padding:0 34px}
+  .capa .linha-cod .porcod input{min-height:40px;width:170px;font-size:14px}
+  .capa .linha-cod .porcod button{min-height:40px;font-size:14px;padding:0 16px}
 }
-.atalhos{gap:18px;padding-top:42px}
-.atalho{min-height:170px;border-radius:2px;align-items:center;justify-content:center;text-align:center}
+/* Os atalhos: letra cursiva por cima da foto ou a arte pronta da imobiliária,
+   sempre no formato 3:2 da arte deles. */
+.atalhos{gap:16px;padding-top:42px;align-items:start}
+.atalho,.atalho-box .atalho{min-height:0;aspect-ratio:323/213;flex:none;border-radius:4px;align-items:center;justify-content:center;text-align:center}
 .atalho::after{background:rgba(0,0,0,.18)}
 .atalho div{padding:12px}
-.atalho b{font-family:'Allura',cursive;font-weight:400;font-size:clamp(30px,2.8vw,40px);line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.55)}
-.atalho span{display:block;font-family:'Allura',cursive;font-size:20px;opacity:1;text-shadow:0 2px 8px rgba(0,0,0,.6)}
-.atalho-box .opcoes a{background:#1E1E1E;color:#fff;box-shadow:none;border-radius:4px}
-.atalho-box .opcoes a span{color:#9A9A9A}
-@media (hover:hover) and (min-width:761px){
-  .atalho-box .opcoes{left:0;right:auto;top:100%;background:#1E1E1E;border-radius:4px;padding:6px;min-width:190px}
-  .atalho-box .opcoes a:hover{background:rgba(255,255,255,.08);color:#fff}
+.atalho b{font-family:'Allura',cursive;font-weight:400;font-size:clamp(30px,2.8vw,44px);line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.atalho span{display:block;font-family:'Allura',cursive;font-size:22px;opacity:1;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.atalho.com-arte{background:#1E1E1E}
+.atalho.com-arte::after{display:none}
+.atalho.com-arte img{object-fit:cover}
+/* "Ver as N fotos" no canto da foto, na página do imóvel. */
+.mosaico .todas{position:absolute;right:16px;bottom:16px}
+/* Menos respiro nas laterais e 4 imóveis por linha (09/12/2026). */
+@media (min-width:1181px){
+  .wrap{max-width:1560px;padding:0 32px}
+  .trilho>*{flex:0 0 calc((100% - 54px)/4)}
 }
-.secao-topo{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;margin-bottom:26px}
-.secao-topo h2{font-family:'Lato',sans-serif;font-weight:700;font-size:clamp(20px,2vw,26px);margin:0}
-.pilulas{display:flex;gap:6px}
-.pilulas span,.pilulas a{font-size:13px;text-decoration:none;padding:6px 14px;border-radius:999px;color:#fff}
-.pilulas .on{box-shadow:inset 0 0 0 1px #fff}
-.pilulas a:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
-.mover{background:#1E1E1E;color:#fff;box-shadow:none}
-.card{background:#333;color:#fff;border-radius:6px;box-shadow:none}
-.card:hover{box-shadow:0 18px 36px rgba(0,0,0,.4)}
-.card .foto{background:#3F3F3F}
-.card .selo{background:rgba(30,30,30,.82);color:#fff;font-weight:700;border-radius:999px}
-.card .fav{background:transparent;color:#fff}
-.card .lugar,.card .tipo-card,.card .cod{color:#BDBDBD}
-.feat{color:#DADADA}.feat svg{color:#9A9A9A}
-.card .rodape-card{border-top-color:rgba(255,255,255,.1)}
-.card .preco small{color:#BDBDBD}
-.servicos{background:#1E1E1E;border-radius:6px}
-.servicos::before{display:none}
-.serv{border-radius:6px}
-.sobre .texto,.numeros div,.depo,.pessoa,.regiao,.vazio,.texto-pagina,.bloco,.specs div,.lateral{background:#333;color:#EDEDED;box-shadow:none;border-radius:6px}
-.depo p,.sobre .texto,.texto-pagina,.bloco .texto{color:#DADADA}
-.numeros span,.pessoa span,.regiao a span,.specs span,.lateral .rot,.lateral .cod,.lateral .preco small,.custos{color:#BDBDBD}
-.regiao a{color:#E5E5E5;border-top-color:rgba(255,255,255,.1)}
-.etiq span{background:#333;box-shadow:none}
-.corpo .onde,.volta,.lista-topo span{color:#C9C9C9}
-.btn-claro{background:#333;color:#fff}.btn-linha{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
-.lista-capa{padding-top:100px}
-.lista-capa .busca{box-shadow:none}
-.lista-barra select{background-color:#333;box-shadow:none}
-.vista-btn{background:#333;box-shadow:none}
-.vista-btn button{color:#BDBDBD}.vista-btn button[aria-pressed="true"]{background:#fff;color:#16181B}
-.mosaico .todas{position:absolute;right:16px;bottom:16px;background:#1E1E1E;color:#fff}
-.rodape{background:#1A1A1A;margin-top:70px}
-dialog.folha-busca{background:#222;color:#fff}
-dialog.folha-busca .busca{background:transparent}
-dialog.folha-busca .fechar{background:#333;color:#fff}
 @media (max-width:760px){
   .zap span{display:inline}
   .zap{width:auto;padding:0 4px;font-size:13px}
@@ -534,47 +513,9 @@ dialog.folha-busca .fechar{background:#333;color:#fff}
   .abrir-busca{background:rgba(22,22,22,.86);color:#fff;border-radius:6px;min-height:54px;box-shadow:none;border:1px solid rgba(255,255,255,.3)}
   .abrir-busca span{color:#D6D6D6}
   .abrir-busca i{width:auto;padding:0 12px;border-radius:4px;font-style:normal;font-weight:700;font-size:13px}
-  .atalho{min-height:120px}
-  .atalho b{font-size:28px}.atalho span{font-size:17px}
-  .barra-cel{background:#1E1E1E}
-  .barra-cel .preco small{color:#BDBDBD}
-}
-/* Busca maior e fotos mais visíveis (09/12/2026, pedido do Ali: no site de
-   referência a caixa de busca e as fotos são maiores). */
-@media (min-width:761px){
-  .capa .wrap{max-width:1180px}
-  .busca{padding:18px;gap:12px}
-  .busca select,.busca input{min-height:54px;font-size:15.5px;padding-left:16px}
-  .busca.recolhe .mais{min-height:54px;font-size:14px;padding:0 20px}
-  .busca .btn-buscar{font-size:16px;padding:0 34px}
-  .linha-cod .porcod input{min-height:40px;width:170px;font-size:14px}
-  .linha-cod .porcod button{min-height:40px;font-size:14px;padding:0 16px}
-  .atalhos{gap:16px;padding-top:48px}
-  .atalho{min-height:280px}
-  .atalho b{font-size:clamp(36px,3.2vw,48px)}
-  .atalho span{font-size:24px}
-}
-/* Menos respiro nas laterais e 4 imóveis por linha, como no site da Chiabai
-   (09/12/2026). */
-@media (min-width:1181px){
-  .wrap{max-width:1560px;padding:0 32px}
-  .trilho>*{flex:0 0 calc((100% - 54px)/4)}
-}
-@media (min-width:761px) and (max-width:1180px){
-  .atalho{min-height:240px}
-}
-@media (max-width:760px){
   .atalhos{grid-template-columns:1fr}
-  .atalho{min-height:190px}
-  .trilho>*{flex-basis:90%}
+  .atalho b{font-size:34px}.atalho span{font-size:19px}
 }
-/* Atalho com a arte da imobiliária: a imagem inteira, sem corte nem texto
-   por cima (o texto já vem desenhado nela). */
-.atalhos{align-items:start}
-.atalho,.atalho-box .atalho{min-height:0;aspect-ratio:323/213;flex:none}
-.atalho.com-arte{border-radius:4px;background:#1E1E1E}
-.atalho.com-arte::after{display:none}
-.atalho.com-arte img{object-fit:cover}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 `;
 
@@ -638,7 +579,7 @@ function cartao(ctx, i) {
   const feat = caracteristicas(i, true).map(([ic, v, r]) => `<span>${ICO[ic]}${esc(v)}${r ? " " + esc(r) : ""}</span>`).join("");
   return `<a class="card" href="${esc(comPrevia(ctx, hrefImovel(ctx, i)))}">
   <div class="foto">${fotosDoCartao(i)}
-    <span class="selo">CÓD ${esc(i.codigo)}</span>
+    <span class="selo">${i.finalidade === "aluguel" ? "ALUGUEL" : i.empreendimento ? "LANÇAMENTO" : "VENDA"}</span>
     <button class="fav" type="button" data-id="${esc(i.id)}" aria-pressed="false" aria-label="Guardar nos favoritos">${IC.coracao}</button>
     ${i.fotos.length > 1 ? `<span class="cnt">${IC.fotos}${i.fotos.length}</span>` : ""}</div>
   <div class="txt">
@@ -654,7 +595,7 @@ function carrossel(itens, html, extra = "") {
   return `<div class="carrossel"><div class="trilho ${extra}">${itens.map(html).join("")}</div>
     ${itens.length > 1 ? `<button class="mover ant" type="button" aria-label="Anterior">${ICO.voltar}</button><button class="mover prox" type="button" aria-label="Próximo">${ICO.seta}</button>` : ""}</div>`;
 }
-const secaoTopo = (rot, titulo, href, id) => `<div class="secao-topo"${id ? ` id="${id}"` : ""}><h2>${esc(titulo)}</h2>${href ? `<div class="pilulas"><span class="on">Destaques</span><a href="${esc(href)}">Veja mais</a></div>` : ""}</div>`;
+const secaoTopo = (rot, titulo, href, id) => `<div class="secao-topo"${id ? ` id="${id}"` : ""}><div>${rot ? `<div class="rot">${esc(rot)}</div>` : ""}<h2 class="serif">${esc(titulo)}</h2></div>${href ? `<a class="vertodos" href="${esc(href)}">Ver todos ${ICO.seta}</a>` : ""}</div>`;
 
 /* A casca de toda página: topo, gaveta, rodapé, WhatsApp flutuante. */
 function moldura(ctx, { titulo, descricao, url, imagem, corpo, pixelExtra = "", indexar = true, classeBody = "", dados = null, conteudo, topoClaro = false, extraFim = "", tipos = [] }) {
@@ -694,10 +635,10 @@ ${indexar && !ctx.previa && !ctx.demo ? "" : '<meta name="robots" content="noind
 <meta property="og:type" content="website"><meta property="og:site_name" content="${esc(org.name)}">
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}">
 <meta property="og:url" content="${esc(url)}">${imagem ? `<meta property="og:image" content="${esc(imagem)}"><meta name="twitter:card" content="summary_large_image">` : ""}
-<meta name="theme-color" content="#262626">
+<meta name="theme-color" content="#16181B">
 ${logo ? `<link rel="icon" href="${esc(logo)}">` : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Allura&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Lato:wght@400;700;900&family=Allura&display=swap" rel="stylesheet">
 <style>:root{--marca:${esc(marca.cor)}}${CSS}</style>
 ${pixel(cfg, pixelExtra)}${jsonLd(dados)}
 </head><body class="${classeBody}" data-conta="${esc(org.id)}">${gtmBody(cfg)}
