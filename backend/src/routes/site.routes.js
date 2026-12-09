@@ -15,7 +15,8 @@ import { MODELOS, desenhar, desenharModelo, escolherModelo, modeloEfetivo, podeU
 import { contextoDaPrevia } from "../services/cetrolab/demonstracao.js";
 import { planoParaClientes } from "../services/cetrolab/planos.js";
 import { situacaoDoRecurso } from "../services/recursos.js";
-import { conteudoDoSite, salvarConteudo } from "../services/cetrolab/conteudo.js";
+import { conteudoDoSite, salvarConteudo, ATALHOS_ARTE, arteDoAtalho, gravarArteDoAtalho } from "../services/cetrolab/conteudo.js";
+import { salvar as salvarArquivo, apagar as apagarArquivo } from "../services/storage.js";
 
 const baseDe = (req) => (process.env.APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
 
@@ -185,6 +186,33 @@ gestao.patch("/conteudo", (req, res) => {
   const r = salvarConteudo(req.user.org_id, req.body || {});
   if (r.erro) return res.status(400).json({ error: r.erro });
   res.json(r.conteudo);
+});
+
+/* A arte de cada atalho do modelo Prime: PNG, JPG ou WEBP de até 3 MB. A
+   anterior sai do armazenamento na troca (senão vira arquivo pago sem uso). */
+gestao.post("/conteudo/atalho/:k", async (req, res) => {
+  const k = req.params.k;
+  if (!ATALHOS_ARTE[k]) return res.status(404).json({ error: "Atalho desconhecido." });
+  const { mime, base64 } = req.body || {};
+  if (!["image/png", "image/jpeg", "image/webp"].includes(mime) || !base64) return res.status(400).json({ error: "Use uma imagem PNG, JPG ou WEBP." });
+  const buffer = Buffer.from(String(base64).replace(/^data:[^;]+;base64,/, ""), "base64");
+  if (buffer.length > 3 * 1024 * 1024) return res.status(413).json({ error: "Imagem muito grande. O limite é 3 MB." });
+  try {
+    const antes = arteDoAtalho(req.user.org_id, k);
+    const { url, chave } = await salvarArquivo({ buffer, mime, prefixo: `site/${req.user.org_id}/atalhos` });
+    if (antes?.chave) apagarArquivo(antes.chave).catch(() => {});
+    res.json(gravarArteDoAtalho(req.user.org_id, k, { url, chave }));
+  } catch (e) {
+    console.error("[site] arte do atalho:", e.message);
+    res.status(500).json({ error: "Não consegui guardar a imagem. Tente de novo." });
+  }
+});
+gestao.delete("/conteudo/atalho/:k", (req, res) => {
+  const k = req.params.k;
+  if (!ATALHOS_ARTE[k]) return res.status(404).json({ error: "Atalho desconhecido." });
+  const antes = arteDoAtalho(req.user.org_id, k);
+  if (antes?.chave) apagarArquivo(antes.chave).catch(() => {});
+  res.json(gravarArteDoAtalho(req.user.org_id, k, null));
 });
 
 // "Conferir agora": em que passo o domínio próprio está.

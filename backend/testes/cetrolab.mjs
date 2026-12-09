@@ -278,6 +278,19 @@ try {
   pr = await pagina("/imoveis/rota-imoveis");
   assert.ok(!pr.html.includes(".marca img{zoom"), "voltar ao padrão tira o ajuste");
 
+  caso("Imagens dos atalhos do Prime: a arte entra no lugar da foto, sem texto por cima, e sai");
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  assert.equal((await gestor.send("POST", "/site/conteudo/atalho/xyz", { mime: "image/png", base64: png })).status, 404);
+  assert.equal((await gestor.send("POST", "/site/conteudo/atalho/mar", { mime: "text/html", base64: png })).status, 400);
+  r = await gestor.send("POST", "/site/conteudo/atalho/mar", { mime: "image/png", base64: png });
+  assert.equal(r.status, 200); assert.ok(r.body.atalhos.mar, "a arte fica guardada");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime");
+  assert.ok(pr.html.includes('class="atalho com-arte"') && pr.html.includes(r.body.atalhos.mar), "o atalho usa a arte");
+  r = await gestor.send("DELETE", "/site/conteudo/atalho/mar");
+  assert.ok(!r.body.atalhos.mar);
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime");
+  assert.ok(!pr.html.includes('class="atalho com-arte"'), "tirar volta para a foto do catálogo");
+
   console.log("\nTudo certo ✅");
 } catch (e) {
   console.error("\nFALHOU:", e.message);

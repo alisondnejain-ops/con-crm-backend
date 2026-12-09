@@ -2577,7 +2577,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS cetrolab_conteudo (
    site da Chiabai): CRECI, endereço da unidade, telefones e o texto da política. */
 {
   const cols = new Set(db.prepare("PRAGMA table_info(cetrolab_conteudo)").all().map(c => c.name));
-  for (const c of ["creci", "endereco", "telefones", "privacidade"]) if (!cols.has(c)) db.exec(`ALTER TABLE cetrolab_conteudo ADD COLUMN ${c} TEXT`);
+  for (const c of ["creci", "endereco", "telefones", "privacidade", "atalhos"]) if (!cols.has(c)) db.exec(`ALTER TABLE cetrolab_conteudo ADD COLUMN ${c} TEXT`);
 }
 
 /* SEGURANÇA DE 14/10/2026 (pedido do Ali, depois da análise de vulnerabilidades).
