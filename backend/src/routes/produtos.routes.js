@@ -1,7 +1,8 @@
 import express, { Router } from "express";
 import { randomUUID } from "crypto";
 import db from "../db.js";
-import { authRequired, roles, supervisiona } from "../auth.js";
+import { authRequired, roles, supervisiona, ehDiretoria } from "../auth.js";
+import { tabelaLibera, alcanceDe } from "../services/acesso.js";
 import { salvar, apagar, chaveDaUrl, bytesParaBaixar, ehDocumento, tipoPermitido, ehVideo, limiteBytes, modoArmazenamento, LIMITE_VIDEO_MB, limiteVideoBinario } from "../services/storage.js";
 import { garantirH264 } from "../services/video.js";
 import { pendencias } from "../services/portais.js";
@@ -95,6 +96,21 @@ const midiasDe = (id) => db.prepare(`SELECT id,tipo,url,ordem,variantes,avisos,n
 /* Nome e telefone do proprietário são da captação: veem a gestão, quem
    cadastrou e quem captou. O resto da equipe vê o imóvel sem eles — antes o
    nome ia na resposta para todos e só a tela escondia. */
+/* DESTACAR NO SITE (09/12/2026, pedido do Ali): a diretoria (e o master)
+   sempre; os outros só com a liberação da diretoria em Equipe → Permissões →
+   Imóveis → "Destacar imóvel no site". Liberado, o gerente destaca o que ele
+   e a equipe dele captaram; o corretor, o que ele captou; o resto da gestão
+   (sem gerência), qualquer imóvel. */
+const liberadoDestacar = (user) => !!user && (ehDiretoria(user) || tabelaLibera(user, "imoveis.destacar", "editar"));
+function podeDestacar(user, p) {
+  if (!user) return false;
+  if (ehDiretoria(user)) return true;
+  if (!tabelaLibera(user, "imoveis.destacar", "editar")) return false;
+  const a = alcanceDe(user);
+  if (a.gerente) return !!p.captador_id && (p.captador_id === user.id || (a.ids && a.ids.has(p.captador_id)));
+  if (user.role === "corretor") return p.captador_id === user.id;
+  return true;
+}
 const veDono = (user, p) => !user || supervisiona(user) || p.created_by === user.id || p.captador_id === user.id;
 function comValores(p, user) {
   if (!p) return p;
@@ -113,6 +129,7 @@ function comValores(p, user) {
     modalidade: p.modalidade || null,
     publicar_portais: !!p.publicar_portais,
     publicar_site: p.publicar_site !== 0,
+    destaque_site: !!p.destaque_site, pode_destacar: podeDestacar(user, p),
     midias,
     // A foto que o tratamento acha claramente melhor que a capa atual — só sugestão.
     capa_sugerida: sugestaoDeCapa(midias.filter(m => m.tipo === "foto")),
@@ -197,7 +214,7 @@ r.get("/opcoes", (req, res) => {
     .all(req.user.org_id).map(x => x.v);
   const padrao = db.prepare("SELECT comissao_corretor_pct c FROM orgs WHERE id=?").get(req.user.org_id)?.c ?? null;
   res.json({ cidades: lista("cidade"), bairros: lista("bairro"), comissao_corretor_padrao: padrao, armazenamento: modoArmazenamento(),
-    categorias: CATEGORIAS, estagios: ESTAGIOS, moedas: MOEDAS, captadores: captadoresDoCatalogo(req.user), sem_captador: semCaptador(req.user) });
+    categorias: CATEGORIAS, estagios: ESTAGIOS, pode_destacar: liberadoDestacar(req.user), moedas: MOEDAS, captadores: captadoresDoCatalogo(req.user), sem_captador: semCaptador(req.user) });
 });
 
 /* Quem captou os imóveis do catálogo, para o filtro "Captador". Com conta na
@@ -274,6 +291,10 @@ function gravarCamposPortal(id, b, user, anterior = 0) {
   // com a linha antiga misturada, e nulo ali não é escolha de ninguém).
   if (supervisiona(user) && b.publicar_site !== undefined)
     db.prepare("UPDATE produtos SET publicar_site = ? WHERE id = ?").run(b.publicar_site === false || b.publicar_site === 0 ? 0 : null, id);
+  if (b.destaque_site !== undefined) {
+    const p = db.prepare("SELECT id, captador_id FROM produtos WHERE id = ?").get(id);
+    if (p && podeDestacar(user, p)) db.prepare("UPDATE produtos SET destaque_site = ? WHERE id = ?").run(b.destaque_site ? 1 : null, id);
+  }
   // Venda e locação: só imóvel de venda tem um "também aluga".
   if (b.valor_aluguel !== undefined || b.finalidade === "aluguel") {
     const va = b.finalidade === "aluguel" ? null : numero(b.valor_aluguel);
@@ -417,7 +438,7 @@ r.post("/", (req, res) => {
   gravarCamposPortal(id, b, req.user);
   gravarCamposCetro(id, b);
   gravarCamposFicha(id, b);
-  res.json(comValores(db.prepare("SELECT * FROM produtos WHERE id=?").get(id)));
+  res.json(comValores(db.prepare("SELECT * FROM produtos WHERE id=?").get(id), req.user));
 });
 
 // Situações terminais: o negócio fechou, de um jeito ou de outro — não
@@ -468,7 +489,7 @@ r.patch("/:id", (req, res) => {
   gravarCamposPortal(p.id, b, req.user, p.publicar_portais);
   gravarCamposCetro(p.id, b);
   gravarCamposFicha(p.id, b);
-  res.json(comValores(db.prepare("SELECT * FROM produtos WHERE id=?").get(p.id)));
+  res.json(comValores(db.prepare("SELECT * FROM produtos WHERE id=?").get(p.id), req.user));
 });
 
 /* O corretor fecha o negócio do imóvel que ELE captou (12/10/2026, pedido do

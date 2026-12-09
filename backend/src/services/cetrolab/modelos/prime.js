@@ -523,7 +523,7 @@ html{scroll-padding-top:calc(var(--topo,76px) + 8px)}
   .zap span{display:inline}
   .zap{width:auto;padding:0 4px;font-size:13px}
   .marca img{height:40px}
-  .capa{min-height:72vh;min-height:72svh}
+  .capa{min-height:64vh;min-height:64svh}
   .abrir-busca{background:rgba(22,22,22,.86);color:#fff;border-radius:6px;min-height:54px;box-shadow:none;border:1px solid rgba(255,255,255,.3)}
   .abrir-busca span{color:#D6D6D6}
   .abrir-busca i{width:auto;padding:0 12px;border-radius:4px;font-style:normal;font-weight:700;font-size:13px}
@@ -771,7 +771,10 @@ export function paginaPortal(ctx, query) {
   const todos = F.catalogo(org.id, F.filtrosDe({}));
   const r = F.resumoDoCatalogo(org.id);
   const capaImovel = todos.itens.find(i => i.fotos[0]);
-  const venda = F.catalogo(org.id, F.filtrosDe({ finalidade: "venda" })).itens.filter(i => !i.empreendimento);
+  /* Destaques de venda: os marcados "Destacar no site"; sem nenhum marcado,
+     os de venda mais recentes, como sempre foi. */
+  const destacados = F.catalogo(org.id, F.filtrosDe({ finalidade: "venda", destaque: "1" })).itens;
+  const venda = destacados.length ? destacados : F.catalogo(org.id, F.filtrosDe({ finalidade: "venda" })).itens.filter(i => !i.empreendimento);
   const lanc = F.catalogo(org.id, F.filtrosDe({ lancamentos: "1" })).itens;
   const aluguel = F.catalogo(org.id, F.filtrosDe({ finalidade: "aluguel" })).itens;
   const familia = F.catalogo(org.id, F.filtrosDe({ quartos: "3" }));
@@ -818,7 +821,7 @@ export function paginaPortal(ctx, query) {
   const msg = (t) => `Olá! Vim pelo site da ${org.name} e ${t}`;
   const corpo = `
 <section class="capa" aria-label="Busque seu imóvel">
-  ${cfg.capa_url ? `<img src="${esc(cfg.capa_url)}" alt="" fetchpriority="high" decoding="async">` : capaImovel ? imgFoto(capaImovel.fotos[0], { alt: altDaFoto(capaImovel), sizes: "100vw", lazy: false }) : ""}
+  ${cfg.capa_url ? `<img src="${esc(cfg.capa_url)}" alt="" fetchpriority="high" decoding="async" style="object-position:${pecas.FOCOS_CAPA[cfg.capa_foco] || pecas.FOCOS_CAPA.cima}">` : capaImovel ? imgFoto(capaImovel.fotos[0], { alt: altDaFoto(capaImovel), sizes: "100vw", lazy: false }) : ""}
   <div class="wrap">
     <h1>${esc(cfg.frase || "Encontre o imóvel perfeito dos seus sonhos")}</h1>
     <p class="sub2">Invista em imóveis com confiança, segurança e a orientação da nossa equipe de corretores especializada</p>

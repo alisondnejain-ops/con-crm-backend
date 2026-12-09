@@ -1446,7 +1446,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS sites (
     // 09/12/2026: o tamanho da logo no site, em % do tamanho do modelo (nulo = 100).
     ["logo_tamanho", "INTEGER"],
     // 09/12/2026: a foto de fundo da capa do site (modelo Prime), escolhida pela imobiliária.
-    ["capa_url", "TEXT"], ["capa_chave", "TEXT"]])
+    ["capa_url", "TEXT"], ["capa_chave", "TEXT"],
+    // Para onde a capa recorta a foto: cima/meio/baixo (nulo = cima).
+    ["capa_foco", "TEXT"]])
     if (!cols.includes(c)) db.exec(`ALTER TABLE sites ADD COLUMN ${c} ${ddl}`);
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_sites_dominio ON sites(dominio) WHERE dominio IS NOT NULL");
   /* CETROLAB (12/10/2026): o modelo visual do site. Nulo = o Clássico, que é o
@@ -3167,6 +3169,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_acesso_alvo ON acesso_regras(org_id, alvo_
 {
   const p = db.prepare("PRAGMA table_info(produtos)").all().map(c => c.name);
   if (!p.includes("publicar_site")) db.exec("ALTER TABLE produtos ADD COLUMN publicar_site INTEGER");
+  // 09/12/2026: "Destacar no site" (vai para os destaques da página inicial).
+  if (!p.includes("destaque_site")) db.exec("ALTER TABLE produtos ADD COLUMN destaque_site INTEGER");
   if (!p.includes("titulo_portal")) db.exec("ALTER TABLE produtos ADD COLUMN titulo_portal TEXT");
   // Venda e locação no mesmo imóvel (27/11/2026): imóvel de VENDA com valor de
   // aluguel também é oferecido para alugar. Nulo = só venda, como sempre.

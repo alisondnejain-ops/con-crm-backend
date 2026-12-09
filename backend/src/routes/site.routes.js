@@ -134,7 +134,7 @@ function resposta(req) {
     org_nome: (db.prepare("SELECT name FROM orgs WHERE id = ?").get(req.user.org_id) || {}).name || "",
     gtm_id: c.gtm_id || "", seo_titulo: c.seo_titulo || "", seo_descricao: c.seo_descricao || "",
     nome_site: c.nome_site || "", google_verificacao: c.google_verificacao || "",
-    logo_tamanho: c.logo_tamanho || 100, tamanhos_logo: TAMANHOS_LOGO, capa_url: c.capa_url || null,
+    logo_tamanho: c.logo_tamanho || 100, tamanhos_logo: TAMANHOS_LOGO, capa_url: c.capa_url || null, capa_foco: c.capa_foco || "cima",
     // O endereço que se cadastra no Search Console (propriedade "Prefixo do
     // URL") e o mapa do site que se envia lá: o domínio próprio, quando ativo;
     // senão, o endereço do site no CETRO.

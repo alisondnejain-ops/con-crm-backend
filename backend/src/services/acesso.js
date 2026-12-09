@@ -61,6 +61,10 @@ export const FERRAMENTAS = [
     { id: "situacao", nome: "Aprovar e mudar situação", acoes: ["editar"] },
     { id: "documentos", nome: "Documentos do proprietário", acoes: ["consultar", "criar", "excluir"], herda: { criar: "editar" } },
     { id: "importar", nome: "Importar catálogo", acoes: ["criar"] },
+    /* Destacar no site (09/12/2026): ninguém além da diretoria tem por padrão —
+       nem a gestão. `herda` aponta para uma ação que não existe, para uma
+       tabela salva antes desta parte não ganhar o destaque pelo "Editar". */
+    { id: "destacar", nome: "Destacar imóvel no site", acoes: ["editar"], herda: { editar: "_nunca" } },
     { id: "portais", nome: "Portais", acoes: ["consultar", "editar"], herda: { consultar: "consultar", editar: "editar" }, de: "configuracoes" } ] },
   { id: "cetrolab", nome: "Cetrolab", acoes: ["consultar", "editar"] },
   { id: "plantao", nome: "Plantão", acoes: ["consultar", "criar", "editar", "excluir"], partes: [
@@ -377,7 +381,7 @@ export function padraoDoGerente() {
     [a, !FECHADO_AO_GERENTE(k) && !(k === "catracas.config" && a !== "consultar") && !(k === "catracas.excluir")
       // Escala do plantão desmarcada (05/12/2026, pedido do Ali): ele monta só a do time dele, pela regra do plantão.
       && !(k === "plantao.escala" && a !== "consultar")
-      && !(SO_VER_AO_GERENTE(k) && a !== "consultar")]))]));
+      && !(SO_VER_AO_GERENTE(k) && a !== "consultar") && k !== "imoveis.destacar"]))]));
   // Ferramentas sem partes (Painel, Relatórios, Cetrolab): abertas, como para a gestão.
   return agregar(out, Object.fromEntries(FERRAMENTAS.map(t => [t.id, Object.fromEntries(t.acoes.map(a => [a, true]))])));
 }
@@ -399,7 +403,7 @@ const PADRAO_PARTES = {
     "plantao.escala": ["consultar"] },
 };
 export function padraoFerramentas(role) {
-  if (role === "adm") return tudo();
+  if (role === "adm") { const t = tudo(); t["imoveis.destacar"] = { editar: false }; return t; }
   const o = PADRAO_PARTES[role === "sdr" ? "sdr" : "corretor"];
   const out = Object.fromEntries([...PARTES].map(([k, p]) => [k, Object.fromEntries(p.acoes.map(a => [a, (o[k] || []).includes(a)]))]));
   // Ferramentas sem partes e ações que nenhuma parte tem.

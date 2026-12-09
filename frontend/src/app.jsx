@@ -21656,6 +21656,12 @@ function FormularioProduto({produto,pessoas,equipeToda,acoes,isMobile,aoFechar,s
     lavabos:"",salas:"",area_total:"",andar:"",unidade_numero:"",ano_construcao:"",video_url:"",tour_url:"",
     chaves_local:"",proprietario_tel:"",exclusividade_ate:"",comissao_corretor_pct:"",
   }));
+  /* "Destacar no site" (09/12/2026): só aparece para a diretoria e para quem
+     ela liberou em Permissões; quem decide se ESTE imóvel pode é o servidor
+     (pode_destacar). Num imóvel novo, vale a liberação da pessoa. */
+  const [podeDestacarNovo,setPodeDestacarNovo]=useState(false);
+  useEffect(()=>{ if(!produto) acoes.produtoOpcoes().then(o=>setPodeDestacarNovo(!!o.pode_destacar)).catch(()=>{}); },[]);
+  const podeDestacar=produto?!!produto.pode_destacar:podeDestacarNovo;
   // O que falta para ir aos portais — vem do servidor, calculado pela MESMA
   // regra que monta o feed. Atualiza a cada salvamento.
   const [portal,setPortal]=useState(produto?produto.portal:null);
@@ -22097,6 +22103,10 @@ function FormularioProduto({produto,pessoas,equipeToda,acoes,isMobile,aoFechar,s
                 style={{flexShrink:0,border:`1px solid ${f.publicar_site!==false?C.green:C.line}`,background:f.publicar_site!==false?C.green:C.card,color:f.publicar_site!==false?"#fff":C.sub,borderRadius:999,padding:"8px 14px",fontSize:12.5,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:6}}>
                 {f.publicar_site!==false&&<Icon n="check" size={13}/>}{f.publicar_site!==false?"Publicar: sim":"Publicar: não"}</button>
             :<span style={{flexShrink:0,color:f.publicar_site!==false?C.greenDeep:C.faint,fontSize:11.5,fontWeight:600}}>{f.publicar_site!==false?"aparece no site":"fora do site"}</span>}
+          {podeDestacar&&<button type="button" onClick={()=>setF({...f,destaque_site:!f.destaque_site})} aria-pressed={!!f.destaque_site}
+              title="Vai para os destaques da página inicial do site"
+              style={{flexShrink:0,border:`1px solid ${f.destaque_site?C.gold:C.line}`,background:f.destaque_site?C.gold:C.card,color:f.destaque_site?"#fff":C.sub,borderRadius:999,padding:"8px 14px",fontSize:12.5,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:6}}>
+              {f.destaque_site&&<Icon n="check" size={13}/>}{f.destaque_site?"Em destaque":"Destacar"}</button>}
         </div>
         <SecaoPortalDoProduto f={f} setF={setF} portal={portal} supervisor={supervisor} salvo={!!id} isMobile={isMobile}/>
 
@@ -23754,17 +23764,25 @@ function CapaDoSite({d,acoes,aoAtualizar}){
     }catch(e){ setErro(e.message); }finally{ setAndando(false); }
   }
   async function tirar(){ setErro(""); setAndando(true); try{ aoAtualizar(await acoes.tirarCapaDoSite()); }catch(e){ setErro(e.message); }finally{ setAndando(false); } }
+  const foco=d.capa_foco||"cima"; const POS={cima:"50% 22%",meio:"50% 50%",baixo:"50% 80%"};
+  async function focar(k){ if(k===foco||andando) return; setErro(""); setAndando(true); try{ aoAtualizar(await acoes.salvarSite({capa_foco:k})); }catch(e){ setErro(e.message); }finally{ setAndando(false); } }
   return <div style={{marginTop:18,paddingTop:16,borderTop:`1px solid ${C.line}`}}>
     <div style={{fontWeight:700,fontSize:14,color:C.ink,marginBottom:4}}>Foto de fundo da capa (modelo Prime)</div>
     <div style={{fontSize:12.5,color:C.sub,marginBottom:10}}>Sem foto escolhida, a capa usa a foto do imóvel mais recente. Ideal: deitada, 1920 × 1080 px ou maior, com o principal no centro.</div>
     <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
       <div style={{width:220,aspectRatio:"16/9",borderRadius:10,overflow:"hidden",background:C.surface,display:"flex",alignItems:"center",justifyContent:"center",color:C.faint,fontSize:12}}>
-        {d.capa_url?<img src={d.capa_url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:"Foto do imóvel mais recente"}</div>
+        {d.capa_url?<img src={d.capa_url} alt="" style={{width:"100%",height:"100%",objectFit:"cover",objectPosition:POS[foco]}}/>:"Foto do imóvel mais recente"}</div>
       <label style={{border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 14px",fontSize:13,fontWeight:600,color:C.ink,cursor:andando?"default":"pointer",background:"#fff"}}>
         {andando?"Enviando…":d.capa_url?"Trocar a foto":"Escolher foto"}
         <input type="file" accept="image/png,image/jpeg,image/webp" disabled={andando} style={{display:"none"}} onChange={e=>{escolher(e.target.files[0]);e.target.value="";}}/></label>
       {d.capa_url&&<button onClick={tirar} disabled={andando} style={{border:"none",background:"none",fontSize:13,color:C.sub,cursor:"pointer"}}>Tirar</button>}
     </div>
+    {d.capa_url&&<div style={{marginTop:10}}>
+      <div style={{fontSize:12.5,color:C.sub,marginBottom:6}}>Mostrar mais da foto (a capa recorta a foto, sobretudo no celular):</div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        {[["cima","Parte de cima"],["meio","Meio"],["baixo","Parte de baixo"]].map(([k,t])=>{const on=k===foco;
+          return <button key={k} onClick={()=>focar(k)} disabled={andando} style={{border:`1px solid ${on?C.green:C.line}`,background:on?C.greenSoft:"#fff",color:on?C.greenDeep:C.ink,borderRadius:10,padding:"8px 14px",fontSize:13,fontWeight:on?700:500,cursor:"pointer",minHeight:36}}>{t}</button>;})}
+      </div></div>}
     {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:8}}>{erro}</div>}
   </div>;
 }

@@ -168,7 +168,8 @@
     "teste:gerente-estrutura": "node testes/gerente-estrutura.mjs",
     "teste:avisos-gerencia": "node testes/avisos-gerencia.mjs",
     "teste:funis-inteiros": "node testes/funis-inteiros.mjs",
-    "teste:avisos-vencimento": "node testes/avisos-vencimento.mjs"
+    "teste:avisos-vencimento": "node testes/avisos-vencimento.mjs",
+    "teste:destaque-site": "node testes/destaque-site.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1097.0",

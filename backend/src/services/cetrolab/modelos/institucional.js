@@ -398,7 +398,9 @@ export function paginaPortal(ctx, query) {
   const todos = catalogo(org.id, filtrosDe({}));
   const r = resumoDoCatalogo(org.id);
   const slides = todos.itens.filter(i => i.fotos[0]).slice(0, 6);
-  const venda = catalogo(org.id, filtrosDe({ finalidade: "venda" })).itens.filter(i => !i.empreendimento).slice(0, 10);
+  // Os marcados "Destacar no site" primeiro; sem nenhum, os de venda mais recentes.
+  const destacados = catalogo(org.id, filtrosDe({ finalidade: "venda", destaque: "1" })).itens;
+  const venda = (destacados.length ? destacados : catalogo(org.id, filtrosDe({ finalidade: "venda" })).itens.filter(i => !i.empreendimento)).slice(0, 10);
   const lanc = catalogo(org.id, filtrosDe({ lancamentos: "1" })).itens.slice(0, 10);
   const aluguel = catalogo(org.id, filtrosDe({ finalidade: "aluguel" })).itens.slice(0, 10);
   const link = (q) => comPrevia(ctx, inicio(ctx) + "?" + new URLSearchParams(q).toString());
