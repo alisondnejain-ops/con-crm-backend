@@ -271,13 +271,23 @@ try {
   r = await gestor.send("PATCH", "/site", { logo_tamanho: 200 });
   assert.equal(r.status, 200); assert.equal(r.body.logo_tamanho, 200);
   pr = await pagina("/imoveis/rota-imoveis?previa=prime");
-  assert.ok(pr.html.includes(".marca img{zoom:2}") && pr.html.includes("zoom:1.3"), "logo maior no Prime, limitada no celular");
+  assert.ok(pr.html.includes(".marca img{zoom:2}") && pr.html.includes("height:65px"), "logo maior no Prime, limitada no celular");
   pr = await pagina("/imoveis/rota-imoveis");
   assert.ok(pr.html.includes(".marca img{zoom:2}"), "e no modelo no ar");
   await gestor.send("PATCH", "/site", { logo_tamanho: 100 });
   pr = await pagina("/imoveis/rota-imoveis");
   assert.ok(!pr.html.includes(".marca img{zoom"), "voltar ao padrão tira o ajuste");
 
+  caso("Foto de fundo da capa do Prime: entra no lugar da foto do imóvel e sai");
+  { const { default: sharp } = await import("sharp");
+    const jpg = (await sharp({ create: { width: 3000, height: 1600, channels: 3, background: "#3a6" } }).jpeg().toBuffer()).toString("base64");
+    assert.equal((await gestor.send("POST", "/site/capa", { mime: "application/pdf", base64: jpg })).status, 400);
+    r = await gestor.send("POST", "/site/capa", { mime: "image/jpeg", base64: jpg });
+    assert.equal(r.status, 200); assert.ok(r.body.capa_url, "a foto fica guardada");
+    pr = await pagina("/imoveis/rota-imoveis?previa=prime");
+    assert.ok(pr.html.includes(`<img src="${r.body.capa_url}" alt="" fetchpriority="high"`), "a capa usa a foto escolhida");
+    r = await gestor.send("DELETE", "/site/capa");
+    assert.equal(r.body.capa_url, null); }
   caso("Imagens dos atalhos do Prime: a arte entra no lugar da foto, sem texto por cima, e sai");
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
   assert.equal((await gestor.send("POST", "/site/conteudo/atalho/xyz", { mime: "image/png", base64: png })).status, 404);
