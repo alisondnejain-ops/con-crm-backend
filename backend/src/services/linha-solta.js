@@ -95,8 +95,18 @@ function marcarSolta(leadId, canalId, orgId, userId) {
   }
 }
 
-/* Marca a hora do aviso e diz se ele deve sair agora. */
+/* Marca a hora do aviso e diz se ele deve sair agora.
+
+   SÓ AVISA QUANDO O DONO DA LINHA JÁ FOI DONO DO LEAD (09/12/2026, Chiabai).
+   O aviso existe para o cliente que procura o ANTIGO corretor pelo número
+   dele. Desde 06/12 a linha de qualquer pessoa que não é a dona fica solta —
+   inclusive a do gerente que conversa com o cliente pelo celular dele sem
+   nunca ter tido o lead. Nesse caso o cliente está falando com quem ele quer,
+   e avisar a corretora dona do lead a cada resposta era um alarme sobre uma
+   conversa que não é dela. A mensagem continua sem entrar no lead. */
 export function podeAvisarLinhaSolta(marca, agora = Date.now()) {
+  if (marca.user_id && !db.prepare(`SELECT 1 FROM lead_transfers WHERE lead_id = ? AND (from_user_id = ? OR to_user_id = ?) LIMIT 1`)
+    .get(marca.lead_id, marca.user_id, marca.user_id)) return false;
   if (marca.aviso_em && agora - marca.aviso_em < INTERVALO_AVISO) return false;
   db.prepare("UPDATE leads_linhas_soltas SET aviso_em = ? WHERE lead_id = ? AND canal_id = ?").run(agora, marca.lead_id, marca.canal_id);
   return true;
