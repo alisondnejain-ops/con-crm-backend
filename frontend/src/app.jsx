@@ -9235,7 +9235,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
         {/* Configurações: mensagens automáticas (gestor e atendente) e conexão. */}
         {(supervisor||liberou("configuracoes"))&&view==="config"&&<Configuracoes acoes={acoes} session={session} isMobile={isMobile} org={org} irPara={setView}
           aoMudarMensagens={()=>setVersaoMsgs(v=>v+1)}/>}
-        {(podeGerir(session)||liberou("base"))&&view==="base"&&<BaseLeads acoes={acoes} isMobile={isMobile} pessoas={pessoas} abrirConversa={openLead}/>}
+        {(podeGerir(session)||liberou("base"))&&view==="base"&&<BaseLeads acoes={acoes} isMobile={isMobile} pessoas={pessoas} equipeToda={equipeToda} abrirConversa={openLead}/>}
       </div>
     </main>
     {isMobile&&<NavCelular nav={NAV} view={view} setView={setView} aviso={aviso} marca={marcaDe(org)}/>}
@@ -19614,7 +19614,7 @@ function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}
                   <select value={casar[n]||""} onChange={e=>setCasar({...casar,[n]:e.target.value})}
                     style={{...caixa,flex:"1 1 180px",width:"auto",background:C.card,padding:"9px 10px"}}>
                     <option value="">— deixar na fila —</option>
-                    {pessoas.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                    {pessoas.map(p=><option key={p.id} value={p.id}>{p.name}{p.role==="corretor"?"":` (${roleParaTexto(p.role,p.cargo).toLowerCase()})`}</option>)}
                   </select>
                 </div>; })}
             </div>
@@ -19741,7 +19741,7 @@ function AcoesEmLote({ids,rotulo,pessoas,acoes,aoFechar,aoAplicar,isMobile}){
     </div></div>;
 }
 
-function BaseLeads({acoes,isMobile,pessoas,abrirConversa}){
+function BaseLeads({acoes,isMobile,pessoas,equipeToda,abrirConversa}){
   const [limiteBase,maisBase]=usarLimite(200,"");
   const [lista,setLista]=useState(null);
   const [busca,setBusca]=useState("");
@@ -19877,7 +19877,10 @@ function BaseLeads({acoes,isMobile,pessoas,abrirConversa}){
       <ArrumarBase acoes={acoes} isMobile={isMobile} aoAplicar={recarregar}/>
       <ReanalisarFunil acoes={acoes} isMobile={isMobile} aoAplicar={recarregar}/>
 
-      {pronto&&<ConferirImportacao arquivo={pronto} pessoas={pessoas} acoes={acoes} isMobile={isMobile}
+      {/* Na importação vale a equipe INTEIRA (09/12/2026, Chiabai: gerentes com
+          400+ leads não apareciam para receber os leads que são deles).
+          `pessoas` é a lista da catraca, sem gestor de propósito. */}
+      {pronto&&<ConferirImportacao arquivo={pronto} pessoas={equipeToda||pessoas} acoes={acoes} isMobile={isMobile}
         aoFechar={()=>setPronto(null)}
         aoImportar={async(r)=>{ setResultado(r); await recarregar(); releituraLotes(); }}/>}
 
