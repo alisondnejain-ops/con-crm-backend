@@ -171,6 +171,14 @@ try {
   assert.equal((await ler(tGestor, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...Array(600).fill(0)]))).status, 422);
   console.log("   .xls, HTML e texto lidos; corretor 403; .xls corrompido 422 com a frase");
 
+  caso("Lead da planilha vai para um gestor (gerente) também, não só para corretor");
+  const gerente = usuario("gerente@imp.com", "adm", "Diego Gerente");
+  r = await importar(tGestor, { linhas: [{ nome: "Do gerente", telefone: "(87) 99444-7701", corretor: "Diego" }], corretores: { "Diego": gerente } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.criados, 1, JSON.stringify(r.body));
+  assert.equal(db.prepare("SELECT assigned_to FROM leads WHERE org_id = ? AND name = ?").get(org, "Do gerente")?.assigned_to, gerente);
+  console.log("   lead importado entrou com o gerente");
+
   console.log(`\nTodos os ${n} casos passaram.`);
 } catch (e) {
   console.error("\nFALHOU:", e.message);
