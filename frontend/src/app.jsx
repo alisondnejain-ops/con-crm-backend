@@ -22944,17 +22944,17 @@ function Equipe({acoes,session,org,isMobile,versao}){
    frase: copiar aquelas telas para cá faria duas telas da mesma coisa, e é
    assim que elas começam a divergir. Só o gestor. */
 const ACOES_PRAZO=[
-  ["marcar","Só marcar em coral","O lead fica com quem está. É como sempre foi."],
-  ["proximo_corretor","Passar para o próximo corretor","Vai para o próximo disponível da catraca do lead (ou da principal), na vez dela."],
-  ["atendente","Devolver para a atendente","Volta para a atendente da vez. Sem nenhuma ativa, fica com o corretor."],
-  ["tarefa","Criar uma tarefa para o corretor","O lead fica com ele, e aparece a tarefa “falar com o cliente”, já atrasada, na caixa e no funil."],
-  ["gerente","Passar para o gerente do corretor","Vai para o responsável do nível do corretor na Estrutura (sem Estrutura, o gestor). O corretor é avisado de que perdeu o lead, e conta como perda dele nos relatórios."],
+  ["marcar","Só marcar em coral","O lead fica com quem está."],
+  ["proximo_corretor","Passar para o próximo corretor","O próximo disponível da catraca do lead."],
+  ["atendente","Devolver para a atendente","A atendente da vez. Sem nenhuma ativa, fica com o corretor."],
+  ["tarefa","Criar uma tarefa para o corretor","O lead fica com ele, com a tarefa “falar com o cliente”."],
+  ["gerente","Passar para o gerente do corretor","Conta como perda do corretor nos relatórios."],
 ];
 /* O PRAZO E A CONSEQUÊNCIA DE UMA ETAPA (30/10/2026, áudio do Fernando: "a
    etapa X tem que ter a sua consequência"). Usado na engrenagem da coluna do
    Funil e em Configurações → Funis e etapas, para as duas telas nunca
    divergirem. Vazio = segue o padrão da conta (Configurações → Atendimento). */
-const ACOES_PRAZO_CONTA=[...ACOES_PRAZO,["etapas","Configurar individualmente nas etapas do funil","Cada etapa decide a sua consequência; a que não tiver escolha própria só marca. Trocar o padrão nunca apaga as escolhas das etapas."]];
+const ACOES_PRAZO_CONTA=[...ACOES_PRAZO,["etapas","Configurar individualmente nas etapas do funil","Cada etapa decide. A que não escolher só marca."]];
 const UNIDADES_PRAZO=[["min",1,"minutos"],["h",60,"horas"],["d",1440,"dias"]];
 /* Duração com unidade (CETRO 24.2): número + minutos/horas/dias; guarda em minutos. Vazio = sem valor. */
 function CampoDuracao({minutos,aoSalvar,estilo,rotulo}){
@@ -23071,8 +23071,7 @@ function FormularioDoSite({acoes,isMobile,cartao,titulo,sub,botao}){
   return <div style={cartao}>
     <div style={titulo}>Formulário do seu site</div>
     <div style={sub}>
-      Para a landing page da imobiliária mandar os leads direto para o CRM. O lead entra como os do anúncio: mesmo telefone vira o mesmo lead (com uma observação nova), e as respostas ficam na ficha.
-      {" "}O token diz em qual conta o lead entra. Ele fica visível no código do site, por isso só os sites liberados abaixo conseguem enviar pelo navegador.
+      Leads da sua landing page direto no CRM. Só os sites liberados abaixo conseguem enviar.
     </div>
     {(erro||ok)&&<div style={{background:erro?C.hotSoft:C.greenSoft,color:erro?C.hot:C.greenDeep,fontSize:12,borderRadius:10,padding:"7px 10px",marginBottom:10}}>{erro||ok}</div>}
     {!c.existe
@@ -23118,7 +23117,7 @@ function FormularioDoSite({acoes,isMobile,cartao,titulo,sub,botao}){
             </select>
           </div>
         </div>
-        <div style={{color:C.faint,fontSize:11}}>Ninguém disponível no rodízio: o lead vai para a atendente da vez ou fica na fila, e quem cuida da fila é avisado.
+        <div style={{color:C.faint,fontSize:11}}>Sem ninguém disponível, vai para a atendente da vez ou para a fila.
           {c.ultimo_em?` Último envio: ${new Date(c.ultimo_em).toLocaleString("pt-BR")} (${c.ultimo_resultado}).`:" Nenhum lead recebido ainda."}</div>
       </div>}
   </div>;
@@ -23160,10 +23159,10 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
   const botao=(ativo)=>({fontSize:12,fontWeight:600,padding:"8px 13px",borderRadius:10,border:"none",cursor:ativo?"pointer":"default",
     background:ativo?C.greenDeep:C.surface,color:ativo?"#fff":C.faint});
   const atalhos=[
-    ...(autonomo?[]:[["Catraca","transfer","Quem recebe os leads, a ordem da vez e as catracas por produto.",()=>irPara&&irPara("catraca")]]),
-    ["Funis e etapas","columns","As etapas de cada funil, o prazo de cada uma e o que acontece quando o lead chega nela.",()=>irParaAba("funis")],
-    ["Mensagens automáticas","msg","Os textos prontos que aparecem acima do campo da conversa.",()=>irParaAba("mensagens")],
-    ...(contaInterna()?[]:[["Autoatendimento","spark","A IA que atende o cliente quando ninguém está disponível.",()=>irParaAba("robo")]]),
+    ...(autonomo?[]:[["Catraca","transfer","Quem recebe os leads e a ordem da vez.",()=>irPara&&irPara("catraca")]]),
+    ["Funis e etapas","columns","Etapas, prazos e regras de cada funil.",()=>irParaAba("funis")],
+    ["Mensagens automáticas","msg","Textos prontos da conversa.",()=>irParaAba("mensagens")],
+    ...(contaInterna()?[]:[["Autoatendimento","spark","A IA que atende o cliente.",()=>irParaAba("robo")]]),
     ["Conexão","link","O WhatsApp da imobiliária e dos corretores.",()=>irParaAba("conexao")],
   ];
   return <div>
@@ -23172,11 +23171,11 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
     {!autonomo&&prazo&&<div style={cartao}>
       <div style={titulo}>Quando o prazo da etapa vencer <span style={{color:C.faint,fontWeight:500,fontSize:12}}>· padrão da conta</span></div>
       <div style={sub}>
-        Padrão para as etapas que não escolheram na engrenagem ⚙ da coluna, no Funil.
+        Vale para as etapas sem escolha própria.
         {prazo.etapas_proprias?<span> {prazo.etapas_proprias} {prazo.etapas_proprias===1?"etapa tem escolha própria":"etapas têm escolha própria"}.</span>:null}
         {" "}{prazo.etapas_com_prazo
           ?<span>{prazo.etapas_com_prazo} {prazo.etapas_com_prazo===1?"etapa tem":"etapas têm"} prazo.</span>
-          :<span style={{color:"#8a6d1f"}}>Nenhuma etapa tem prazo ainda — defina em <button onClick={()=>irParaAba("funis")} style={{border:"none",background:"none",padding:0,color:C.greenMid,fontWeight:600,cursor:"pointer",textDecoration:"underline",fontSize:11.5}}>Funis e etapas</button>.</span>}
+          :<span style={{color:"#8a6d1f"}}>Nenhuma etapa tem prazo. Defina em <button onClick={()=>irParaAba("funis")} style={{border:"none",background:"none",padding:0,color:C.greenMid,fontWeight:600,cursor:"pointer",textDecoration:"underline",fontSize:11.5}}>Funis e etapas</button>.</span>}
       </div>
       <div style={{display:"flex",flexDirection:"column",gap:7}}>
         {ACOES_PRAZO_CONTA.map(([v,t,d])=>{
@@ -23199,14 +23198,14 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
         </select>
         <span style={{color:C.sub,fontSize:12.5}}>{prazo.max_repasses===1?"vez":"vezes"} seguidas sem conversa.</span>
         <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,width:"100%"}}>
-          Tarefa marcada para o futuro segura o lead. A etapa e o funil não mudam — muda quem atende, e os dois são avisados no celular.
+          Tarefa marcada para o futuro segura o lead.
         </div>
       </div>}
     </div>}
 
     <div style={cartao}>
       <div style={titulo}>Aviso de cliente sem resposta</div>
-      <div style={sub}>O corretor recebe um aviso no celular quando o cliente espera mais que isso. Zero desliga.</div>
+      <div style={sub}>Avisa o corretor no celular. Zero desliga.</div>
       <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
         <input value={espera} onChange={e=>setEspera(e.target.value.replace(/\D/g,""))} inputMode="numeric" style={campo} aria-label="Minutos"/>
         <span style={{color:C.sub,fontSize:12.5}}>minutos</span>
@@ -23216,7 +23215,7 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
 
     {!autonomo&&<div style={cartao}>
       <div style={titulo}>Fim do expediente</div>
-      <div style={sub}>A essa hora a disponibilidade de todos cai sozinha, e ninguém recebe lead até se prontificar de novo. Em branco, não cai.</div>
+      <div style={sub}>A essa hora a disponibilidade de todos cai. Em branco, não cai.</div>
       <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
         <input value={fim} onChange={e=>setFim(e.target.value)} placeholder="18:00" style={campo} aria-label="Horário"/>
         <button onClick={salvarFim} disabled={fimSalvo===fim.trim()} style={botao(fimSalvo!==fim.trim())}>Salvar</button>
@@ -23226,27 +23225,25 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
     {pais&&<div style={cartao}>
       <div style={titulo}>País dos números sem código</div>
       <div style={sub}>
-        Como ler o número que chega sem o código do país — no formulário do anúncio, nos portais, no cadastro, na planilha e nas listas.
-        {" "}Número com o código continua valendo como veio, e quem escreve pelo WhatsApp sempre chega com ele.
+        Para formulários, portais, cadastro e planilhas. Número com código vale como veio.
       </div>
       <select value={pais} onChange={e=>mudarPais(e.target.value)} aria-label="País dos números sem código"
         style={{...campo,width:isMobile?"100%":"auto",maxWidth:320,cursor:"pointer"}}>
         {PAISES.map(x=><option key={x.iso} value={x.iso}>{bandeira(x.iso)} {x.nome} (+{x.ddi})</option>)}
       </select>
       {pais!=="BR"&&<div style={{color:"#8a6d1f",fontSize:11.5,lineHeight:1.5,marginTop:8}}>
-        Um número brasileiro sem o +55 só é lido como brasileiro se vier inteiro, com o 55 e o DDD. Os leads que já entraram não mudam.
+        Número brasileiro só é lido como brasileiro com 55 e DDD. Leads antigos não mudam.
       </div>}
     </div>}
 
     {leitura&&<div style={cartao}>
       <div style={titulo}>Ler áudios e fotos do cliente</div>
       <div style={sub}>
-        Quando o cliente manda áudio, a IA transcreve; quando manda foto, ela descreve o que vê. O texto aparece embaixo do áudio e da foto na conversa,
-        e é ele que o Autoatendimento, o resumo e as sugestões passam a ler. Desligado, cada um continua podendo pedir a leitura de um áudio ou foto na própria conversa.
+        A IA transcreve o áudio e descreve a foto, embaixo da mensagem.
       </div>
       <div style={{display:"flex",flexDirection:"column",gap:4,fontSize:12,marginBottom:10}}>
-        <span style={{color:leitura.audio?C.greenDeep:"#8a6d1f"}}>{leitura.audio?"✓ Transcrição de áudio disponível":"Transcrição de áudio ainda não ligada nesta instalação — fale com o CETRO."}</span>
-        <span style={{color:leitura.imagem?C.greenDeep:"#8a6d1f"}}>{leitura.imagem?"✓ Leitura de fotos disponível":"Leitura de fotos ainda não ligada nesta instalação — fale com o CETRO."}</span>
+        <span style={{color:leitura.audio?C.greenDeep:"#8a6d1f"}}>{leitura.audio?"✓ Transcrição de áudio disponível":"Transcrição de áudio não ligada. Fale com o CETRO."}</span>
+        <span style={{color:leitura.imagem?C.greenDeep:"#8a6d1f"}}>{leitura.imagem?"✓ Leitura de fotos disponível":"Leitura de fotos não ligada. Fale com o CETRO."}</span>
       </div>
       {(leitura.audio||leitura.imagem)&&<label style={{display:"flex",alignItems:"center",gap:9,fontSize:13,color:C.ink,cursor:"pointer"}}>
         <input type="checkbox" checked={leitura.automatico} style={{width:18,height:18}} onChange={async e=>{
@@ -23260,7 +23257,7 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
     <FormularioDoSite acoes={acoes} isMobile={isMobile} cartao={cartao} titulo={titulo} sub={sub} botao={botao}/>
 
     <div style={{color:C.faint,fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:.5,margin:"18px 2px 2px"}}>Outras telas do atendimento</div>
-    <div style={{color:C.faint,fontSize:11.5,margin:"0 2px 8px"}}>Cada atalho abre a tela onde aquilo se configura.</div>
+    <div style={{height:6}}/>
     <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10}}>
       {atalhos.map(([t,ic,d,ir])=><button key={t} onClick={ir}
         style={{display:"flex",alignItems:"flex-start",gap:10,textAlign:"left",background:C.card,border:`1px solid ${C.line}`,borderRadius:12,
@@ -23445,8 +23442,7 @@ function AnunciosDoMeta({acoes,isMobile}){
         <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700,marginBottom:4}}>Escolha a página da sua imobiliária</div>
         <div style={{color:C.faint,fontSize:12,lineHeight:1.5,marginBottom:12}}>São as páginas que o seu Facebook administra. Marque a que roda os anúncios.</div>
         {escolha.paginas.length===0&&<div style={{color:C.sub,fontSize:12.5,lineHeight:1.55,background:C.amberSoft,borderRadius:10,padding:"10px 12px"}}>
-          O Facebook não mostrou nenhuma página. Isso acontece quando a pessoa que entrou não é administradora da página,
-          ou quando, na janela do Facebook, a página não foi marcada. Clique em Conectar de novo e, na janela, marque a página.
+          Nenhuma página apareceu. Entre com quem administra a página e deixe ela marcada na janela do Facebook.
         </div>}
         <div style={{display:"flex",flexDirection:"column",gap:7}}>
           {escolha.paginas.map(p=>{
@@ -23457,7 +23453,7 @@ function AnunciosDoMeta({acoes,isMobile}){
                 onChange={()=>setMarcadas(m=>on?m.filter(x=>x!==p.id):[...m,p.id])} style={{width:18,height:18}}/>
               <span style={{flex:1,minWidth:0}}>
                 <span style={{display:"block",color:C.ink,fontSize:13.5,fontWeight:600}}>{p.nome||p.id}</span>
-                {p.nesta_conta&&<span style={{display:"block",color:C.greenDeep,fontSize:11.5}}>Já conectada aqui — marcar de novo renova a conexão.</span>}
+                {p.nesta_conta&&<span style={{display:"block",color:C.greenDeep,fontSize:11.5}}>Já conectada aqui. Marcar de novo renova.</span>}
                 {p.em_outra_conta&&<span style={{display:"block",color:C.faint,fontSize:11.5}}>Conectada em outra conta do CETRO.</span>}
               </span>
             </label>;})}
@@ -23506,7 +23502,7 @@ function AnunciosDoMeta({acoes,isMobile}){
                   {p.ultimo_lead_em?`último lead em ${dataHoraCurta(p.ultimo_lead_em)}`:"nenhum lead recebido ainda"}
                 </div>
                 {p.ultimo_erro&&<div style={{color:"#6b561a",fontSize:11.5,marginTop:4,lineHeight:1.45}}>
-                  Último problema ({dataHoraCurta(p.ultimo_erro_em)}): {p.ultimo_erro}. Se continuar, clique em Conectar outra página e escolha esta de novo.
+                  Último problema ({dataHoraCurta(p.ultimo_erro_em)}): {p.ultimo_erro}.
                 </div>}
               </div>
               <button onClick={()=>desconectar(p)} style={{border:`1px solid ${C.line}`,borderRadius:10,minHeight:36,padding:"0 12px",background:C.card,color:C.sub,fontSize:12.5,cursor:"pointer",flexShrink:0}}>Desconectar</button>
@@ -23515,9 +23511,7 @@ function AnunciosDoMeta({acoes,isMobile}){
           <AvisosDaMeta avisos={d.avisos} paginas={d.paginas} aoAtualizar={carregar}/>
           {botaoFace("Conectar outra página")}
           <div style={{color:C.faint,fontSize:11.5,marginTop:10,lineHeight:1.5}}>
-            Entram os leads novos, a partir da conexão. Os que chegaram antes continuam só no Facebook.
-            Conectou e o lead não chega? A página pode estar num Gerenciador de Negócios que restringe quem lê os leads:
-            lá, em Configurações do negócio → Integrações → Acesso a leads, libere o CETRO.
+            Entram os leads a partir da conexão. Não chegou? No Gerenciador de Negócios, em Integrações → Acesso a leads, libere o CETRO.
           </div>
         </React.Fragment>}
 
@@ -24123,7 +24117,7 @@ function CreditoDeIA({acoes,isMobile,cartao}){
     {d.baixo&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:12,borderRadius:10,padding:"8px 10px",margin:"6px 0 8px",lineHeight:1.5}}>
       O crédito está acabando. Quando chegar a zero, a IA para de responder.</div>}
     <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:10}}>
-      Cada resposta da IA aos clientes gasta um pouco do saldo. Nos últimos 30 dias: <b>{fmtReais2(d.gasto_30d)}</b> em {fmtNum(d.respostas_30d)} uso(s) da IA
+      Últimos 30 dias: <b>{fmtReais2(d.gasto_30d)}</b> em {fmtNum(d.respostas_30d)} uso(s) da IA
       {d.por_recurso&&d.por_recurso.length>0&&<span> ({d.por_recurso.map(r=>`${ROTULO_GASTO[r.recurso]||r.recurso}: ${fmtReais2(r.reais)}`).join(" · ")})</span>}.
     </div>
     {d.titular?<React.Fragment>
@@ -24230,10 +24224,10 @@ function RoboConfig({acoes,session,isMobile}){
       <span style={{background:C.surface,color:C.faint,borderRadius:999,padding:"3px 10px",fontSize:11,fontWeight:700}}>fora do seu plano</span>
     </div>
     <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:12}}>
-      Quando um lead chama e ninguém responde, a IA conversa com ele, acolhe e anota o que ele precisa — e sai da conversa assim que alguém da equipe responde.
+      A IA responde quem chama e ninguém atendeu, e sai quando alguém da equipe responde.
       {cfg.ferramenta&&cfg.ferramenta.origem==="retirado"
         ?" Esta ferramenta foi desligada pelo CETRO nesta conta."
-        :" Ela vem nos planos completos, ou pode ser contratada à parte."}
+        :" Vem nos planos completos ou à parte."}
     </div>
     {cfg.ferramenta&&cfg.ferramenta.origem!=="retirado"&&<FerramentasDaConta acoes={acoes} isMobile={isMobile} so="autoatendimento" aoMudar={carregar}/>}
   </div>;
@@ -24255,23 +24249,17 @@ function RoboConfig({acoes,session,isMobile}){
           {cfg.agora_atenderia?"atendendo agora":"em silêncio agora"}</span>}
       </div>
       <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6}}>
-        {cfg.sempre
-          ?"Quando um lead chama e você não está no celular, a IA conversa com ele seguindo as regras que você escrever abaixo. Assim que você responde, ela sai da conversa e não volta."
-          :"A IA conversa com o lead seguindo as regras da sua equipe, abaixo."}
+        Responde o lead seguindo as suas regras e sai quando alguém da equipe escreve.
       </div>
 
       {/* AS REGRAS SÃO DE CADA CONTA (08/10/2026, pedido do Ali). Aqui havia
           o quadro "O que ele nunca faz" com proibições fixas do CETRO; elas
           saíram do texto da IA e viraram sugestões no cartão de orientações. */}
-      <div style={{background:C.surface,borderRadius:11,padding:"10px 13px",margin:"11px 0",color:C.sub,fontSize:11.5,lineHeight:1.55}}>
-        <b style={{color:C.ink}}>As regras são suas.</b> O que a IA pergunta, o que ela pode falar e o que ela nunca faz
-        está em <b>{cfg.autonomo?"Ensinar a IA a falar como você":"Ensinar a IA a falar como a sua equipe"}</b>, mais abaixo.
-        Sem nenhuma orientação, ela só acolhe, entende o que a pessoa procura e diz que a equipe dá continuidade.
-      </div>
+      <div style={{margin:"8px 0 11px"}}/>
 
       {!cfg.configurada&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,borderRadius:10,
         padding:"8px 10px",marginBottom:10,lineHeight:1.5}}>
-        A IA não está ligada nesta instalação — sem ela o robô não atende, mesmo ligado aqui.</div>}
+        A IA não está configurada no servidor. Ligada aqui, ela não atende.</div>}
 
       {/* ===== QUANDO ELE ATENDE =====
 
@@ -24292,11 +24280,11 @@ function RoboConfig({acoes,session,isMobile}){
       <div style={{marginTop:12}}>
         <div style={{color:C.faint,fontSize:10.5,fontWeight:600,marginBottom:5}}>QUANDO A IA ATENDE</div>
         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-          {[[true,"A qualquer hora","ela responde sempre que o cliente escreve e você ainda não respondeu"],
-            [false,"Só fora do expediente",cfg.autonomo?"ela fica calada no horário em que a equipe atende"
+          {[[true,"A qualquer hora","sempre que o cliente espera resposta"],
+            [false,"Só fora do expediente",cfg.autonomo?"calada no seu horário de trabalho"
               // A IA faz parte do time de SDR (01/10/2026): sem atendente ativa,
               // ela cobre os leads novos também durante o dia.
-              :"no horário da equipe ela só fala se nenhuma atendente estiver ativa"]].map(([v,t,d])=>
+              :"no horário da equipe, só sem atendente ativa"]].map(([v,t,d])=>
             <button key={String(v)} disabled={!ehAdm} onClick={()=>ehAdm&&setCfg({...cfg,sempre:v})}
               title={d}
               style={{flex:isMobile?"1 1 100%":"1 1 0",minWidth:isMobile?"100%":190,textAlign:"left",
@@ -24346,17 +24334,9 @@ function RoboConfig({acoes,session,isMobile}){
           })}
         </div>
       </div>}
-      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.5,marginTop:8}}>
-        {cfg.sempre
-          ?<React.Fragment>Ela atende <b>a qualquer hora, todo dia</b> — inclusive de madrugada e no fim de
-            semana. Continua valendo o resto: ela só fala quando a última mensagem é do cliente,
-            e na primeira mensagem que <b>você</b> escrever ela sai da conversa e não volta
-            (dá para religar na ficha do lead).</React.Fragment>
-          :<React.Fragment>Nos dias marcados ela atende das <b>{cfg.inicio}</b> às <b>{cfg.fim}</b> — a janela
-            atravessa a meia-noite, e no resto do dia ela fica calada para o tempo de resposta
-            {cfg.autonomo?" continuar sendo o seu":" da equipe continuar sendo o da equipe"}. Nos dias <b>desmarcados</b> ela
-            atende o dia inteiro, porque ali não tem expediente para estar fora.</React.Fragment>}
-      </div>
+      {!cfg.sempre&&<div style={{color:C.faint,fontSize:10.5,lineHeight:1.5,marginTop:8}}>
+        Nos dias marcados, das <b>{cfg.inicio}</b> às <b>{cfg.fim}</b>. Nos desmarcados, o dia inteiro.
+      </div>}
 
       {ehAdm?<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
         <button onClick={()=>salvar({ativo:!cfg.ativo})} disabled={salvando}
@@ -24369,7 +24349,7 @@ function RoboConfig({acoes,session,isMobile}){
           {cfg.sempre?"Salvar":"Salvar horários"}</button>
       </div>
       :<div style={{color:C.faint,fontSize:11.5,marginTop:11}}>
-        Só o gestor liga e desliga — é um robô falando com cliente no WhatsApp da imobiliária.</div>}
+        Só o gestor liga e desliga.</div>}
     </React.Fragment>,cfg.ativo?{borderColor:C.greenMid}:null)}
 
     {ehAdm&&<CreditoDeIA acoes={acoes} isMobile={isMobile} cartao={cartao}/>}
@@ -24390,8 +24370,7 @@ function RoboConfig({acoes,session,isMobile}){
           style={{color:C.faint,fontSize:10.5,fontFamily:MONO}}>{ensino.filter(e=>e.ativo&&e.origem!=="ia").length}/{limEnsino} · {fmtNum(ensino.filter(e=>e.ativo).reduce((n,e)=>n+e.texto.length,0))} letras por resposta</span>}
       </div>
       <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:9}}>
-        Estas linhas são as regras do atendimento: o jeito de tratar o cliente, o que perguntar, o que
-        explicar e <b>o que a IA nunca pode fazer</b>. Ela lê todas antes de cada resposta.
+        As regras do atendimento. Sem nenhuma, ela só acolhe e passa para a equipe.
       </div>
 
       {/* Sugestões de um clique: as proibições que eram fixas até 08/10/2026.
@@ -24401,7 +24380,7 @@ function RoboConfig({acoes,session,isMobile}){
         const faltam=SUGESTOES_ENSINO.filter(t=>!tem.has(t));
         if(!faltam.length) return null;
         return <div style={{marginBottom:10}}>
-          <div style={{color:C.faint,fontSize:10.5,fontWeight:600,marginBottom:5}}>SUGESTÕES — TOQUE PARA ADICIONAR</div>
+          <div style={{color:C.faint,fontSize:10.5,fontWeight:600,marginBottom:5}}>Sugestões</div>
           <div style={{display:"flex",flexDirection:"column",gap:5}}>
             {faltam.map(t=><button key={t} disabled={salvando} onClick={async()=>{
                 setErro(""); setSalvando(true);
@@ -24419,7 +24398,7 @@ function RoboConfig({acoes,session,isMobile}){
             a IA lia só o começo. O servidor recusa acima de 500 e diz onde
             descrever produto (Fichas de produto). */}
         <textarea value={novaLinha} onChange={e=>setNovaLinha(e.target.value)} rows={2}
-          placeholder="Ex.: Nunca fale o valor do condomínio — diga que o corretor confirma."
+          placeholder="Ex.: Nunca fale o valor do condomínio; diga que o corretor confirma."
           style={{flex:1,minWidth:220,boxSizing:"border-box",fontSize:isMobile?16:12.5,fontFamily:FONT,
             border:`1px solid ${C.line}`,background:C.card,borderRadius:10,padding:"9px 11px",
             color:C.ink,outline:"none",resize:"vertical"}}/>
@@ -24429,9 +24408,8 @@ function RoboConfig({acoes,session,isMobile}){
             border:"none",borderRadius:10,padding:isMobile?"12px 16px":"10px 16px",fontSize:12.5,
             fontWeight:700,cursor:novaLinha.trim()?"pointer":"default"}}>Ensinar</button>
         {vozOrient.erro&&<div style={{width:"100%",fontSize:11.5,color:C.hot}}>{vozOrient.erro} Escreva a orientação no campo.</div>}
-        {vozOrient.ligado&&<div style={{width:"100%",fontSize:11,color:C.faint}}>Pode falar a orientação no microfone: ela vira texto aqui para você revisar antes de Ensinar.</div>}
         {novaLinha.length>400&&<div style={{width:"100%",fontSize:11,color:novaLinha.trim().length>500?C.hot:C.faint}}>
-          {novaLinha.trim().length} de 500 letras{novaLinha.trim().length>500?" — para descrever um produto, use as Fichas de produto.":""}</div>}
+          {novaLinha.trim().length} de 500 letras{novaLinha.trim().length>500?". Para descrever um produto, use as Fichas de produto.":""}</div>}
       </div>
 
       {!ensino&&<div style={{color:C.faint,fontSize:12}}>Carregando…</div>}
@@ -24466,11 +24444,10 @@ function RoboConfig({acoes,session,isMobile}){
           {cfg.aprender?"Aprendendo · desligar":"Desligado · ligar"}</button>}
       </div>
       <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:9}}>
-        Cada vez que a IA encerra um atendimento, ela relê a conversa e anota o que aprendeu para atender melhor os próximos.
-        Ela usa estas anotações abaixo das regras da equipe — <b>as da equipe valem mais</b>. Apague o que não servir.
+        Anotações da IA a cada atendimento. As regras da equipe valem mais.
       </div>
       {!ensino.some(e=>e.origem==="ia")&&<div style={{color:C.faint,fontSize:12}}>
-        {cfg.aprender?"Nada ainda — aparece aqui depois dos próximos atendimentos.":"O aprendizado está desligado."}</div>}
+        {cfg.aprender?"Nada ainda.":"O aprendizado está desligado."}</div>}
       {ensino.filter(e=>e.origem==="ia").map(e=><div key={e.id} style={{background:C.card,border:`1px dashed ${C.line}`,borderRadius:10,padding:"9px 11px",
         marginBottom:6,display:"flex",gap:9,alignItems:"flex-start",opacity:e.ativo?1:.55}}>
         <div style={{flex:1,color:C.ink,fontSize:12,lineHeight:1.5}}>
@@ -24502,8 +24479,7 @@ function RoboConfig({acoes,session,isMobile}){
           padding:"3px 10px",fontSize:11,fontWeight:700,fontFamily:MONO}}>{fila.length}</span>}
       </div>
       <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:10}}>
-        Estes leads têm a última mensagem da imobiliária, então não aparecem como "esperando
-        resposta". Confira o que o robô anotou {cfg.autonomo?"e assuma a conversa.":"e encaminhe para o corretor."}
+        Não aparecem em "aguardando". Confira {cfg.autonomo?"e assuma a conversa.":"e encaminhe ao corretor."}
       </div>
       {!fila&&<div style={{color:C.faint,fontSize:12}}>Carregando…</div>}
       {fila&&!fila.length&&<div style={{color:C.faint,fontSize:12}}>Nada esperando conferência.</div>}
@@ -24562,10 +24538,10 @@ function AcoesDaIA({cfg,aoSalvar,acoes,isMobile,cartao}){
     {!pipes||!campos?<div style={{color:C.faint,fontSize:12}}>Carregando…</div>:<React.Fragment>
       <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:12,color:C.ink,lineHeight:1.45,cursor:"pointer",marginTop:6}}>
         <input type="checkbox" checked={f.abre_formulario} onChange={e=>mexe({abre_formulario:e.target.checked})} style={{marginTop:3}}/>
-        <span><b>Mandar a primeira mensagem a quem preenche um formulário</b> <span style={{color:C.faint}}>— site, anúncio da Meta ou portal. Ela escreve na hora, a qualquer hora, dizendo que recebeu o cadastro, e segue a qualificação. Só se ninguém da equipe falou com o cliente ainda, e não com lead que já está com um corretor.</span></span></label>
-      {avisoSite&&<div style={{background:"#FFF6DD",color:"#8a6d1f",fontSize:11.5,borderRadius:10,padding:"8px 10px",marginTop:6,lineHeight:1.5}}>O formulário do seu site entregava o lead direto ao corretor da vez. Ele passou a seguir a regra de sempre (atendente da vez ou fila), senão a IA não poderia falar com esses leads.</div>}
-      <div style={sub}>EM QUAIS FUNIS OU ETAPAS ELA ATENDE</div>
-      <div style={{color:C.faint,fontSize:11,lineHeight:1.5,marginBottom:6}}>{nada?"Nada marcado: ela atende em todos os funis.":"Ela só fala com leads dos funis marcados ou das etapas marcadas."}</div>
+        <span><b>Mandar a primeira mensagem a quem preenche um formulário</b> <span style={{color:C.faint}}>(site, Meta ou portal)</span></span></label>
+      {avisoSite&&<div style={{background:"#FFF6DD",color:"#8a6d1f",fontSize:11.5,borderRadius:10,padding:"8px 10px",marginTop:6,lineHeight:1.5}}>O formulário do site deixou de entregar direto ao corretor da vez e passou para a atendente da vez ou a fila.</div>}
+      <div style={sub}>Em quais funis ou etapas ela atende</div>
+      <div style={{color:C.faint,fontSize:11,lineHeight:1.5,marginBottom:6}}>{nada?"Nada marcado: todos os funis.":"Só nos funis e etapas marcados."}</div>
       {pipes.map(p=><div key={p.id} style={{marginBottom:8}}>
         <button onClick={()=>mexe({escopo:{...f.escopo,pipelines:alterna(f.escopo.pipelines,p.id)}})} style={pill(f.escopo.pipelines.includes(p.id))}>
           {f.escopo.pipelines.includes(p.id)?"✓ ":""}Funil {p.name} inteiro</button>
@@ -24573,20 +24549,18 @@ function AcoesDaIA({cfg,aoSalvar,acoes,isMobile,cartao}){
           {(p.stages||[]).filter(e=>e.is_active).map(e=><button key={e.id} onClick={()=>mexe({escopo:{...f.escopo,etapas:alterna(f.escopo.etapas,e.id)}})}
             style={pill(f.escopo.etapas.includes(e.id))}>{f.escopo.etapas.includes(e.id)?"✓ ":""}{e.name}</button>)}</div>}
       </div>)}
-      <div style={sub}>CAMPOS QUE ELA PREENCHE NA CONVERSA</div>
-      {!campos.length?<div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>Nenhum campo personalizado ainda. Crie em Configurações → Funis e etapas (ex.: Produto, Forma de atendimento, Melhor período, Finalidade).</div>
+      <div style={sub}>Campos que ela preenche</div>
+      {!campos.length?<div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>Nenhum campo personalizado. Crie em Funis e etapas.</div>
         :<div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{campos.map(c=><button key={c.key} onClick={()=>mexe({campos:alterna(f.campos,c.key)})} style={pill(f.campos.includes(c.key))}>
           {f.campos.includes(c.key)?"✓ ":""}{c.name}</button>)}</div>}
-      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.5,marginTop:5}}>Ela só preenche o que o cliente deixou claro. Campo preenchido também dispara os fluxos com gatilho “Campo preenchido”.</div>
       <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:12,color:C.ink,lineHeight:1.45,cursor:"pointer",marginTop:12}}>
         <input type="checkbox" checked={f.observacao} onChange={e=>mexe({observacao:e.target.checked})} style={{marginTop:3}}/>
-        <span>Ao se despedir, escrever o resumo do atendimento como observação do lead <span style={{color:C.faint}}>— no formato que as orientações abaixo pedirem.</span></span></label>
-      <div style={sub}>QUANDO ELA TERMINA E O CLIENTE QUER SEGUIR, MOVER PARA</div>
+        <span>Ao se despedir, salvar o resumo como observação do lead</span></label>
+      <div style={sub}>Quando o cliente quer seguir, mover para</div>
       <select value={f.etapa_final} onChange={e=>mexe({etapa_final:e.target.value})} style={{fontSize:isMobile?16:12.5,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"9px 11px",color:C.ink,width:"100%",maxWidth:420}}>
         <option value="">Não mover (a equipe move)</option>
         {[...new Set(todasEtapas.map(e=>e.funil))].map(fn=><optgroup key={fn} label={fn}>{todasEtapas.filter(e=>e.funil===fn).map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>)}
       </select>
-      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.5,marginTop:5}}>Vale a regra “quando um lead chegar nesta etapa” — se ela entrega a um corretor ou a uma catraca, o lead segue sozinho.</div>
       <div style={{display:"flex",gap:8,alignItems:"center",marginTop:12,flexWrap:"wrap"}}>
         <button onClick={salvar} disabled={estado==="salvando"||!estado||estado==="salvo"} style={{background:estado==="pendente"?C.greenDeep:C.faint,color:"#fff",border:"none",borderRadius:10,padding:"10px 16px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>
           {estado==="salvando"?"Salvando…":"Salvar"}</button>
@@ -24623,7 +24597,7 @@ function FichasDeProduto({acoes,isMobile,cartao}){
       {!edit&&<button onClick={()=>setEdit({nome:"",texto:"",produto_id:""})} style={{background:C.greenDeep,color:"#fff",border:"none",borderRadius:10,padding:"7px 12px",fontSize:12,fontWeight:600,cursor:"pointer"}}>+ Nova ficha</button>}
     </div>
     <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:9}}>
-      Uma ficha por empreendimento: localização, diferenciais, o que explicar. A IA conhece todas as fichas ligadas: quando o cliente fala de um produto, ela usa a ficha dele. Ligada a um formulário do anúncio (Marketing → Formulários) ou a uma catraca, a ficha vira o produto principal de quem chega por ali. O que ela pode ou não falar continua sendo o que as orientações dizem.
+      O que a IA precisa saber de cada empreendimento.
     </div>
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"8px 10px",marginBottom:8}}>{erro}</div>}
     {edit&&<div style={{background:C.surface,borderRadius:11,padding:11,marginBottom:10,display:"flex",flexDirection:"column",gap:8}}>
@@ -24633,7 +24607,7 @@ function FichasDeProduto({acoes,isMobile,cartao}){
         <option value="">Sem imóvel do catálogo</option>
         {imoveis.map(p=><option key={p.id} value={p.id}>{p.titulo}</option>)}
       </select>
-      <div style={{color:C.faint,fontSize:10.5}}>Do catálogo vai só o que é público (local, cômodos, áreas, descrição do anúncio) — nunca observações internas, construtora ou valor.</div>
+      <div style={{color:C.faint,fontSize:10.5}}>Do catálogo vai só o que é público. Nunca valor, construtora ou observações internas.</div>
       <div style={{display:"flex",gap:8}}>
         <button onClick={salvar} disabled={!edit.nome.trim()} style={{background:edit.nome.trim()?C.greenDeep:C.faint,color:"#fff",border:"none",borderRadius:10,padding:"9px 14px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>Salvar ficha</button>
         <button onClick={()=>setEdit(null)} style={{background:C.card,color:C.sub,border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 14px",fontSize:12.5,cursor:"pointer"}}>Cancelar</button>
@@ -24648,7 +24622,7 @@ function FichasDeProduto({acoes,isMobile,cartao}){
         <button onClick={()=>{ if(window.confirm(`Apagar a ficha “${fc.nome}”? Ela sai dos formulários e catracas em que está.`)) acoes.apagarFichaIA(fc.id).then(carregar).catch(e=>setErro(e.message)); }} style={{border:`1px solid ${C.line}`,background:C.surface,color:C.hot,borderRadius:10,padding:"5px 9px",fontSize:11,cursor:"pointer"}}>×</button>
       </div>
       <div style={{color:C.faint,fontSize:11,marginTop:4,lineHeight:1.5}}>
-        {[...fc.formularios.map(x=>"Formulário "+x.nome),...fc.catracas.map(x=>"Catraca "+x.nome)].join(" · ")||"Ainda não está ligada a nenhum formulário nem catraca."}
+        {[...fc.formularios.map(x=>"Formulário "+x.nome),...fc.catracas.map(x=>"Catraca "+x.nome)].join(" · ")||"Sem formulário nem catraca."}
         {fc.produto_titulo&&<span> · imóvel: {fc.produto_titulo}</span>}</div>
     </div>)}
   </React.Fragment>);
@@ -25996,13 +25970,13 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
 
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <div style={{flex:"1 1 190px"}}>
-          {rot("Prazo sem interação","Vazio = esta etapa não é medida (a etapa continua existindo).")}
+          {rot("Prazo sem interação","Vazio = sem prazo.")}
           <CampoDuracao rotulo="Prazo sem interação" minutos={f.sla_minutes} estilo={entrada} aoSalvar={(m)=>{setF({...f,sla_minutes:m});salvar({sla_minutes:m});}}/></div>
         <div style={{flex:"1 1 190px"}}>
-          {rot("Avisar antes","Quanto antes de vencer o card fica âmbar. Vazio = a 3/4 do prazo.")}
+          {rot("Avisar antes","O card fica âmbar.")}
           <CampoDuracao rotulo="Avisar antes" minutos={f.warning_before_minutes} estilo={entrada} aoSalvar={(m)=>{setF({...f,warning_before_minutes:m});salvar({warning_before_minutes:m});}}/></div>
         <div style={{flex:"1 1 130px"}}>
-          {rot("Tipo de desfecho","Ganho e perdido fecham o atendimento.")}
+          {rot("Tipo de desfecho")}
           <select value={f.status_type||"aberto"} onChange={e=>salvar({status_type:e.target.value})} style={entrada}>
             <option value="aberto">Em andamento</option>
             <option value="ganho">Ganho</option>
@@ -26021,7 +25995,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
             style={{width:16,height:16,accentColor:C.green,cursor:"pointer"}}/>
           Avisar o corretor no celular quando o prazo vencer</label></div>:null}
       <div>
-        {rot("Lembrete das tarefas criadas nesta etapa","O aviso no celular antes da hora da tarefa (ex.: Agendamento, 1 h antes da visita). Quem cria a tarefa ainda pode trocar.")}
+        {rot("Lembrete das tarefas criadas nesta etapa")}
         <select value={f.lembrete_min||""} onChange={e=>{const v=e.target.value?Number(e.target.value):null; setF({...f,lembrete_min:v}); salvar({lembrete_min:v||0});}} style={entrada}>
           <option value="">Sem padrão (visita e videochamada: 1 h antes)</option>
           {LEMBRETES_TAREFA.filter(x=>x[0]).map(([v,t])=><option key={v} value={v}>{t}</option>)}
@@ -26034,9 +26008,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
           onChange={e=>{setF({...f,counts_as_conversion:e.target.checked});salvar({counts_as_conversion:e.target.checked});}}
           style={{marginTop:2,width:16,height:16,accentColor:C.green,cursor:"pointer"}}/>
         <span style={{fontSize:11.5,color:C.sub,lineHeight:1.5}}>
-          <b style={{color:C.ink}}>Conta como conversão.</b> Marque só os degraus comerciais.
-          Etapa administrativa — documentação, análise — é trabalho necessário que não é avanço
-          de venda, e contá-la faz o relatório dizer que a operação converteu quando ela só juntou papel.
+          <b style={{color:C.ink}}>Conta como conversão.</b> Só degraus comerciais, não documentação ou análise.
         </span>
       </label>
 
@@ -26062,9 +26034,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
           onChange={e=>{setF({...f,entrada_comercial:e.target.checked});salvar({entrada_comercial:e.target.checked});}}
           style={{marginTop:2,width:16,height:16,accentColor:C.green,cursor:"pointer"}}/>
         <span style={{fontSize:11.5,color:C.sub,lineHeight:1.5}}>
-          <b style={{color:C.ink}}>Início do processo comercial.</b> A base do funil de conversão é quem chega
-          aqui (ou adiante). O que vem antes — Inbox, triagem — não entra na base. Só uma etapa por funil;
-          sem nenhuma marcada, vale a primeira que conta como conversão.
+          <b style={{color:C.ink}}>Início do processo comercial.</b> O funil de conversão começa aqui. Uma por funil.
         </span>
       </label>}
 
@@ -26125,7 +26095,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
             Não tirar o lead de quem já é corretor dele</label>}
           {fora&&<div style={{color:C.hot,fontSize:11,lineHeight:1.45}}>A pessoa configurada não está mais ativa: o lead vai chegar sem dono até você escolher outra.</div>}
           {catFora&&<div style={{color:C.hot,fontSize:11,lineHeight:1.45}}>A catraca escolhida foi desativada: o lead vai pela catraca principal até você escolher outra.</div>}
-          <div>{rot("Etiquetas","Toque uma vez para colocar, de novo para tirar, e mais uma para não mexer.")}
+          <div>{rot("Etiquetas","Toque para colocar, tirar ou não mexer.")}
             {tagsCasa===null?<div style={{color:C.faint,fontSize:11}}>Carregando…</div>:
             <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
               {tagsCasa.map(t=>{const poe=(cfg.adicionar_tags||[]).includes(t.id), tira=(cfg.remover_tags||[]).includes(t.id);
@@ -26140,14 +26110,13 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
                   border:`1px solid ${cfg.tag_do_corretor?C.green:C.line}`,background:cfg.tag_do_corretor?C.greenSoft:C.card,
                   color:cfg.tag_do_corretor?C.greenDeep:C.sub}}>
                 {cfg.tag_do_corretor?"+ ":""}Nome do corretor que recebeu</button>
-              {!tagsCasa.length&&<span style={{color:C.faint,fontSize:11,alignSelf:"center"}}>Crie etiquetas na ficha de um lead para usá-las aqui.</span>}
+              {!tagsCasa.length&&<span style={{color:C.faint,fontSize:11,alignSelf:"center"}}>Crie etiquetas na ficha de um lead.</span>}
             </div>}
           </div>
           <div style={{color:C.faint,fontSize:10.5,lineHeight:1.5}}>
             {resumo?<React.Fragment>Ao chegar aqui, o lead <b style={{color:C.sub}}>{resumo}</b>. </React.Fragment>:null}
-            Vale quando alguém move o lead para esta etapa — na mão, no funil ou confirmando a sugestão da IA.
-            {cfg.distribuir==="rodizio"&&" Na roleta só entra quem marcou disponibilidade; se ninguém estiver, o lead fica sem dono e quem moveu recebe o aviso."}
-            {indice===0&&" Vale também para o lead novo que nasce nesta etapa: com a roleta (ou uma pessoa) aqui, ele vai direto para o corretor em vez da atendente da vez ou da fila."}
+            {cfg.distribuir==="rodizio"&&"Na roleta só entra quem está disponível. "}
+            {indice===0&&"Vale também para o lead novo que nasce aqui."}
           </div>
           {/* AO PEGAR O LEAD (07/11/2026, pedido do Fernando: "quando o
               corretor coletar o lead na roleta, mover para LEAD"). */}
@@ -26196,8 +26165,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
       {confirmar&&<div style={{background:C.hotSoft,border:`1px solid ${C.hot}44`,borderRadius:10,padding:11}}>
         <div style={{color:C.hot,fontSize:12,fontWeight:700,marginBottom:4}}>Apagar "{etapa.name}"?</div>
         <div style={{color:C.sub,fontSize:11.5,lineHeight:1.55,marginBottom:9}}>
-          Só dá para apagar etapa vazia. Se houver lead dentro, o caminho é <b>desativar</b>:
-          ela sai do fluxo e do kanban, e os leads continuam onde estão até alguém movê-los.
+          Só etapa vazia pode ser apagada. Com leads, <b>desative</b>.
         </div>
         <div style={{display:"flex",gap:7}}>
           <button onClick={()=>acoes.apagarEtapa(etapa.id).then(()=>{setConfirmar(false);aoMudar();})
@@ -26260,7 +26228,7 @@ function CadenciaDaEtapa({etapaId,acoes,isMobile}){
       <span style={{display:"inline-flex",transform:aberta?"rotate(90deg)":"none"}}><Icon n="chevron" size={11} color={C.faint}/></span>
     </button>
     {aberta&&<div style={{padding:"0 11px 11px",display:"flex",flexDirection:"column",gap:8}}>
-      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.45}}>Ao entrar nesta etapa, cada passo vira uma tarefa do lead. Dia 1 é o dia da entrada. A tarefa conclui sozinha com a ação certa; "conversa efetiva" só com ligação atendida ou resposta do cliente. Sair da etapa tira o que ficou em aberto. Não segura o prazo da etapa.</div>
+      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.45}}>Cada passo vira uma tarefa ao entrar na etapa. Dia 1 é o dia da entrada.</div>
       {!passos&&<div style={{color:C.faint,fontSize:11.5}}>Carregando…</div>}
       {passos&&passos.length===0&&!importando&&<div style={{color:C.faint,fontSize:11.5}}>Nenhum passo ainda.</div>}
       {passos&&passos.map((p,i)=><div key={p.id||"n"+i} style={{border:`1px solid ${C.line}`,borderRadius:10,padding:8,background:p.ativo===false?C.surface:C.card,display:"flex",flexDirection:"column",gap:6,opacity:p.ativo===false?.6:1}}>
@@ -26280,7 +26248,7 @@ function CadenciaDaEtapa({etapaId,acoes,isMobile}){
       </div>)}
       {importando&&<div style={{border:`1px dashed ${C.green}66`,borderRadius:10,padding:9,display:"flex",flexDirection:"column",gap:6}}>
         <div style={{color:C.ink,fontSize:11.5,fontWeight:700}}>Importar de um documento</div>
-        <div style={{color:C.faint,fontSize:10.5,lineHeight:1.4}}>Um passo por linha, começando com "Dia 1", "Dia 2"… (o horário, se houver, na mesma linha). As linhas seguintes viram a instrução. Aceita .docx, .txt, .csv e .xlsx — PDF: copie o texto e cole.</div>
+        <div style={{color:C.faint,fontSize:10.5,lineHeight:1.4}}>Um passo por linha, começando com "Dia 1", "Dia 2". Aceita .docx, .txt, .csv e .xlsx. De PDF, cole o texto.</div>
         <textarea value={texto} onChange={e=>setTexto(e.target.value)} rows={5} placeholder={"Dia 1 - Ligar para o cliente às 10h\nApresente-se e confirme o interesse.\nDia 2 - Enviar a apresentação"} style={{...campo,width:"100%",fontFamily:FONT,resize:"vertical"}}/>
         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
           <button type="button" disabled={estado==="lendo"} onClick={()=>extrair({texto})} style={{background:C.greenDeep,color:"#fff",border:"none",borderRadius:10,padding:"7px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}}>{estado==="lendo"?"Lendo…":"Ler o texto"}</button>
@@ -26782,8 +26750,7 @@ function ConexaoConfig({acoes,session,isMobile}){
       {confirmando&&<div style={{background:C.hotSoft,border:`1px solid ${C.hot}44`,borderRadius:11,padding:12,marginTop:12}}>
         <div style={{color:C.hot,fontSize:12.5,fontWeight:700,marginBottom:3}}>Desconectar o WhatsApp da imobiliária?</div>
         <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-          <b>A equipe inteira</b> para de enviar e de receber até alguém parear o número de novo (lendo o QR Code, na
-          Uazapi) ou trocar as credenciais (na API oficial). As conversas ficam guardadas. Escreva <b>DESCONECTAR</b> para confirmar.
+          <b>A equipe inteira</b> para de enviar e receber até o número ser conectado de novo. As conversas ficam guardadas. Escreva <b>DESCONECTAR</b> para confirmar.
         </div>
         <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
           <input value={palavra} onChange={e=>setPalavra(e.target.value.toUpperCase())} placeholder="DESCONECTAR"
@@ -27024,10 +26991,7 @@ function NumerosDaEquipe({acoes,isMobile}){
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>Números dos corretores</span>
     </div>
     <div style={{color:C.faint,fontSize:11.5,lineHeight:1.6,marginBottom:11}}>
-      O corretor pode atender pelo <b>número dele</b> sem sair do CRM — a conversa continua
-      aqui, com histórico e relatório iguais. Cada número é uma instância na Uazapi e
-      <b> tem custo mensal</b>, por isso quem libera é você. Ligar o aparelho é com ele,
-      em Minha conta → Meu WhatsApp.
+      O corretor atende pelo número dele dentro do CRM. Cada número <b>tem custo mensal</b>.
     </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:10}}>{erro}</div>}
@@ -27069,8 +27033,7 @@ function NumerosDaEquipe({acoes,isMobile}){
           <Icon n={u.canal_liberado?"check":"userplus"} size={12}/>{first(u.name)}</button>)}
       </div>
       <div style={{color:C.faint,fontSize:11,marginTop:8,lineHeight:1.5}}>
-        Liberado, a pessoa (corretor, atendente ou gestor) vê a opção em Minha conta e liga o número dela.
-        Tirar a liberação <b>desliga a linha</b> e devolve as conversas dela para o número da imobiliária.
+        A pessoa liga o número em Minha conta. Tirar a liberação <b>desliga a linha</b>.
       </div>
     </React.Fragment>}
   </div>;
