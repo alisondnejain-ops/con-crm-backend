@@ -213,6 +213,51 @@ try {
   assert.equal((await pagina("/cetrolab/previa/chiabai?busca=1&bairro=Santa%20Paula%20I")).status, 200);
   assert.equal((await pagina("/cetrolab/previa/nao-existe")).status, 404);
 
+  caso("Prime (site da Chiabai): atalhos com sub-opções, filtros novos, ordenar, favoritos e tipos no menu");
+  const pl = imovel({ titulo: "Residencial Em Obras", bairro: "Centro", valor: 450000 });
+  db.prepare("UPDATE produtos SET estagio = 'construcao', categoria = 'apartamento' WHERE id = ?").run(pl);
+  const mar = imovel({ titulo: "Frente Mar Azul", bairro: "Orla", valor: 1700000 });
+  db.prepare(`UPDATE produtos SET caracteristicas = '["vista_mar"]' WHERE id = ?`).run(mar);
+  const sup = imovel({ titulo: "Mansão do Lago", bairro: "Lago", valor: 3500000 });
+  let pr = await pagina("/imoveis/rota-imoveis?previa=prime");
+  assert.equal(pr.status, 200);
+  assert.ok(pr.html.includes("Imóveis na planta?") && pr.html.includes("Vista para o mar?") && pr.html.includes("Alto padrão?"), "os atalhos do site da Chiabai");
+  assert.ok(pr.html.includes("padrao=alto") && pr.html.includes("padrao=super"), "alto padrão com as duas faixas");
+  assert.ok(pr.html.includes("Mais filtros"), "quartos e valor ficam em Mais filtros");
+  assert.ok(pr.html.includes("tipo=apartamento"), "o menu lista os tipos do catálogo");
+  assert.ok(pr.html.includes('data-id="') && pr.html.includes("fav-link"), "coração nos cartões e o link dos favoritos");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&padrao=alto");
+  assert.ok(pr.html.includes("Frente Mar Azul") && !pr.html.includes("Mansão do Lago") && !pr.html.includes("Apartamento na Orla"), "alto padrão: de 1,5 mi a 3 mi");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&padrao=super");
+  assert.ok(pr.html.includes("Mansão do Lago") && !pr.html.includes("Frente Mar Azul"), "super alto padrão: a partir de 3 mi");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&vista=mar");
+  assert.ok(pr.html.includes("Frente Mar Azul") && !pr.html.includes("Mansão do Lago"));
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&planta=1");
+  assert.ok(pr.html.includes("Residencial Em Obras") && !pr.html.includes("Mansão do Lago"));
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&busca=1&finalidade=venda&ordem=menor");
+  assert.ok(pr.html.indexOf("Apartamento na Orla") < pr.html.indexOf("Mansão do Lago"), "menor preço primeiro");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&busca=1&finalidade=venda&ordem=maior");
+  assert.ok(pr.html.indexOf("Mansão do Lago") < pr.html.indexOf("Apartamento na Orla"), "maior preço primeiro");
+  pr = await pagina(`/imoveis/rota-imoveis?previa=prime&favoritos=${sup}`);
+  assert.ok(pr.html.includes("Meus favoritos") && pr.html.includes("Mansão do Lago") && !pr.html.includes("Frente Mar Azul"), "favoritos: só os ids marcados");
+  pr = await pagina(`/imoveis/rota-imoveis?previa=prime&favoritos=x' OR 1=1--`);
+  assert.equal(pr.status, 200);
+  assert.ok(pr.html.includes("Nenhum favorito ainda"), "id fora do formato é ignorado");
+
+  caso("Prime: CRECI, endereço e telefones no rodapé; Trabalhe conosco e a política de privacidade");
+  r = await gestor.send("PATCH", "/site/conteudo", { creci: "9269-J", endereco: "Av. João Mendes, 1528\nVila Velha/ES", telefones: ["(27) 99788-1687"], privacidade: "A {imobiliaria} cuida dos seus dados." });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.telefones, ["27997881687"]);
+  assert.equal((await gestor.send("PATCH", "/site/conteudo", { telefones: ["123"] })).status, 400, "telefone sem DDD é recusado");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime");
+  assert.ok(pr.html.includes("CRECI 9269-J") && pr.html.includes("Av. João Mendes, 1528") && pr.html.includes("(27) 99788-1687"), "rodapé com os dados da empresa");
+  assert.ok(pr.html.includes("Trabalhe conosco") && pr.html.includes("pagina=privacidade"), "Institucional com Trabalhe conosco e a política");
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime&pagina=privacidade");
+  assert.ok(pr.html.includes("A Rota Imóveis cuida dos seus dados."), "a política com o nome da imobiliária");
+  await gestor.send("PATCH", "/site/conteudo", { privacidade: "" });
+  pr = await pagina("/imoveis/rota-imoveis?previa=prime");
+  assert.ok(!pr.html.includes("pagina=privacidade"), "sem texto, sem link da política");
+
   console.log("\nTudo certo ✅");
 } catch (e) {
   console.error("\nFALHOU:", e.message);

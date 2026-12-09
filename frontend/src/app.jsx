@@ -21122,6 +21122,8 @@ function resumoDoConteudo(r){
   if(redes) p.push(redes===1?"1 rede":`${redes} redes`);
   if((r.equipe||[]).length) p.push(`${r.equipe.length} na equipe`);
   if((r.depoimentos||[]).length) p.push(`${r.depoimentos.length} depoimento${r.depoimentos.length>1?"s":""}`);
+  if((r.creci||"").trim()) p.push("CRECI");
+  if((r.privacidade||"").trim()) p.push("política de privacidade");
   return p.length?p.join(" · "):"Nada preenchido ainda";
 }
 
@@ -21150,26 +21152,49 @@ function GavetaSite({titulo,resumo,aberta,onAlternar,alerta,children,isMobile}){
    sobre nós, redes sociais, quem da equipe aparece (um por um, escolha da
    gestão) e depoimentos. Sem conteúdo, a seção não aparece no site: nada é
    preenchido de exemplo. Um Salvar para tudo, como a marca. */
+/* Um ponto de partida para a política de privacidade do site. A imobiliária
+   revisa e ajusta: é dela a responsabilidade pelo texto que publica. */
+const TEXTO_BASE_PRIVACIDADE=`Esta política explica como a {imobiliaria} trata os dados pessoais de quem visita este site e entra em contato conosco.
+
+Quais dados coletamos
+Quando você fala com a gente pelo WhatsApp, recebemos o seu nome, o seu número e as informações que você escolher nos passar sobre o imóvel que procura. O site em si não pede cadastro.
+
+Para que usamos
+Para responder ao seu contato, apresentar imóveis, agendar visitas e dar andamento ao atendimento que você pediu. Não vendemos os seus dados.
+
+Cookies e medição
+O site pode usar ferramentas de medição de visitas e de anúncios (como o Pixel do Facebook e o Google Tag Manager), que guardam cookies no seu navegador. Você pode apagar ou bloquear os cookies nas configurações do navegador.
+
+Os favoritos
+Os imóveis que você marca com o coração ficam guardados apenas neste aparelho, no seu navegador.
+
+Seus direitos
+Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir para saber quais dados temos sobre você, corrigi-los ou excluí-los. Basta falar conosco pelo WhatsApp do site.`;
+
+// Os três telefones do rodapé, sempre três caixas (as vazias não vão ao servidor).
+const tres=(l)=>[0,1,2].map(n=>{const t=(l||[])[n];return t?fmtTel(t.length<=11?"55"+t:t):"";});
 function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
   const [c,setC]=useState(null); const [f,setF]=useState(null);
   const [erro,setErro]=useState(""); const [ok,setOk]=useState(""); const [salvando,setSalvando]=useState(false);
   const carregar=(r)=>{setC(r);setF({sobre:r.sobre,instagram:r.instagram,facebook:r.facebook,youtube:r.youtube,equipe:r.equipe||[],
-    depoimentos:(r.depoimentos||[]).length?r.depoimentos:[]});
+    depoimentos:(r.depoimentos||[]).length?r.depoimentos:[],creci:r.creci||"",endereco:r.endereco||"",
+    telefones:tres(r.telefones),privacidade:r.privacidade||""});
     if(aoResumo) aoResumo(resumoDoConteudo(r));};
   useEffect(()=>{acoes.conteudoDoSite().then(carregar).catch(e=>setErro(e.message));},[]);
   async function salvar(){
     setErro("");setOk("");setSalvando(true);
-    try{ carregar(await acoes.salvarConteudoDoSite(f)); setOk("Salvo."); setTimeout(()=>setOk(""),2600); }
+    try{ carregar(await acoes.salvarConteudoDoSite({...f,telefones:f.telefones.filter(x=>x.trim())})); setOk("Salvo."); setTimeout(()=>setOk(""),2600); }
     catch(e){ setErro(e.message); } finally{ setSalvando(false); }
   }
   if(!f) return erro?<div style={{...cartao,color:C.hot,fontSize:12.5}}>{erro}</div>:null;
   const entrada={width:"100%",boxSizing:"border-box",border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 12px",fontSize:14,background:C.surface,color:C.ink,fontFamily:"inherit"};
   const marcado=(id)=>f.equipe.includes(id);
   const alternar=(id)=>setF({...f,equipe:marcado(id)?f.equipe.filter(x=>x!==id):[...f.equipe,id]});
-  const mudo=JSON.stringify(f)!==JSON.stringify({sobre:c.sobre,instagram:c.instagram,facebook:c.facebook,youtube:c.youtube,equipe:c.equipe||[],depoimentos:c.depoimentos||[]});
+  const mudo=JSON.stringify(f)!==JSON.stringify({sobre:c.sobre,instagram:c.instagram,facebook:c.facebook,youtube:c.youtube,equipe:c.equipe||[],depoimentos:c.depoimentos||[],
+    creci:c.creci||"",endereco:c.endereco||"",telefones:tres(c.telefones),privacidade:c.privacidade||""});
   return <div style={embutido?{}:cartao}>
     {!embutido&&<div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700}}>Conteúdo do site</div>}
-    <div style={{color:C.faint,fontSize:12,marginTop:embutido?0:3,marginBottom:14,lineHeight:1.5}}>Aparece no modelo Institucional. O que ficar em branco não aparece no site.</div>
+    <div style={{color:C.faint,fontSize:12,marginTop:embutido?0:3,marginBottom:14,lineHeight:1.5}}>Aparece nos modelos Institucional e Prime. O que ficar em branco não aparece no site.</div>
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
       <div>{rotulo("Sobre nós")}
         <textarea value={f.sobre} onChange={e=>setF({...f,sobre:e.target.value})} rows={5} maxLength={1500}
@@ -21180,6 +21205,23 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
           {[["instagram","https://instagram.com/…"],["facebook","https://facebook.com/…"],["youtube","https://youtube.com/@…"]].map(([k,ph])=>
             <input key={k} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})} placeholder={ph} aria-label={k} inputMode="url" style={entrada}/>)}
         </div></div>
+      <div>{rotulo("Dados da empresa (rodapé)")}
+        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"minmax(0,1fr) minmax(0,2fr)",gap:8}}>
+          <input value={f.creci} maxLength={30} onChange={e=>setF({...f,creci:e.target.value})} placeholder="CRECI (ex.: 9269-J)" aria-label="CRECI" style={entrada}/>
+          <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(3,minmax(0,1fr))",gap:8}}>
+            {f.telefones.map((t,n)=><input key={n} value={t} inputMode="tel" onChange={e=>{const l=[...f.telefones];l[n]=e.target.value;setF({...f,telefones:l});}}
+              placeholder={`Telefone ${n+1}`} aria-label={`Telefone ${n+1}`} style={entrada}/>)}</div>
+        </div>
+        <textarea value={f.endereco} maxLength={300} rows={3} onChange={e=>setF({...f,endereco:e.target.value})}
+          placeholder={"Endereço da unidade (ex.: Av. João Mendes, 1528 - Loja 1\nPraia de Itaparica, Vila Velha/ES)"} aria-label="Endereço" style={{...entrada,resize:"vertical",marginTop:8,lineHeight:1.5}}/></div>
+      <div>{rotulo("Política de privacidade")}
+        <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Com texto, o site ganha a página "Política de privacidade" no menu e no rodapé. {"{imobiliaria}"} vira o nome da imobiliária. Confira com o jurídico antes de publicar.</div>
+        <textarea value={f.privacidade} maxLength={8000} rows={6} onChange={e=>setF({...f,privacidade:e.target.value})}
+          placeholder="Como a imobiliária trata os dados de quem visita o site e entra em contato." style={{...entrada,resize:"vertical",lineHeight:1.55}}/>
+        <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}>
+          {!f.privacidade.trim()?<button type="button" onClick={()=>setF({...f,privacidade:TEXTO_BASE_PRIVACIDADE})}
+            style={{border:`1px dashed ${C.green}88`,background:C.greenSoft,color:C.greenMid,borderRadius:10,padding:"8px 12px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Usar um texto base</button>:<span/>}
+          <span style={{color:C.faint,fontSize:11}}>{f.privacidade.length}/8000</span></div></div>
       <div>{rotulo(`Equipe no site (${f.equipe.length})`)}
         <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Só aparece quem você marcar, na ordem em que marcar. Vai nome, foto (a de Minha conta) e função — nunca telefone nem e-mail: o contato é sempre o WhatsApp da imobiliária.</div>
         <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
@@ -21280,7 +21322,7 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
           <IdentidadeConfig acoes={acoes} isMobile={isMobile}/>
         </GavetaSite>
         <GavetaSite titulo="Conteúdo do site" isMobile={isMobile} aberta={aberta==="conteudo"} onAlternar={()=>alternar("conteudo")}
-          resumo={resumoConteudo?`${resumoConteudo} · usado no Institucional`:"Sobre nós, redes, equipe e depoimentos"}>
+          resumo={resumoConteudo?`${resumoConteudo} · usado no Institucional e no Prime`:"Sobre nós, redes, equipe e depoimentos"}>
           <ConteudoDoSite acoes={acoes} isMobile={isMobile} cartao={cartao} embutido aoResumo={setResumoConteudo}/>
         </GavetaSite>
 
