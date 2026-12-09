@@ -232,6 +232,28 @@ export function veFunilInteiro(user, pid) {
 /* Gestor (não diretor, não master) responsável de algum nível, numa conta
    que tem diretor ativo. Sem diretor na conta, o gestor faz o que é da
    diretoria (regra das quatro funções) e continua vendo tudo. */
+/* A GERÊNCIA de quem chefia um nível (09/12/2026): os níveis que ele chefia e
+   os de baixo, e as pessoas deles. Não depende de "quais leads vê" — sem
+   isto, a diretoria personalizar o gerente na aba Permissões (o que grava um
+   escopo) o fazia deixar de ser gerente, e a liberação da Estrutura nunca
+   valia. É o que limita Estrutura e Permissões para ele. null = não chefia. */
+export function gerenciaDe(user) {
+  if (!user || !user.id) return null;
+  const u = db.prepare("SELECT id, org_id, role, cargo, COALESCE(master,0) master FROM users WHERE id=?").get(user.id);
+  if (!u) return null;
+  const orgId = user.org_id || u.org_id;
+  if (!gerenteRestrito(orgId, u)) return null;
+  const niveis = niveisDaConta(orgId);
+  const vistos = new Set();
+  for (const n of niveis) if (n.responsavel_id === u.id) for (const x of abaixo(niveis, n.id)) vistos.add(x);
+  const ids = new Set([u.id]);
+  if (vistos.size) {
+    const lista = [...vistos];
+    for (const p of db.prepare(`SELECT id FROM users WHERE org_id=? AND nivel_id IN (${lista.map(() => "?").join(",")})`).all(orgId, ...lista)) ids.add(p.id);
+    for (const n of niveis) if (vistos.has(n.id) && n.responsavel_id) ids.add(n.responsavel_id);
+  }
+  return { ids, niveis: vistos, funis: alcanceDe(user).funis || null };
+}
 function gerenteRestrito(orgId, u) {
   if (u.role !== "adm" || u.master || u.cargo === "diretor") return false;
   if (!db.prepare("SELECT 1 FROM estrutura_niveis WHERE org_id=? AND responsavel_id=? LIMIT 1").get(orgId, u.id)) return false;

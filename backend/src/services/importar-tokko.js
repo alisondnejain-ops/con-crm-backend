@@ -309,5 +309,44 @@ export function importar(orgId, user, lidos) {
     const upd = db.prepare("UPDATE produtos SET categoria=?, atualizado_em=? WHERE id=? AND org_id=?");
     for (const x of reclassificar) upd.run(x.categoria, agora, x.id, orgId);
   })();
+  ligarCaptadores(orgId);
   return { criados, fotos, ja_importados: lidos.imoveis.length - criados, reclassificados: reclassificar.length };
 }
+
+/* LIGAR O CAPTADOR À CONTA DELE (09/12/2026, pedido do Ali: o corretor que
+   captou um imóvel importado não conseguia editar). Na importação o imóvel
+   só ficava ligado a quem tinha o nome IDÊNTICO ao do Tokko; o resto ficou só
+   com o nome escrito, sem conta — e sem conta, ninguém é "o captador".
+   Aqui: o nome inteiro igual (sem acento/maiúscula) ou, se não, o mesmo
+   primeiro e último nome — e só quando UMA pessoa da equipe bate. Na dúvida,
+   não liga: a gestão escolhe em "Ligar captadores". */
+const chaveCurta = (n) => { const p = semAcento(n).split(" ").filter(Boolean); return p.length >= 2 ? `${p[0]} ${p[p.length - 1]}` : null; };
+export function ligarCaptadores(orgId) {
+  const equipe = db.prepare("SELECT id, name FROM users WHERE org_id=? AND status='ativo' AND COALESCE(master,0)=0").all(orgId);
+  const porInteiro = new Map(), porCurto = new Map();
+  for (const u of equipe) {
+    const k = semAcento(u.name); porInteiro.set(k, porInteiro.has(k) ? null : u);
+    const c = chaveCurta(u.name); if (c) porCurto.set(c, porCurto.has(c) ? null : u);
+  }
+  const nomes = db.prepare("SELECT DISTINCT captador_nome n FROM produtos WHERE org_id=? AND captador_id IS NULL AND captador_nome IS NOT NULL AND captador_nome <> ''").all(orgId).map(r => r.n);
+  let ligados = 0;
+  const upd = db.prepare("UPDATE produtos SET captador_id=? WHERE org_id=? AND captador_id IS NULL AND captador_nome=?");
+  for (const nome of nomes) {
+    const u = porInteiro.get(semAcento(nome)) || (chaveCurta(nome) && porCurto.get(chaveCurta(nome))) || null;
+    if (u) ligados += upd.run(u.id, orgId, nome).changes;
+  }
+  return ligados;
+}
+/* Os nomes de captador que ainda não têm conta ligada, com quantos imóveis. */
+export function captadoresSemConta(orgId) {
+  return db.prepare(`SELECT captador_nome AS nome, COUNT(*) AS imoveis FROM produtos WHERE org_id=? AND captador_id IS NULL
+    AND captador_nome IS NOT NULL AND captador_nome <> '' GROUP BY captador_nome ORDER BY imoveis DESC, nome`).all(orgId);
+}
+/* A gestão liga um nome a uma pessoa: vale para todos os imóveis com esse nome sem conta. */
+export function ligarCaptador(orgId, nome, userId) {
+  const u = db.prepare("SELECT id, name FROM users WHERE id=? AND org_id=? AND status='ativo' AND COALESCE(master,0)=0").get(userId, orgId);
+  if (!u) return { erro: "Pessoa não encontrada na equipe.", status: 404 };
+  const n = db.prepare("UPDATE produtos SET captador_id=? WHERE org_id=? AND captador_id IS NULL AND captador_nome=?").run(u.id, orgId, String(nome || "")).changes;
+  return { ligados: n };
+}
+

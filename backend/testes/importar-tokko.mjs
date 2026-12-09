@@ -111,5 +111,28 @@ await caso("7. Subir de novo corrige o tipo antigo (Condo → casa em condomíni
   assert.equal(db.prepare("SELECT categoria FROM produtos WHERE importado_de='tokko:20'").get().categoria, "casa_condominio");
   assert.equal(db.prepare("SELECT categoria FROM produtos WHERE importado_de='tokko:21'").get().categoria, "apartamento");
 });
+await caso("8. Captador com nome diferente: liga por primeiro e último nome; o resto a gestão liga na mão, e o corretor passa a editar", async () => {
+  const paula = novo("Paula Souza", "p@t.com", "corretor");
+  const x = `<?xml version="1.0" encoding="UTF-8"?><properties>${imovel({ id: "30", status: "2", produtor: "PAULA CRISTINA SOUZA" })}${imovel({ id: "31", status: "2", produtor: "Zé do Tokko" })}</properties>`;
+  r = await enviar(G, x, false); assert.equal(r.body.criados, 2);
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:30'").get().captador_id, paula, "Paula Cristina Souza = Paula Souza");
+  const semConta = await get(G, "/produtos/captadores/sem-conta");
+  assert.ok(semConta.body.captadores.some(c => c.nome === "Zé do Tokko"));
+  assert.equal((await get(M, "/produtos/captadores/sem-conta")).status, 403, "o corretor não liga captador");
+  const lig = await fetch(`${BASE}/produtos/captadores/ligar`, { method: "POST", headers: { authorization: "Bearer " + G, "content-type": "application/json" }, body: JSON.stringify({ nome: "Zé do Tokko", user_id: marina }) }).then(r => r.json());
+  assert.equal(lig.ligados, 1);
+  const id = db.prepare("SELECT id FROM produtos WHERE importado_de='tokko:31'").get().id;
+  const atual = (await get(M, `/produtos/${id}`)).body;
+  const ed = await fetch(`${BASE}/produtos/${id}`, { method: "PATCH", headers: { authorization: "Bearer " + M, "content-type": "application/json" }, body: JSON.stringify({ ...atual, titulo: "Editado pela Marina" }) });
+  assert.equal(ed.status, 200, "a captadora edita o imóvel importado");
+});
+await caso("9. O código do imóvel é o que veio no arquivo (reference_code), no site e na busca por código", async () => {
+  await fetch(`${BASE}/site`, { method: "PATCH", headers: { authorization: "Bearer " + G, "content-type": "application/json" }, body: JSON.stringify({ ligado: true, whatsapp: "(27) 99999-0000", slug: "imob-t" }) });
+  const html = await (await fetch(`${BASE}/imoveis/imob-t?busca=1&codigo=ap30`)).text();
+  assert.ok(html.includes("Apto 30") && !html.includes("Apto 1 "), "a busca pelo código do arquivo acha só esse imóvel");
+  const id = db.prepare("SELECT id FROM produtos WHERE importado_de='tokko:30'").get().id;
+  const pg = await (await fetch(`${BASE}/imoveis/imob-t/${id}/x`, { redirect: "follow" })).text();
+  assert.ok(pg.includes("AP30"), "a página do imóvel mostra o código do arquivo");
+});
 console.log(falhas ? `\n${falhas} falha(s).` : "\nOK — importar do Tokko.");
 process.exit(falhas ? 1 : 0);

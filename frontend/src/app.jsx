@@ -1687,7 +1687,7 @@ function toSession(u){
              Equipe, Conexão nem Assinatura, sem nenhum erro aparecer. */
           gestor:!!u.gestor,
           // Diretor x gestor (04/12/2026): o servidor decide; aqui só esconde botão.
-          cargo:u.cargo||null, diretoria:!!u.diretoria, gerente:!!u.gerente,
+          cargo:u.cargo||null, diretoria:!!u.diretoria, gerente:!!u.gerente, chefia:!!u.chefia,
           // Permissões a mais que o gestor deu ao corretor (31/10/2026).
           permissoes:Array.isArray(u.permissoes)?u.permissoes:[],
           avatar:u.avatar_url||null,ini:initials(u.name),
@@ -2261,6 +2261,8 @@ function ConCRM(){
       xhr.send(file);
     }),
     // Backup do Tokko (XML cru). `previa` só conta, sem gravar.
+    captadoresSemConta:()=>api("/produtos/captadores/sem-conta"),
+    ligarCaptador:(nome,user_id)=>api("/produtos/captadores/ligar",{method:"POST",body:{nome,user_id}}),
     importarTokko:(xml,previa,aoProgredir,todos)=>new Promise((ok,falhou)=>{
       const xhr=new XMLHttpRequest();
       xhr.open("POST",`${API}/produtos/importar/tokko?${previa?"previa=1&":""}${todos?"todos=1":""}`);
@@ -20566,6 +20568,10 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
   const [portais,setPortais]=useState(false);
   const [importando,setImportando]=useState(false);
   const gestor=podeGerir(session);
+  /* Captadores importados sem conta ligada (09/12/2026): sem a ligação, o
+     corretor que captou não edita o imóvel. A gestão liga cada nome a alguém. */
+  const [semConta,setSemConta]=useState([]); const [ligando,setLigando]=useState(false);
+  useEffect(()=>{ if(supervisor) acoes.captadoresSemConta().then(r=>setSemConta(r.captadores||[])).catch(()=>{}); },[recarga]);
   // A busca não conta: ela fica sempre à vista, fora do bloco recolhível.
   const filtrosAtivos=[f.tipo,f.finalidade,f.cidade,f.bairro,f.quartos,f.valor_max,f.modalidade,f.pagamento,f.status,f.categoria,f.estagio,f.moeda,f.area_min,f.disponivel,f.captador].filter(Boolean).length;
 
@@ -20621,10 +20627,12 @@ function Imoveis({acoes,session,pessoas,equipeToda,isMobile,supervisor}){
             style={{...BOTAO_SECUNDARIO,textDecoration:"none",color:C.greenDeep}}><Icon n={icone} size={13}/>{texto}</a>)}
         {gestor&&veParte("imoveis.portais")&&<button onClick={()=>setPortais(true)} style={BOTAO_SECUNDARIO}><Icon n="link" size={14}/>Portais</button>}
         {gestor&&<button onClick={()=>setImportando(true)} style={BOTAO_SECUNDARIO} title="Trazer o catálogo do backup do Tokko Broker"><Icon n="upload" size={14}/>Importar</button>}
+        {supervisor&&semConta.length>0&&<button onClick={()=>setLigando(true)} style={{...BOTAO_SECUNDARIO,color:"#8a5a00",borderColor:"#e8c77b"}} title="Imóveis com captador sem conta na equipe"><Icon n="user" size={14}/>Ligar captadores ({semConta.length})</button>}
         <button onClick={()=>setEditando("novo")} style={BOTAO_PRIMARIO}><Icon n="plus" size={14}/>Cadastrar imóvel</button>
       </>}/>
       {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:12,clear:"both"}}>{erro}</div>}
       {importando&&<ImportarTokko acoes={acoes} isMobile={isMobile} aoFechar={(mudou)=>{setImportando(false);if(mudou)atualizar();}}/>}
+      {ligando&&<LigarCaptadores acoes={acoes} isMobile={isMobile} lista={semConta} equipe={equipeToda||pessoas||[]} aoMudar={setSemConta} aoFechar={(mudou)=>{setLigando(false);if(mudou)atualizar();}}/>}
 
       <div style={{display:"flex",gap:9,alignItems:"center",flexWrap:"wrap",marginBottom:filtrosAbertos?10:18}}>
         <div style={{flex:1,minWidth:isMobile?"100%":220,height:36,display:"flex",alignItems:"center",gap:8,border:"1px solid #dce4db",background:"#fff",borderRadius:10,padding:"0 11px"}}>
@@ -20772,6 +20780,35 @@ function CopiarEndereco({url,rotulo:rot}){
    indisponíveis: o navegador separa só os blocos disponíveis e reservados antes
    de subir — quem lê e decide o que entra continua sendo o servidor. Primeiro a
    prévia (nada é gravado), depois o botão com o número de verdade. */
+/* Ligar os captadores importados às contas da equipe (09/12/2026). */
+function LigarCaptadores({acoes,isMobile,lista,equipe,aoMudar,aoFechar}){
+  const [escolha,setEscolha]=useState({}); const [andando,setAndando]=useState(""); const [erro,setErro]=useState(""); const [mudou,setMudou]=useState(false);
+  async function ligar(nome){
+    const id=escolha[nome]; if(!id) return;
+    setErro(""); setAndando(nome);
+    try{ const r=await acoes.ligarCaptador(nome,id); aoMudar(r.captadores||[]); setMudou(true); }catch(e){ setErro(e.message); }finally{ setAndando(""); }
+  }
+  return <div className="tela-cheia" style={{position:"fixed",inset:0,background:"rgba(10,45,36,.45)",zIndex:300,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}
+    onClick={e=>{if(e.target===e.currentTarget&&!andando)aoFechar(mudou);}}>
+    <div style={{background:"#fff",width:"100%",maxWidth:600,maxHeight:isMobile?"92dvh":"88vh",overflowY:"auto",borderRadius:isMobile?"16px 16px 0 0":16,padding:isMobile?16:22,boxShadow:SOMBRA}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:6}}>
+        <div style={{fontFamily:DISPLAY,fontWeight:800,fontSize:18,color:C.ink,flex:1}}>Ligar captadores</div>
+        <button onClick={()=>aoFechar(mudou)} disabled={!!andando} aria-label="Fechar" style={{border:`1px solid ${C.line}`,background:"#fff",borderRadius:10,width:34,height:34,cursor:"pointer"}}><Icon n="x" size={14}/></button>
+      </div>
+      <div style={{fontSize:13,color:C.sub,lineHeight:1.5,marginBottom:14}}>Estes nomes vieram da importação e não batem com ninguém da equipe. Escolha quem é cada um: a pessoa passa a ser a captadora desses imóveis e pode editá-los.</div>
+      {lista.length===0&&<div style={{fontSize:13.5,color:C.green,fontWeight:600}}>Todos os captadores estão ligados.</div>}
+      {lista.map(c=><div key={c.nome} style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",padding:"10px 0",borderBottom:`1px solid ${C.line}`}}>
+        <div style={{flex:"1 1 180px",minWidth:0}}><div style={{fontWeight:700,fontSize:13.5,color:C.ink}}>{c.nome}</div><div style={{fontSize:12,color:C.faint}}>{c.imoveis} imóve{c.imoveis===1?"l":"is"}</div></div>
+        <select value={escolha[c.nome]||""} onChange={e=>setEscolha({...escolha,[c.nome]:e.target.value})} aria-label={`Quem é ${c.nome}`}
+          style={{flex:"1 1 160px",fontSize:isMobile?16:13,border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",background:C.surface,color:C.ink}}>
+          <option value="">Quem é?</option>{equipe.map(p=><option key={p.id} value={p.id}>{p.name||p.nome}</option>)}</select>
+        <button onClick={()=>ligar(c.nome)} disabled={!escolha[c.nome]||!!andando} style={{...BOTAO_PRIMARIO,opacity:escolha[c.nome]?1:.5}}>{andando===c.nome?"Ligando…":"Ligar"}</button>
+      </div>)}
+      {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:10}}>{erro}</div>}
+    </div>
+  </div>;
+}
+
 function ImportarTokko({acoes,isMobile,aoFechar}){
   const [xml,setXml]=useState(null);
   const [nome,setNome]=useState("");
@@ -22670,8 +22707,9 @@ function FerramentasDaRegra({ferramentas,padrao,ferr,setFerr,personalizar,setPer
 
 function Equipe({acoes,session,org,isMobile,versao}){
   /* A diretoria mexe em tudo; o gerente, na própria gerência, quando a diretoria liberou (08/12/2026). */
-  const mexeEstrutura=ehDiretoria(session)||(!!session.gerente&&(liberou("equipe.estrutura","editar")||liberou("equipe.estrutura","criar")));
-  const mexePermissoes=ehDiretoria(session)||(!!session.gerente&&liberou("equipe.permissoes","editar"));
+  // Quem chefia um nível mexe na Estrutura da gerência com a liberação da diretoria — mesmo com escopo próprio salvo nas Permissões (09/12/2026).
+  const mexeEstrutura=ehDiretoria(session)||((!!session.gerente||!!session.chefia)&&(liberou("equipe.estrutura","editar")||liberou("equipe.estrutura","criar")));
+  const mexePermissoes=ehDiretoria(session)||((!!session.gerente||!!session.chefia)&&liberou("equipe.permissoes","editar"));
   const [users,setUsers]=useState(null);
   const [erro,setErro]=useState("");
   const [copiado,setCopiado]=useState(false);
