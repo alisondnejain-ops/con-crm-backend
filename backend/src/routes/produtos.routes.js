@@ -56,7 +56,7 @@ function divisaoDe(p) {
   return { corretor, imobiliaria: Math.round((100 - corretor) * 100) / 100 };
 }
 // Quantidade de mídia por tipo de produto, como combinado com a operação.
-const LIMITES = { casa: { foto: 10, video: 1 }, terreno: { foto: 4, video: 1 } };
+const LIMITES = { casa: { foto: 60, video: 1 }, terreno: { foto: 60, video: 1 } };  // 60 = o que a importação do Tokko traz (09/12/2026)
 
 /* As listas da ficha (services/ficha-imovel.js). Chave fora da lista é
    descartada: a tela e o servidor leem a MESMA lista, então o que sobra só

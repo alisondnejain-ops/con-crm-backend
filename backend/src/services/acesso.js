@@ -256,7 +256,14 @@ export function gerenciaDe(user) {
 }
 function gerenteRestrito(orgId, u) {
   if (u.role !== "adm" || u.master || u.cargo === "diretor") return false;
-  if (!db.prepare("SELECT 1 FROM estrutura_niveis WHERE org_id=? AND responsavel_id=? LIMIT 1").get(orgId, u.id)) return false;
+  /* Também o gestor que está DENTRO de um nível sem ser o responsável (09/12/2026,
+     Chiabai: "leads de corretores de outros gestores aparecem para gestores
+     diferentes"). Ele via a operação inteira; agora vê o nível dele e os de baixo.
+     Gestor fora da Estrutura continua vendo tudo. */
+  const nivel = u.nivel_id !== undefined ? u.nivel_id : db.prepare("SELECT nivel_id FROM users WHERE id=?").get(u.id)?.nivel_id;
+  if (!nivel && !db.prepare("SELECT 1 FROM estrutura_niveis WHERE org_id=? AND responsavel_id=? LIMIT 1").get(orgId, u.id)) return false;
+  if (nivel && !db.prepare("SELECT 1 FROM estrutura_niveis WHERE id=? AND org_id=?").get(nivel, orgId)
+    && !db.prepare("SELECT 1 FROM estrutura_niveis WHERE org_id=? AND responsavel_id=? LIMIT 1").get(orgId, u.id)) return false;
   return !!db.prepare("SELECT 1 FROM users WHERE org_id=? AND role='adm' AND cargo='diretor' AND status='ativo' AND COALESCE(master,0)=0 LIMIT 1").get(orgId);
 }
 

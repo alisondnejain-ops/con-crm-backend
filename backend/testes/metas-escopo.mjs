@@ -142,6 +142,17 @@ await caso("11. Marketing, Configurações e catraca: fechados, até a diretoria
   r = await GA("/plantoes/locais", { method: "POST", body: { nome: "Estande A", nivel_id: nivelA } }); assert.equal(r.status, 201);
   assert.equal((await GA("/plantoes", { method: "PUT", body: { dia: ontem, turno: "tarde", user_ids: [ana], local: r.body.local.id } })).status, 200);
 });
+await caso("11b. Gestor que está DENTRO de uma gerência, sem ser o responsável, vê só ela (09/12/2026)", async () => {
+  const gB = novo("Gestor B", "gb@m.com", "adm");
+  db.prepare("UPDATE users SET nivel_id=? WHERE id=?").run(nB, gB); limparCache();
+  const GB = cli(await login("gb@m.com"));
+  r = await GB("/leads"); const ids = r.body.map(l => l.id);
+  assert.ok(ids.includes(lCaio), "vê a equipe dele"); assert.ok(!ids.includes(lAna), "não vê a outra gerência"); assert.ok(!ids.includes(lFila));
+  assert.equal((await GB(`/leads/${lAna}`)).status, 403);
+  // Gestor fora da Estrutura continua como antes: vê a operação.
+  novo("Gestor solto", "gs@m.com", "adm"); limparCache();
+  r = await cli(await login("gs@m.com"))("/leads"); assert.ok(r.body.some(l => l.id === lAna) && r.body.some(l => l.id === lCaio));
+});
 await caso("12. Sem diretor na conta, o gestor volta a ver tudo", async () => {
   db.prepare("UPDATE users SET cargo=NULL WHERE email='d@m.com'").run(); limparCache();
   r = await GA("/painel/metas"); assert.ok(r.body.operacao); assert.equal(r.body.corretores.length, 2);
