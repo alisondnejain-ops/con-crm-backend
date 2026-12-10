@@ -20172,7 +20172,7 @@ function ConfigPontuacao({acoes,indicadores,equipe,aoFechar,aoSalvar,isMobile}){
     <div onClick={e=>e.stopPropagation()} style={{background:C.card,borderRadius:isMobile?"16px 16px 0 0":16,width:isMobile?"100%":600,maxHeight:"88vh",overflowY:"auto",padding:18}}>
       <div style={{display:"flex",alignItems:"center",marginBottom:6}}><b style={{flex:1,color:C.ink,fontSize:15}}>Pontuação da equipe</b>
         <button onClick={aoFechar} aria-label="Fechar" style={{border:"none",background:"none",cursor:"pointer",color:C.sub}}><Icon n="x" size={18}/></button></div>
-      <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:12}}>Pontos = soma de cada indicador × o peso que você der (pode ser negativo). Só indicadores de contagem pontuam — Score, conversão e tempos não. Em branco ou zero, o indicador não conta. O Score de 0 a 100 continua igual, ao lado.</div>
+      <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:12}}>Pontos = indicador × peso (pode ser negativo). Em branco ou zero, não conta. O Score de 0 a 100 não muda.</div>
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 80px":"1fr 80px 1fr 80px",gap:8,alignItems:"center"}}>
         {pont.map(i=><React.Fragment key={i.chave}>
           <span style={{fontSize:13,color:C.ink}}>{i.nome}<span style={{color:C.faint,fontSize:10.5}}> · {i.unidade}</span></span>
@@ -23644,12 +23644,11 @@ function DesempenhoDosAnuncios({acoes,f,isMobile,irPara,setPeriodo}){
           </table>
         </div>}
         {aba!=="campanhas"&&<div style={{color:C.faint,fontSize:11,marginTop:7}}>
-          Leads no CRM por {aba==="conjuntos"?"conjunto":"anúncio"} só contam quem chegou com o {aba==="conjuntos"?"conjunto":"anúncio"} gravado (formulário e anúncio de WhatsApp).</div>}
+          Só leads de formulário e de anúncio de WhatsApp trazem o {aba==="conjuntos"?"conjunto":"anúncio"}.</div>}
       </React.Fragment>;
     })()}
     <div style={{color:C.faint,fontSize:11,marginTop:9,lineHeight:1.5}}>
-      Investimento, impressões, alcance, cliques e leads (Meta) vêm da conta de anúncios. Leads no CRM e vendas são os que
-      entraram no período por aquela campanha; o custo por lead e por venda divide o investimento por eles.</div>
+      Investimento, impressões, alcance, cliques e leads (Meta) vêm da Meta. Leads no CRM e vendas: os que entraram no período pela campanha.</div>
     {d.conciliacao&&<PorQueDiferem c={d.conciliacao} crm={t.leads_crm} inteiro={inteiro}/>}
   </div>;
 }
@@ -23680,11 +23679,9 @@ function PorQueDiferem({c,crm,inteiro}){
       </div>)}
       {c.motivos.length>0&&<div style={{color:C.faint,fontSize:11.5,marginTop:6}}>Recusados: {c.motivos.map(m=>`${m.motivo} (${m.n})`).join(" · ")}</div>}
       {falta!=null&&falta>0&&<div style={{color:C.sub,fontSize:12,marginTop:9,lineHeight:1.55}}>
-        <b>{inteiro(falta)}</b> que a Meta conta não chegaram ao CRM no período. Daqui não dá para conferir um a um: pode ser
-        aviso que a Meta não mandou (página desconectada ou sem acesso a leads no dia), ou só o dia — a Meta põe o lead no dia
-        em que o anúncio foi visto, e o CRM no dia em que o formulário chegou.</div>}
+        <b>{inteiro(falta)}</b> que a Meta conta não chegaram ao CRM no período: aviso que a Meta não mandou, ou o dia (a Meta conta o dia em que o anúncio foi visto; o CRM, o dia em que o formulário chegou).</div>}
       {falta!=null&&falta<0&&<div style={{color:C.sub,fontSize:12,marginTop:9,lineHeight:1.55}}>
-        Chegaram {inteiro(-falta)} a mais do que a Meta conta no período — em geral é o dia: a Meta põe o lead no dia em que o anúncio foi visto.</div>}
+        Chegaram {inteiro(-falta)} a mais do que a Meta conta no período. Em geral é o dia: a Meta conta o dia em que o anúncio foi visto.</div>}
       <div style={{color:C.faint,fontSize:11,marginTop:7}}>Recusas passaram a ser registradas em 18/11/2026; antes disso elas não aparecem aqui.</div>
     </div>}
   </div>;
@@ -24878,11 +24875,11 @@ function NumeroConferivel({v,etapa,conjunto,tit,cor,peso=700,pedir,impressao}){
 
 function legendaDoFunil(c,ganho){
   return <React.Fragment>
-    Cada etapa conta os leads que <b>chegaram a ela</b> no período{c.periodo?<React.Fragment> (até {fmtCorte(c)})</React.Fragment>:null}, venham de quando vierem: quem entrou há três meses e foi qualificado nesta semana conta como qualificado nesta semana.
-    O primeiro degrau conta os leads recebidos no período (a mesma conta da Visão geral) que chegaram à primeira etapa comercial — quem foi recebido antes não entra nele. Cada lead conta uma vez por etapa, e quem chegou a uma etapa no período conta também nas de antes dela (menos o primeiro degrau): quem vendeu agora passou pela proposta deste período, mesmo que a proposta tenha sido feita antes. Por isso nenhuma etapa tem mais gente que a de cima.{" "}
+    Cada etapa conta os leads que <b>chegaram a ela</b> no período{c.periodo?<React.Fragment> (até {fmtCorte(c)})</React.Fragment>:null}, venham de quando vierem.
+    O primeiro degrau conta os leads recebidos no período que chegaram à primeira etapa comercial. Cada lead conta uma vez por etapa, e quem chegou a uma etapa conta também nas de antes dela (menos o primeiro degrau).{" "}
     <b>Desde a entrada</b>: chegaram à etapa ÷ primeiro degrau. <b>Da etapa anterior</b>: chegaram à etapa ÷ chegaram à etapa de cima, no mesmo período. Só a segunda etapa pode passar de 100% (quando muitos leads antigos avançam e poucos entram).
     Com uma pessoa no filtro, vale quem estava com o lead quando ele chegou à etapa.
-    {ganho&&<React.Fragment> <b>{ganho.name}</b> conta as vendas registradas (valor e data) dentro do período, pela data da venda — a mesma conta das vendas do Painel. Arrastar o card para a etapa não basta, e o cliente que comprou antes e voltou a conversar não conta de novo.</React.Fragment>}
+    {ganho&&<React.Fragment> <b>{ganho.name}</b> conta as vendas registradas no período, pela data da venda (a mesma conta do Painel). Arrastar o card não basta.</React.Fragment>}
   </React.Fragment>;
 }
 
@@ -25341,7 +25338,7 @@ function PainelGestao({acoes,session,isMobile,abrirConversa,irPara,org}){
               return <React.Fragment>
                 <RoscaDoFunil etapas={fatias} total={total} isMobile={isMobile}
                   escolhida={fatia} aoEscolher={setFatia}
-                  vazioTexto="Nenhum contato em aberto neste funil — nada para desenhar ainda."/>
+                  vazioTexto="Nenhum contato em aberto neste funil."/>
                 {(()=>{const aberta=fatias.find(x=>x.id===fatia);
                   const quem=f.responsavel||undefined;
                   return <DetalheDaFatia fatia={aberta} isMobile={isMobile}
@@ -27151,8 +27148,7 @@ function PresencaNoPlantao({pl,isMobile}){
     </div>
     {semConferir>0&&<div style={{color:"#8a6d1f",fontSize:11.5,lineHeight:1.5,marginTop:8}}>
       {semConferir===passados
-        ?<React.Fragment>Nenhum turno deste período foi conferido — então este bloco ainda não diz nada
-          sobre a presença dele. A atendente marca na tela de Plantão.</React.Fragment>
+        ?<React.Fragment>Nenhum turno deste período foi conferido. A atendente marca na tela de Plantão.</React.Fragment>
         :<React.Fragment><b>{semConferir} turno(s)</b> ninguém conferiu. Eles não contam como presença
           nem como falta.</React.Fragment>}
     </div>}
@@ -27544,11 +27540,11 @@ function RelatorioParaReuniao({acoes,linha,dados,periodo,funil,org,isMobile,aoFe
       {funil
         ?<FunilDeConversao dados={funil.conversao} impressao isMobile={isMobile}
           titulo={`Funil de conversão de ${first(linha.nome)}`}/>
-        :<div style={{color:C.faint,fontSize:12}}>O funil ainda está carregando na tela de Relatórios — feche e abra de novo em instantes.</div>}
+        :<div style={{color:C.faint,fontSize:12}}>O funil ainda está carregando. Feche e abra de novo em instantes.</div>}
 
       {funil&&(funil.operacional||[]).some(o=>o.leads_agora>0)&&<React.Fragment>
         {titulo("Onde estão os leads agora")}
-        <div style={{color:C.faint,fontSize:11,marginBottom:8}}>A carteira de hoje, pelo responsável atual — complemento, não conversão.</div>
+        <div style={{color:C.faint,fontSize:11,marginBottom:8}}>A carteira de hoje, pelo responsável atual.</div>
         <div style={{display:"flex",flexDirection:"column",gap:5}}>
           {(()=>{const ops=funil.operacional.filter(o=>o.leads_agora>0);const tot=ops.reduce((a,o)=>a+o.leads_agora,0);
             return ops.map(o=><div key={o.id} style={{display:"flex",alignItems:"center",gap:9}}>
@@ -27593,16 +27589,16 @@ function RelatorioParaReuniao({acoes,linha,dados,periodo,funil,org,isMobile,aoFe
 
       {titulo("Como cada número é medido")}
       <div style={{color:C.sub,fontSize:11,lineHeight:1.65}}>
-        <div><b>Leads recebidos</b> — entraram no período e estão com esta pessoa.</div>
-        <div><b>Vendas</b> — fechadas <b>dentro do período</b>, venha o lead de quando vier. Uma venda registrada hoje de um lead de junho conta neste mês.</div>
-        <div><b>Conversão</b> — vendas fechadas no período ÷ leads recebidos no período (as duas colunas da mesma linha).</div>
-        <div><b>Funil de conversão</b> — cada etapa conta os leads que <b>chegaram a ela no período</b>, venham de quando vierem; o primeiro degrau conta os leads recebidos no período que chegaram à primeira etapa comercial, e a venda conta pela data em que foi registrada. <b>Desde a entrada</b> = chegaram à etapa ÷ primeiro degrau; <b>da etapa anterior</b> = chegaram à etapa ÷ chegaram à de cima, no mesmo período.</div>
-        <div><b>1ª resposta</b> — mediana do tempo entre o lead entrar e a primeira resposta. Mediana, não média: um lead esquecido no fim de semana não define o mês inteiro.</div>
-        <div><b>Qualificados, agendamentos, visitas e propostas</b> — leads que chegaram a essas etapas no período, com quem estava com o lead naquele momento — a mesma conta do funil de conversão.</div>
-        <div><b>Perdidos por consequência</b> — dos leads recebidos no período, os que esta pessoa não atendeu depois de receber — nem mensagem, nem ligação em que falou com o cliente (Recebidos − Contatados). É atendimento que não aconteceu; <b>Perdidos</b> continua sendo o lead movido para a etapa de perda.</div>
-        <div><b>Contatados</b> — dos recebidos, os que ganharam mensagem desta pessoa ou ligação em que ela falou com o cliente (tentativa sem resposta não conta). <b>1ª resposta e Contatados</b> — contam a partir da hora em que o lead ficou com esta pessoa, e só as mensagens que ela mesma escreveu. O primeiro contato da atendente, antes do repasse, não entra na conta do corretor.</div>
+        <div><b>Leads recebidos</b>: entraram no período e estão com esta pessoa.</div>
+        <div><b>Vendas</b>: fechadas <b>dentro do período</b>, venha o lead de quando vier. Uma venda registrada hoje de um lead de junho conta neste mês.</div>
+        <div><b>Conversão</b>: vendas fechadas no período ÷ leads recebidos no período (as duas colunas da mesma linha).</div>
+        <div><b>Funil de conversão</b>: cada etapa conta os leads que <b>chegaram a ela no período</b>, venham de quando vierem; o primeiro degrau conta os leads recebidos no período que chegaram à primeira etapa comercial, e a venda conta pela data em que foi registrada. <b>Desde a entrada</b> = chegaram à etapa ÷ primeiro degrau; <b>da etapa anterior</b> = chegaram à etapa ÷ chegaram à de cima, no mesmo período.</div>
+        <div><b>1ª resposta</b>: mediana do tempo entre o lead entrar e a primeira resposta. Mediana, não média: um lead esquecido no fim de semana não define o mês inteiro.</div>
+        <div><b>Qualificados, agendamentos, visitas e propostas</b>: leads que chegaram a essas etapas no período, com quem estava com o lead naquele momento, a mesma conta do funil de conversão.</div>
+        <div><b>Perdidos por consequência</b>: dos leads recebidos no período, os que esta pessoa não atendeu depois de receber: nem mensagem, nem ligação em que falou com o cliente (Recebidos − Contatados). É atendimento que não aconteceu; <b>Perdidos</b> continua sendo o lead movido para a etapa de perda.</div>
+        <div><b>Contatados</b>: dos recebidos, os que ganharam mensagem desta pessoa ou ligação em que ela falou com o cliente (tentativa sem resposta não conta). <b>1ª resposta e Contatados</b>: contam a partir da hora em que o lead ficou com esta pessoa, e só as mensagens que ela mesma escreveu. O primeiro contato da atendente, antes do repasse, não entra na conta do corretor.</div>
         {(score&&score.componentes||[]).some(c=>c.comparativo)&&
-          <div style={{marginTop:6}}><b>Vendas e ligações na nota</b> — são comparativas: valem 100 para quem mais fez na equipe no período. Mudam quando a equipe muda.</div>}
+          <div style={{marginTop:6}}><b>Vendas e ligações na nota</b>: valem 100 para quem mais fez na equipe no período. Mudam quando a equipe muda.</div>}
       </div>
 
       {/* O MESMO botão outra vez, no fim do documento.
@@ -27652,7 +27648,7 @@ function DetalheDaNota({m,componentes,periodo,aoFechar,isMobile}){
         </div>
 
         <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,margin:"10px 0 12px"}}>
-          A nota é a média pesada das partes abaixo. Parte sem base (nenhum atendimento encerrado, por exemplo) fica fora da conta em vez de valer nota máxima. Cada valor é o mesmo que aparece na tabela do relatório — não existe número aqui que não exista lá.
+          A nota é a média pesada das partes abaixo. Parte sem base fica fora da conta. Os valores são os mesmos da tabela do relatório.
         </div>
 
         <div style={{display:"flex",flexDirection:"column",gap:8}}>
@@ -27677,7 +27673,7 @@ function DetalheDaNota({m,componentes,periodo,aoFechar,isMobile}){
         {(componentes||[]).some(c=>c.comparativo)&&
           <div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11,lineHeight:1.5,borderRadius:10,padding:"9px 11px",marginTop:12}}>
             Vendas e ligações são notas <b>comparativas</b>: valem 100 para quem mais fez na equipe no período.
-            Quer dizer que essas duas mudam quando a equipe muda, mesmo sem o corretor mudar nada.
+            Mudam quando a equipe muda.
           </div>}
       </div>
     </div>
@@ -27701,7 +27697,7 @@ function IndicadoresSdr({acoes,periodo,tick,isMobile,abrirConversa}){
   if(!d.por_pessoa||!d.por_pessoa.length) return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:16,boxShadow:SOMBRA,padding:isMobile?"12px 14px":"12px 18px",marginBottom:16,color:C.faint,fontSize:12,lineHeight:1.5}}>
     <span style={{color:C.ink,fontWeight:700}}>Indicadores do SDR:</span> {d.tem_atendente
       ?"nada no período escolhido."
-      :"esta conta não tem atendente, e o Autoatendimento não atendeu ninguém no período. Os números aparecem quando alguém da equipe tiver o papel de atendente ou quando a IA atender."}
+      :"nenhuma atendente nem o Autoatendimento atenderam no período."}
   </div>;
   const tempo=(min)=>min==null?"—":fmtMin(min);
   const caixa=(rot,v,dica)=><div title={dica||""} style={{background:C.surface,borderRadius:10,padding:"9px 11px",minWidth:0}}>
@@ -27733,7 +27729,7 @@ function IndicadoresSdr({acoes,periodo,tick,isMobile,abrirConversa}){
         {caixa("contatados",a.contatados,"Leads para os quais ela escreveu no período")}
         {caixa("1ª resposta (mediana)",tempo(a.primeira_resposta_mediana_min),"Da chegada do lead até a primeira mensagem dela")}
         {caixa("responderam",`${a.responderam} · ${pctBR(a.taxa_resposta)}`,"Dos contatados, quantos clientes escreveram depois")}
-        {caixa("pré-qualificados",`${a.qualificados} · ${pctBR(a.taxa_qualificacao)}`,"Leads que ela qualificou — moveu para a etapa de qualificação, passou do funil de SDR para o comercial ou etiquetou como qualificado —, sobre os recebidos")}
+        {caixa("pré-qualificados",`${a.qualificados} · ${pctBR(a.taxa_qualificacao)}`,"Leads que ela moveu para a qualificação, passou do SDR para o comercial ou etiquetou como qualificado, sobre os recebidos")}
         {caixa("perdidos",a.perdidos,"Leads que ela moveu para uma etapa de perda")}
       </div>}
     </div>)}
@@ -27787,7 +27783,7 @@ function SdrConsolidado({d,c,isMobile,abrirConversa}){
       Esta conta não tem funil de SDR, então não há como medir o pré-atendimento por ele. Crie um em Configurações → Funis e etapas.</div>}
     <div style={grade}>
       {caixa("chegaram","chegaram no período",c.chegaram,null,"Leads que entraram no funil de SDR no período: nasceram nele ou foram movidos para ele")}
-      {caixa("aguardando_agora",`aguardando agora${c.etapa_fila&&c.etapa_fila.length?` (${c.etapa_fila.join(", ")})`:""}`,c.aguardando_agora,null,"Leads em aberto parados na primeira etapa do funil de SDR neste momento — não depende do período")}
+      {caixa("aguardando_agora",`aguardando agora${c.etapa_fila&&c.etapa_fila.length?` (${c.etapa_fila.join(", ")})`:""}`,c.aguardando_agora,null,"Leads em aberto parados na primeira etapa do funil de SDR agora (não depende do período)")}
       {caixa("contatados","contatados",c.contatados,conta(c.contatados,c.chegaram),"Dos que chegaram, quantos receberam mensagem da casa (gente, robô ou IA; disparo em massa não conta)")}
       {caixa(null,"1ª resposta (mediana)",tempo(c.primeira_resposta_mediana_min),null,"Da entrada no funil de SDR até a primeira mensagem da casa")}
       {caixa("responderam","responderam",c.responderam,conta(c.responderam,c.contatados),"Dos contatados, quantos clientes escreveram depois da primeira mensagem")}
@@ -28037,13 +28033,13 @@ function Relatorios({acoes,session,pickable,isMobile,abrirConversa,org,embutido}
               (sem repetir o lead) e o funil mostra um — a frase evita que a
               diferença pareça erro. */}
           {variosFunis&&<div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginTop:10}}>
-            Os cartões acima somam todos os funis comerciais de {first(linha.nome)}; este funil mostra um só. Troque o funil no seletor para ver os outros.</div>}
+            Os cartões acima somam todos os funis comerciais; este mostra um só.</div>}
         </div>}
 
         {rosca&&!rosca.erro&&<div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:16,boxShadow:SOMBRA,
           padding:16,marginBottom:16}}>
           <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Onde estão os leads de {first(linha.nome)} agora</div>
-          <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:12}}>A carteira de hoje — complemento do funil acima, não conversão.</div>
+          <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:12}}>A carteira de hoje, pelo responsável atual.</div>
           {(()=>{const fatias=fatiasDoFunil(rosca.operacional);
             const total=fatias.reduce((s,x)=>s+x.valor,0);
             const aberta=fatias.find(x=>x.id===fatia);
@@ -28091,8 +28087,7 @@ function FaixaTeste({assinatura,isMobile}){
     <Icon n="timer" size={15} color={cor}/>
     <span style={{color:cor,fontSize:isMobile?12.5:13,fontWeight:700}}>{frase}</span>
     <span style={{color:C.sub,fontSize:isMobile?11.5:12,lineHeight:1.45}}>
-      Você tem acesso a tudo até lá. Depois disso o CRM fica travado até a assinatura ser liberada —
-      seus leads e conversas continuam guardados.
+      Você tem acesso a tudo até lá. Depois o CRM trava até a assinatura ser liberada; seus leads e conversas continuam guardados.
     </span>
   </div>;
 }
@@ -28447,7 +28442,7 @@ function OrdenarCartoes({grupo,config,nomes,salvar,fechar}){
   const soltar=()=>{setArrastando(null); setDeslocY(0); inicio.current=null;};
   return <div className="nao-imprimir" style={{background:C.surface,border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginBottom:12}}>
     <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Ordem dos cartões</div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.45,marginBottom:10}}>Vale para toda a equipe desta imobiliária. Arraste pela alça para mudar a posição e use a caixa para mostrar ou esconder.</div>
+    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.45,marginBottom:10}}>Vale para toda a equipe. Arraste pela alça para mudar a posição.</div>
     <div style={{display:"flex",flexDirection:"column",gap:6}} onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={soltar}>
       {lista.map((x,i)=>{const naMao=arrastando===x.k;
         return <div key={x.k} ref={el=>{linhas.current[x.k]=el;}} style={{display:"flex",alignItems:"center",gap:8,background:C.card,
@@ -28502,7 +28497,7 @@ function FunilAtividadeViz({passos,isMobile}){
       })}
     </div>
     <AvisoPulados itens={passos.map(p=>({...p,nome:rotuloDaConta(p.id,p.nome)}))}/>
-    <div style={{color:C.faint,fontSize:10.5,marginTop:14}}>As barras registram volume de trabalho. A conversão comercial está no funil em cone, em Operação.</div>
+    <div style={{color:C.faint,fontSize:10.5,marginTop:14}}>As barras contam volume de trabalho. A conversão está no funil de Operação.</div>
   </PainelCartao>;
 }
 
