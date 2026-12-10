@@ -321,8 +321,11 @@ r.post("/register", freioDeCadastro, async (req, res) => {
 });
 
 // Valida o token do e-mail e devolve de quem é o convite (para a página mostrar o nome).
+/* O dono da conta nunca passa por aprovação: não há gestão acima dele. */
+const ehTitular = (u) => !!db.prepare("SELECT 1 FROM orgs WHERE id = ? AND dono_user_id = ?").get(u.org_id, u.id);
+
 r.get("/invite/:token", (req, res) => {
-  const u = porConvite(req.params.token, "name,email,role,cargo,invite_expires,invite_tipo,status");
+  const u = porConvite(req.params.token, "id,org_id,name,email,role,cargo,invite_expires,invite_tipo,status");
   if (!u) return res.status(404).json({ error: "Este link não vale mais. Peça um novo por e-mail." });
   const redefinicao = u.invite_tipo === "redefinicao";
   // Redefinição vale JUSTAMENTE para conta ativa — é quem esqueceu a senha.
@@ -334,7 +337,11 @@ r.get("/invite/:token", (req, res) => {
       : "Link expirado. Faça o cadastro de novo para receber um link novo." });
   /* O fundador não passa por aprovação, e a página precisa saber disso para
      não prometer uma espera que não existe. */
-  const fundador = u.invite_tipo === "fundador";
+  /* O TITULAR DA CONTA (`orgs.dono_user_id`) também é fundador, venha o
+     convite de onde vier (10/12/2026: corretor autônomo, dono da própria
+     conta, caía em "a gestão precisa aprovar seu acesso" — numa casa em que
+     ele é a gestão). Quem é dono não espera aprovação de ninguém. */
+  const fundador = u.invite_tipo === "fundador" || ehTitular(u);
   res.json({ name: u.name, email: u.email, funcao: rotuloDe(u), redefinicao, fundador,
     precisaAprovacao: redefinicao || fundador ? false : PAPEIS[u.role].precisaAprovacao });
 });
@@ -373,7 +380,11 @@ r.post("/set-password", (req, res) => {
      O fundador é a exceção óbvia: ele é o gestor da imobiliária que ele mesmo
      acabou de criar, e não existe ninguém do outro lado para aprovar. Mandá-lo
      para a fila de aprovação seria trancar a porta com a chave dentro. */
-  const fundador = u.invite_tipo === "fundador";
+  /* O TITULAR DA CONTA (`orgs.dono_user_id`) também é fundador, venha o
+     convite de onde vier (10/12/2026: corretor autônomo, dono da própria
+     conta, caía em "a gestão precisa aprovar seu acesso" — numa casa em que
+     ele é a gestão). Quem é dono não espera aprovação de ninguém. */
+  const fundador = u.invite_tipo === "fundador" || ehTitular(u);
   /* O SÓCIO DA PLATAFORMA também entra direto, e por um motivo parecido: a
      aprovação dele JÁ ACONTECEU, no momento em que outro sócio o convidou pelo
      hub. Sem esta linha ele cairia em `aguardando_aprovacao` dentro de uma
