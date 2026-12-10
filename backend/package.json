@@ -54,6 +54,7 @@
     "teste:funil-entrada": "node testes/funil-de-entrada.mjs",
     "teste:porta-do-site": "node testes/porta-do-site.mjs",
     "teste:esqueci-senha": "node testes/esqueci-senha.mjs",
+    "teste:link-acesso": "node testes/link-acesso.mjs",
     "teste:seguranca": "node testes/seguranca.mjs",
     "teste:seguranca-acesso": "node testes/seguranca-acesso.mjs",
     "teste:apagar-mensagem": "node testes/apagar-mensagem.mjs",

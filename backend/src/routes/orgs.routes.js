@@ -385,6 +385,34 @@ r.delete("/masters/:id", (req, res) => {
    é o que ele está pagando. */
 // O número mora em services/assinatura.js (7 dias desde 04/10/2026).
 
+/* LINK DE ACESSO PELO HUB (10/12/2026, relato do Ali: corretor autônomo que
+   acabou de assinar recebia "Link inválido" ao criar a senha). O link antigo
+   para de valer quando outro é gerado para a mesma pessoa (a conta criada de
+   novo, o cadastro refeito) — e quem nunca definiu senha não tinha como pedir
+   outro sozinho. Aqui o master gera um link NOVO para o dono da conta, na
+   hora, para mandar pelo WhatsApp: quem nunca definiu senha recebe o convite
+   (7 dias, mesmo tipo de antes); conta ativa recebe o de nova senha (24h).
+   Gerar outro derruba o anterior, como sempre. */
+r.post("/:id/link-acesso", async (req, res) => {
+  const org = db.prepare("SELECT id, name, dono_user_id FROM orgs WHERE id = ?").get(req.params.id);
+  if (!org) return res.status(404).json({ error: "Conta não encontrada." });
+  const u = (org.dono_user_id && db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(org.dono_user_id, org.id))
+    || db.prepare(`SELECT * FROM users WHERE org_id = ? AND role = 'adm' AND COALESCE(master,0) = 0
+         AND status IN ('ativo','pendente') ORDER BY created_at ASC LIMIT 1`).get(org.id);
+  if (!u) return res.status(404).json({ error: "Esta conta não tem um titular para receber o link." });
+  if (!["ativo", "pendente"].includes(u.status))
+    return res.status(409).json({ error: "O titular desta conta foi removido ou recusado." });
+  const token = novoToken();
+  const ativo = u.status === "ativo" && !!u.pass_hash;
+  const tipo = ativo ? "redefinicao" : (u.invite_tipo && u.invite_tipo !== "redefinicao" ? u.invite_tipo : "fundador");
+  const expira = Date.now() + (ativo ? 24 : 7 * 24) * 3600000;
+  db.prepare("UPDATE users SET invite_token=NULL, invite_hash=?, invite_expires=?, invite_tipo=? WHERE id=?")
+    .run(resumoDeConvite(token), expira, tipo, u.id);
+  const link = `${siteUrl(req)}/definir-senha?token=${token}`;
+  console.log(`[hub] link de acesso gerado para o titular de ${org.name} (${ativo ? "nova senha" : "convite"})`);
+  res.json({ ok: true, link, nome: u.name, email: u.email, tipo: ativo ? "nova_senha" : "convite", horas: ativo ? 24 : 168 });
+});
+
 r.post("/autonomos", async (req, res) => {
   const nome = String(req.body?.nome || "").replace(/\s+/g, " ").trim().slice(0, 80);
   const email = String(req.body?.email || "").trim().toLowerCase();

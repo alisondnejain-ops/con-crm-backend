@@ -1455,7 +1455,7 @@ function Auth({onLogin}){
      era pedir ao gestor, que gerava o link em Equipe e repassava no WhatsApp —
      o que dependia de alguém estar acordado. Com o e-mail ligado, o caminho é
      o mesmo do resto do mercado: digita o e-mail, o link chega. */
-  const [esqueci,setEsqueci]=useState(false);
+  const [esqueci,setEsqueci]=useState(()=>{try{return new URLSearchParams(location.search).get("esqueci")==="1";}catch(e){return false;}});
   const [enviandoSenha,setEnviandoSenha]=useState(false);
   const [avisoSenha,setAvisoSenha]=useState("");
   const isMobile=useIsMobile();
@@ -6107,6 +6107,13 @@ function Autonomos({acoes,isMobile,contas,aoMudar,aoEntrar}){
     setErro("");setOcupado("entrar:"+c.id);
     try{ if(await aoEntrar(c.id,null,c.nome)===false) setOcupado(""); }catch(e){ setErro(e.message); setOcupado(""); }
   }
+  const [linkNovo,setLinkNovo]=useState(null);   // {id, link, nome, tipo, horas}
+  async function gerarLink(c){
+    setErro("");setOcupado("link:"+c.id);
+    try{ const d=await api(`/orgs/${c.id}/link-acesso`,{method:"POST",body:{}}); setLinkNovo({id:c.id,...d}); }
+    catch(e){ setErro(e.message); }
+    finally{ setOcupado(""); }
+  }
   const copiar=()=>{ try{ navigator.clipboard.writeText(criado.link); setCopiado(true);
     setTimeout(()=>setCopiado(false),1800); }catch(e){} };
 
@@ -6176,6 +6183,9 @@ function Autonomos({acoes,isMobile,contas,aoMudar,aoEntrar}){
                 display:"flex",alignItems:"center",gap:6}}>
               {ocupado==="entrar:"+c.id?"Entrando…":<React.Fragment>Entrar <Icon n="arrow" size={13}/></React.Fragment>}</button>
             <BotaoFerramentasHub conta={c} acoes={acoes} aoMudar={aoMudar} compacto curto={isMobile}/>
+            <button onClick={()=>gerarLink(c)} disabled={!!ocupado} title="Gerar um link novo para o titular criar ou trocar a senha"
+              style={{background:C.card,color:C.greenMid,border:`1px solid ${C.green}55`,borderRadius:10,padding:isMobile?"10px 13px":"7px 13px",
+                fontSize:12,fontWeight:600,cursor:"pointer"}}>{ocupado==="link:"+c.id?"Gerando…":"Link de acesso"}</button>
             <button onClick={()=>abrir(c,"liberar")} disabled={!!ocupado}
               style={{background:travado?C.greenMid:C.card,color:travado?"#fff":C.greenMid,
                 border:travado?"none":`1px solid ${C.green}55`,borderRadius:10,padding:isMobile?"10px 13px":"7px 13px",
@@ -6191,6 +6201,14 @@ function Autonomos({acoes,isMobile,contas,aoMudar,aoEntrar}){
               <Icon n="trash" size={14}/></button>
           </div>
 
+          {linkNovo&&linkNovo.id===c.id&&<div style={{flexBasis:"100%",background:C.greenSoft,border:`1px solid ${C.green}44`,borderRadius:12,padding:12,display:"flex",flexDirection:"column",gap:8}}>
+            <div style={{color:C.greenDeep,fontSize:12.5,fontWeight:700}}>Link para {linkNovo.nome} {linkNovo.tipo==="convite"?"criar a senha":"trocar a senha"} · vale {linkNovo.horas>=48?`${Math.round(linkNovo.horas/24)} dias`:`${linkNovo.horas} horas`}</div>
+            <div style={{fontFamily:MONO,fontSize:11.5,color:C.ink,wordBreak:"break-all",background:C.card,borderRadius:8,padding:"8px 10px"}}>{linkNovo.link}</div>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <button onClick={()=>{try{navigator.clipboard.writeText(linkNovo.link);setFeito("Link copiado. Mande pelo WhatsApp.");}catch(e){}}} style={{background:C.green,color:"#fff",border:"none",borderRadius:10,padding:"8px 14px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Copiar link</button>
+              <button onClick={()=>setLinkNovo(null)} style={{background:"transparent",color:C.sub,border:"none",fontSize:12.5,cursor:"pointer"}}>Fechar</button>
+            </div>
+          </div>}
           {/* LIBERAR PELO TEMPO QUE O MASTER QUISER: atalhos para os prazos
               comuns, número de dias livre ou uma data no calendário. Vale
               mesmo com a conta já paga ou sem cartão; não mexe em pagamento. */}
