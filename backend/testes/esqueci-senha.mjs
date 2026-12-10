@@ -126,15 +126,18 @@ assert.deepEqual(await r.json(), d);
 console.log(`   token gerado? ${tokenDe("removido@teste.com").invite_hash ? "SIM ✘" : "não ✔"}`);
 assert.equal(tokenDe("removido@teste.com").invite_hash, null);
 
-console.log("6. Quem NUNCA definiu senha também — o caminho dela é o convite");
-/* Gerar uma "redefinição" aqui derrubaria o convite original que a pessoa
-   ainda tem na caixa de entrada, trocando um link válido por outro sem que
-   ninguém tivesse pedido. */
+console.log("6. Quem NUNCA definiu senha recebe o CONVITE de novo (não uma redefinição)");
+/* Desde 10/12/2026: o convite antigo pode ter sido substituído (conta criada
+   de novo, cadastro refeito), e sem isto a pessoa ficava presa em "Link
+   inválido". Sai um convite novo, do mesmo tipo, com a mesma resposta. */
 const antes = tokenDe("nunca@teste.com").invite_hash;
 r = await pedir("nunca@teste.com");
 assert.deepEqual(await r.json(), d);
-console.log(`   convite preservado: ${tokenDe("nunca@teste.com").invite_hash === antes}`);
-assert.equal(tokenDe("nunca@teste.com").invite_hash, antes);
+const depois = db.prepare("SELECT invite_hash, invite_tipo, status FROM users WHERE email = ?").get("nunca@teste.com");
+console.log(`   convite novo: ${depois.invite_hash !== antes} · tipo: ${depois.invite_tipo || "convite"}`);
+assert.notEqual(depois.invite_hash, antes);
+assert.notEqual(depois.invite_tipo, "redefinicao");
+assert.equal(depois.status, "pendente");
 
 console.log("7. E-mail sem formato de e-mail é recusado com frase de gente");
 /* Este é o único 400 da rota, e ele não conta nada sobre contas: "abc" não é

@@ -323,7 +323,7 @@ r.post("/register", freioDeCadastro, async (req, res) => {
 // Valida o token do e-mail e devolve de quem é o convite (para a página mostrar o nome).
 r.get("/invite/:token", (req, res) => {
   const u = porConvite(req.params.token, "name,email,role,cargo,invite_expires,invite_tipo,status");
-  if (!u) return res.status(404).json({ error: "Link inválido. Peça um novo cadastro." });
+  if (!u) return res.status(404).json({ error: "Este link não vale mais. Peça um novo por e-mail." });
   const redefinicao = u.invite_tipo === "redefinicao";
   // Redefinição vale JUSTAMENTE para conta ativa — é quem esqueceu a senha.
   if (!redefinicao && u.status === "ativo")
@@ -346,7 +346,7 @@ r.post("/set-password", (req, res) => {
     return res.status(400).json({ error: "A senha precisa ter pelo menos 6 caracteres." });
 
   const u = porConvite(token);
-  if (!u) return res.status(404).json({ error: "Link inválido." });
+  if (!u) return res.status(404).json({ error: "Este link não vale mais. Peça um novo por e-mail." });
   const redefinicao = u.invite_tipo === "redefinicao";
   if (!redefinicao && u.status === "ativo") return res.status(409).json({ error: "Esse convite já foi usado." });
   if (!u.invite_expires || u.invite_expires < Date.now())
@@ -882,6 +882,32 @@ r.post("/esqueci-senha", async (req, res) => {
   /* Sem senha definida a pessoa nunca ativou a conta: o caminho dela é o
      convite, não a redefinição. Responder igual mantém a rota calada sobre em
      que estado a conta está — e o convite original continua valendo. */
+  /* QUEM NUNCA DEFINIU SENHA RECEBE O CONVITE DE NOVO (10/12/2026). O
+     convite antigo deixa de valer quando outro é gerado (cadastro refeito,
+     conta criada de novo pelo hub), e a pessoa ficava sem caminho sozinha —
+     a tela de senha dizia "Link inválido" sem saída. Mesmo freio e mesma
+     resposta; o e-mail só vai para o dono do endereço. Mantém o tipo do
+     convite (o fundador continua fundador; quem precisa de aprovação continua
+     precisando). */
+  if (u && u.status === "pendente" && !u.pass_hash && u.invite_tipo !== "redefinicao") {
+    const token = newToken();
+    db.prepare("UPDATE users SET invite_token=NULL, invite_hash=?, invite_expires=? WHERE id=?")
+      .run(resumoDeConvite(token), Date.now() + 7 * 86400000, u.id);
+    const link = `${siteUrl(req)}/definir-senha?token=${token}`;
+    const org = db.prepare("SELECT name FROM orgs WHERE id = ?").get(u.org_id);
+    let saiu = false;
+    if (mailConfigured()) {
+      try {
+        const { subject, html } = inviteEmail({ name: u.name, link, orgName: org ? org.name : "sua imobiliária" });
+        const out = await sendMail({ to: u.email, subject, html });
+        saiu = !!out.sent;
+        if (!out.sent) console.error(`[senha] o convite para ${mascararEmail(u.email)} NÃO saiu: ${out.reason}`);
+      } catch (e) { console.error("[senha] não consegui reenviar o convite:", e.message); }
+    }
+    if (saiu) console.log(`[senha] convite reenviado por e-mail para ${mascararEmail(u.email)}`);
+    else console.log(`[senha] o e-mail NÃO saiu; convite para ${mascararEmail(u.email)}: ${link}`);
+    return res.json(resposta);
+  }
   if (!u || u.status !== "ativo" || !u.pass_hash) {
     console.log(`[senha] pedido de redefinição para ${mascararEmail(email)} — sem conta ativa, nada enviado`);
     return res.json(resposta);
