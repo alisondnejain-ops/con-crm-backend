@@ -11226,8 +11226,7 @@ function NovoLead({acoes,session,isMobile,aoFechar,aoCriar,abrirLead,etapaInicia
             placeholder="O que quem for atender precisa saber antes de falar: melhor horário, quem decide, o que já foi tentado."
             style={{...entrada,resize:"vertical"}}/>
           <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>
-            Vira uma observação na ficha do lead, para quem for atender ler antes.
-            O cliente <b>não recebe</b> este texto.</div></div>
+            Vira uma observação na ficha. O cliente <b>não recebe</b>.</div></div>
       </div>
 
       <div style={{padding:"12px 16px",borderTop:`1px solid ${C.line}`,display:"flex",gap:8}}>
@@ -11663,10 +11662,10 @@ function FichaVenda({lead,onSalvar,lado,aoAbrir,acoes,inicioAberto=false}){
       ?<input type="number" min="0" max="100" step="0.1" value={f.comissao} onChange={e=>setF({...f,comissao:e.target.value})} placeholder="Ex.: 5"
         style={{width:"100%",margin:"3px 0 4px",fontSize:16,border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",outline:"none",background:C.surface,color:C.ink}}/>
       :<div style={{margin:"3px 0 4px"}}><CampoMoeda valor={f.comissao_valor} onChange={x=>setF({...f,comissao_valor:x})} placeholder="15.000,00"/></div>}
-    <div style={{color:C.faint,fontSize:10.5,marginBottom:8}}>{(()=>{const val=numeroBR(f.valor); if(!val) return "O valor da venda entra no VGV; a comissão, no VGC — nunca somadas.";
+    <div style={{color:C.faint,fontSize:10.5,marginBottom:8}}>{(()=>{const val=numeroBR(f.valor); if(!val) return "O valor entra no VGV; a comissão, no VGC.";
       if(f.modoCom==="pct"&&numeroBR(f.comissao)!=null) return `= ${fmtMoeda(val*numeroBR(f.comissao)/100)} (VGC)`;
       if(f.modoCom==="valor"&&numeroBR(f.comissao_valor)!=null) return `= ${String(Math.round(numeroBR(f.comissao_valor)/val*10000)/100).replace(".",",")}% do valor (VGC)`;
-      return "O valor da venda entra no VGV; a comissão, no VGC — nunca somadas.";})()}</div>
+      return "O valor entra no VGV; a comissão, no VGC.";})()}</div>
     <div style={{color:C.faint,fontSize:10.5,marginBottom:8}}>A venda conta para quem está com o lead{lead.assignedName?`: ${lead.assignedName}`:""}. Para creditar outra pessoa, repasse o lead antes.</div>
     </React.Fragment>}
     {erro&&<div style={{color:C.hot,fontSize:11.5,marginBottom:8}}>{erro}</div>}
@@ -11678,7 +11677,7 @@ function FichaVenda({lead,onSalvar,lado,aoAbrir,acoes,inicioAberto=false}){
     {/* DESFAZER (28/11/2026, Ali: "venda registrada errada"): o servidor sempre
         aceitou valor vazio como "desfazer", mas a tela não tinha o botão. A
         auditoria guarda o que foi desfeito; a etapa não muda sozinha. */}
-    {v&&<button onClick={async()=>{ if(!window.confirm("Desfazer o registro desta venda? Ela sai do VGV e dos relatórios. A etapa do lead não muda — mova à mão se precisar.")) return;
+    {v&&<button onClick={async()=>{ if(!window.confirm("Desfazer o registro desta venda? Ela sai do VGV e dos relatórios. A etapa do lead não muda.")) return;
         setErro(""); setSalvando(true); try{ await onSalvar({valor:null}); setAberto(false); }catch(e){ setErro(e.message||"Não consegui desfazer."); } finally{ setSalvando(false); } }}
       style={{marginTop:10,border:"none",background:"none",color:C.hot,fontSize:11.5,fontWeight:600,cursor:"pointer",padding:0}}>Desfazer este registro de venda</button>}
   </div>;
@@ -11990,8 +11989,8 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
             cartão "Leads recebidos" da Visão geral. O funil de conversão é
             outra pergunta (quem chegou a cada etapa no período). */}
         <span title={f.de||f.ate
-            ?"Leads que chegaram no período e estão neste funil — o mesmo número de \"Oportunidades no Kanban\" da Visão geral e dos Relatórios com o mesmo funil, a mesma pessoa e o mesmo período."
-            :"Leads que estão neste funil hoje, em todas as etapas. Ligue o período em Filtros para comparar com \"Oportunidades no Kanban\" da Visão geral."}
+            ?"Leads que chegaram no período e estão neste funil. É o mesmo número de \"Oportunidades no Kanban\" da Visão geral."
+            :"Leads que estão neste funil hoje, em todas as etapas."}
           style={{color:C.faint,fontSize:11.5,fontWeight:600,whiteSpace:"nowrap",cursor:"help"}}>
           {visiveis.length} lead(s){visiveis.length!==doFunil.length?` de ${doFunil.length}`:""}{f.de||f.ate?(f.data==="etapa"?" · entraram na etapa no período":" · chegaram no período"):" · hoje no funil"}</span>
       </div>
@@ -12007,10 +12006,6 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
           <span style={{color:C.ink,fontSize:13,fontWeight:700,flex:1}}>Criar outro funil</span>
           <button onClick={()=>{setCriandoFunil(false);setCriandoErro("");setNovoFunil({template:"",nome:""});}}
             style={{background:"transparent",border:"none",color:C.faint,fontSize:18,cursor:"pointer",lineHeight:1}}>×</button>
-        </div>
-        <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>
-          Um funil é um fluxo de trabalho: pré-atendimento, venda, locação, recaptação.
-          Comece de um modelo e ajuste depois — nada aqui é definitivo.
         </div>
 
         {criandoErro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px"}}>{criandoErro}</div>}
@@ -14555,7 +14550,7 @@ function NovosContatos({triagem,recarregar,acoes,abrir,isMobile,session}){
   const ondeConfigura=podeSupervisionar(session)?"Configurações → Conexão":"Minha conta → Meu WhatsApp";
   return <div style={{padding:isMobile?"12px 14px":"12px"}}>
     <div style={{color:C.sub,fontSize:12,lineHeight:1.5,marginBottom:10}}>
-      Escreveram e ainda não estão no CRM. Nada da conversa é guardado até você tocar em <b>É lead</b> — aí o que ele escreveu enquanto esperava é trazido do WhatsApp, e a conversa passa a entrar.
+      Escreveram e ainda não estão no CRM. Toque em <b>É lead</b> para a conversa passar a entrar.
     </div>
     {erro&&<div style={{color:C.hot,fontSize:12,marginBottom:8}}>{erro}</div>}
     {!novos.length&&<div style={{color:C.faint,fontSize:13,textAlign:"center",padding:"24px 8px"}}>Nenhum número novo esperando.</div>}
@@ -15272,7 +15267,7 @@ function LinhaFormulario({f,pipelines,catracas,semCatraca,irPara,acoes,isMobile,
         :<select disabled aria-label="Ficha de produto da IA" style={{...caixa,cursor:"default",color:C.faint}}><option>Nenhuma ficha criada</option></select>)}
     </div>
     {f.funil_invalido&&<div style={{color:C.hot,fontSize:12,marginTop:12}}>
-      O funil escolhido foi desativado — os leads deste formulário estão indo para o funil de quem recebe.</div>}
+      O funil escolhido foi desativado. Os leads deste formulário vão para o funil de quem recebe.</div>}
     <div style={{marginTop:"auto",paddingTop:14,minHeight:16,fontSize:11.5}}>
       {estado==="salvando"&&<span style={{color:C.faint}}>Salvando…</span>}
       {estado==="salvo"&&<span style={{color:C.greenDeep,fontWeight:600}}>Salvo. Vale para os próximos leads deste formulário.</span>}
@@ -15675,7 +15670,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
     {supervisor&&<div style={card}>
       <div style={tituloCard}>Direcionar para um corretor</div>
       <div style={subCard}>{catrNome&&<div>Catraca: {catrNome}</div>}
-        {proximoDaVez?<div>Próxima da vez: {first(proximoDaVez.name)}</div>:!corretoresDisponiveis.length&&<div>Ninguém disponível agora — marque alguém na catraca.</div>}</div>
+        {proximoDaVez?<div>Próxima da vez: {first(proximoDaVez.name)}</div>:!corretoresDisponiveis.length&&<div>Ninguém disponível agora. Marque alguém na catraca.</div>}</div>
       <Recomendacao leadId={lead.id} acoes={acoes} onDirecionar={(id)=>acoes.repassar(lead.id,id)}/>
       {corretoresDisponiveis.length>0&&<React.Fragment>
         <button onClick={()=>acoes.repassar(lead.id)} style={botaoVerde}>{proximoDaVez?`Passar para ${first(proximoDaVez.name)}`:"Passar para o corretor da vez"}</button>
@@ -16834,7 +16829,7 @@ function BarraControleADM({lead,session,pessoas,acoes,isMobile,inline}){
   return <div style={inline?{display:"flex",alignItems:"center",gap:8,color:"#4a6250",fontSize:11,whiteSpace:"nowrap"}:{background:"#f8faf5",borderBottom:"1px solid #dce6d3",color:"#4a6250",fontSize:11,padding:"8px 12px",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",flexShrink:0}}>
     {/* No celular é uma linha só, com o botão ao lado (23/11/2026). */}
     <span style={inline?{lineHeight:1.4}:{flex:1,minWidth:isMobile?0:160,lineHeight:1.4,...(isMobile?{whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}:{})}}>
-      {meu?(isMobile?"Você assumiu este lead.":"Você assumiu esta negociação — o lead está na sua mão.")
+      {meu?(isMobile?"Você assumiu este lead.":"Você assumiu esta negociação.")
           :lead.assignedName?(isMobile?`Com ${first(lead.assignedName)}`:`Em atendimento por ${lead.assignedName}.`)
           :(isMobile?"Na fila, sem atendente":"Este lead está na fila, sem atendente.")}
     </span>
@@ -17128,7 +17123,7 @@ function FaixaAgendadas({ag,lead,acoes,draft,setDraft,isMobile}){
           style={{background:C.green,color:"#fff",border:"none",borderRadius:10,padding:isMobile?"10px 14px":"7px 12px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>
           {ocupado?"Agendando…":ts?`Agendar para ${fmtTarefa(ts)}`:"Agendar"}</button>
       </div>
-      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.4}}>Sai em seu nome, pelo mesmo número da conversa. Se o lead passar para outra pessoa antes do horário, o agendamento é cancelado e o motivo fica aqui.</div>
+      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.4}}>Sai em seu nome, pelo número da conversa. Se o lead mudar de dono antes, o agendamento é cancelado.</div>
     </div>}
     {erro&&<div style={{color:C.hot,fontSize:11.5}}>{erro}</div>}
   </div>;

@@ -1692,6 +1692,8 @@ Antes de implementar qualquer pedido do Ali ou do Fernando que mexa numa tela ou
 
 - **Limpeza dos textos, etapa 4: Catraca, Plantão, Imóveis e Minha conta** (10/12/2026, mesma regra). Disponibilidade/ponto ("Como funciona"), catracas (filtros específicos, tempo para pegar, lead repetido, relatório das catracas), importação da escala, Meu WhatsApp (liberação, instância, IA na linha pessoal, desligar), o campo do país, o endereço de leads dos portais, a importação do Tokko e alguns avisos do cadastro do imóvel. Ficaram os passo a passo dos portais, os avisos de segurança do acesso do CETRO e a cobrança/assinatura (texto de dinheiro). Só texto: nenhuma regra, rota ou conta mudou.
 
+- **Limpeza dos textos, etapa 5 (última): Atender e Funil** (10/12/2026, mesma regra). Poucas frases, porque são as telas que o corretor usa o dia inteiro: observação do novo lead, criar funil (saiu o parágrafo), o título do total do Kanban, registrar/desfazer venda, Novos contatos, catraca sem ninguém disponível, "você assumiu", formulário com funil desativado e a mensagem agendada. Ficaram os avisos de ação sem volta (unir leads, apagar mensagem, conversa pessoal, LGPD). Conferido no navegador com o login de corretor e de gestor. Só texto: nenhuma regra, rota ou conta mudou.
+
 ## Pedidos em aberto: a lista do Fernando (28/10/2026)
 
 O Fernando (que opera o ConHub como "Cetro") mandou ~50 pedidos num documento. A análise feita com o Ali, item a item contra o código, está aqui para não se perder. **Status atualizado conforme cada um for feito.**
