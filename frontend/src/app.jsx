@@ -3263,7 +3263,7 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar:podeEditarGeral}){
               o total contava só as que passaram. */}
           {r.datas_ignoradas&&r.datas_ignoradas.length>0&&
             <div style={{color:C.sub,fontSize:12,marginTop:5,lineHeight:1.5}}>
-              {r.datas_ignoradas.length} linha(s) sem data que eu reconheça, e por isso ignoradas:{" "}
+              {r.datas_ignoradas.length} linha(s) sem data reconhecida, ignoradas:{" "}
               <b>{r.datas_ignoradas.slice(0,6).join(", ")}</b>
               {r.datas_ignoradas.length>6?"…":""}.
             </div>}
@@ -13072,12 +13072,12 @@ function Disponibilidade({avail,toggle,name,acoes,isMobile,ehPonto}){
           <Icon n={ehPonto?"clock":"transfer"} size={15} color={C.green}/> {ehPonto?"Como funciona o seu ponto":"Como funciona a catraca"}</div>
         <div style={{color:C.sub,fontSize:12.5,lineHeight:1.6}}>
           {ehPonto
-            ?<React.Fragment>Você atende o expediente inteiro, então aqui não é prontidão e sim <b style={{color:C.ink}}>registro de ponto</b>: a que horas começou, de onde, e a que horas encerrou. A gestão acompanha o diário, o semanal e o mensal nos relatórios.</React.Fragment>
-            :"Só entra na fila de repasse quem se prontifica no dia. A atendente ou a gestão passam o lead para o próximo da vez, e quem não se prontificou fica de fora do rodízio — é o que mantém a fila justa."}
+            ?<React.Fragment>Aqui é o seu <b style={{color:C.ink}}>registro de ponto</b>: início, de onde e encerramento. A gestão acompanha nos relatórios.</React.Fragment>
+            :"Só entra na fila de repasse quem se prontifica no dia."}
           {exp&&exp.fim&&<React.Fragment><br/><br/>
             {ehPonto
-              ?<React.Fragment>Se você esquecer de encerrar, o sistema fecha às <b style={{color:C.ink}}>{exp.fim}</b> — e o relatório mostra que foi fechamento automático, não saída marcada por você.</React.Fragment>
-              :<React.Fragment>Todo dia às <b style={{color:C.ink}}>{exp.fim}</b> a prontidão de todo mundo é encerrada. No dia seguinte é preciso se prontificar de novo — o que vale é você dizer que está pronto, não o sistema lembrar por você.</React.Fragment>}
+              ?<React.Fragment>Se você esquecer de encerrar, o sistema fecha às <b style={{color:C.ink}}>{exp.fim}</b>.</React.Fragment>
+              :<React.Fragment>Todo dia às <b style={{color:C.ink}}>{exp.fim}</b> a prontidão é encerrada. No dia seguinte, prontifique-se de novo.</React.Fragment>}
           </React.Fragment>}
         </div>
       </div>
@@ -13493,7 +13493,7 @@ function FilaDaVez({acoes,isMobile,versao,principal}){
     {!d&&<div style={{color:C.faint,fontSize:12}}>Carregando…</div>}
 
     {d&&!naFila.length&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px"}}>
-      Ninguém disponível — a catraca não tem para quem entregar. Marque quem está pronto ali embaixo.</div>}
+      Ninguém disponível. Marque quem está pronto ali embaixo.</div>}
 
     {naFila.map((p,i)=><div key={p.id} style={{display:"flex",alignItems:"center",gap:10,
       background:i===0?C.greenSoft:"transparent",border:`1px solid ${i===0?C.green+"55":"transparent"}`,
@@ -13563,9 +13563,9 @@ function CatracasDeProduto({acoes,isMobile,pessoas,podeEditar,versao}){
         </span>
       </div>
       {c.ativa&&<div style={{color:f&&f.proximo?C.greenDeep:C.amber,fontSize:11.5,marginTop:5}}>
-        {!c.membros.length?"Sem corretores — os leads desta catraca vão pela principal."
+        {!c.membros.length?"Sem corretores. Os leads desta catraca vão pela principal."
           :f&&f.proximo?<>É a vez de <b>{f.proximo.name}</b></>
-          :"Ninguém dela disponível agora — o repasse vai pela catraca principal."}</div>}
+          :"Ninguém dela disponível agora. O repasse vai pela catraca principal."}</div>}
       {membros.length>0&&<div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:7}}>
         {membros.map(id=>{const p=pos.get(id);return <span key={id} style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:11.5,
           color:p?C.ink:C.faint,background:p===1?C.greenSoft:C.surface,border:`1px solid ${p===1?C.green+"55":C.line}`,borderRadius:999,padding:"2px 9px"}}>
@@ -13696,7 +13696,7 @@ function RelatorioDasCatracas({acoes,isMobile,inicial,onFechar}){
                       {x.primeira_resposta_mediana_min!==undefined&&x.chave&&<span title="1ª resposta dele, de quando recebeu o lead (mediana)"> · {x.primeira_resposta_mediana_min==null?"sem resposta":"1ª resp. "+fmtMin(Math.round(x.primeira_resposta_mediana_min))}</span>}</span>
                   </div>)}</div>}
             </div>)}
-          <div style={{color:C.faint,fontSize:11.5,lineHeight:1.55,marginTop:12}}>Leads que entraram no período e estão nesta catraca hoje. A conversão é a fração deles que já tem venda registrada.</div>
+          <div style={{color:C.faint,fontSize:11.5,lineHeight:1.55,marginTop:12}}>Leads que entraram no período e estão nesta catraca hoje. Conversão: os que já têm venda registrada.</div>
         </React.Fragment>}
       </div>
     </div>
@@ -13839,7 +13839,7 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
         significa "todos". */}
     <div style={{...rotulo,marginTop:12}}>Filtros específicos (opcional)</div>
     <div style={{color:C.faint,fontSize:11,lineHeight:1.45,marginBottom:6}}>
-      Para pegar só uma parte de um canal. Quando um lead bate em mais de uma catraca, vale a mais específica: <b>anúncio</b>, depois <b>formulário</b>, <b>campanha</b>, <b>imóvel</b> e, por último, o canal inteiro. Na mesma faixa, as catracas se revezam. Em branco, o filtro não pega nada sozinho.</div>
+      Lead que bate em mais de uma catraca vai para a mais específica: <b>anúncio</b>, <b>formulário</b>, <b>campanha</b>, <b>imóvel</b> e, por último, o canal.</div>
     <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:8}}>
       <label style={{color:C.sub,fontSize:11.5}}>Campanhas do Meta (nome ou ID, uma por linha)
         <textarea value={campanhasF} onChange={e=>setCampanhasF(e.target.value)} rows={3} style={{...caixa,cursor:"text",marginTop:4,resize:"vertical"}}/></label>
@@ -13912,7 +13912,7 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
       </React.Fragment>}
     </div>
     <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>
-      {tempo.trim()!==""?<>Conta de quando o lead chegou ao corretor até a primeira mensagem ou ligação dele. Vencido: {tempoAcao==="proximo"?"o lead vai para o próximo disponível desta catraca":tempoAcao==="aguardar"?"o lead fica e o corretor é avisado (uma vez)":tempoAcao==="gerente"?"o lead vai para o gerente do corretor, e o corretor é avisado de que perdeu o lead (conta como perda dele)":"o lead fica e o gerente do corretor é avisado (uma vez)"}. {tempoAcao==="proximo"&&<> Uma volta é passar por todos os corretores da catraca{voltas?"; depois, fica com quem está":"; sem limite, gira enquanto houver alguém disponível"}.</>} Lead já pego não é tirado. Não é o prazo da etapa nem a cadência de tarefas.</>
+      {tempo.trim()!==""?<>Da chegada ao corretor até a primeira mensagem ou ligação dele. Vencido: {tempoAcao==="proximo"?"o lead vai para o próximo disponível desta catraca":tempoAcao==="aguardar"?"o lead fica e o corretor é avisado (uma vez)":tempoAcao==="gerente"?"o lead vai para o gerente do corretor, e o corretor é avisado de que perdeu o lead (conta como perda dele)":"o lead fica e o gerente do corretor é avisado (uma vez)"}. {tempoAcao==="proximo"&&<> Uma volta é passar por todos os corretores da catraca{voltas?"; depois, fica com quem está":"; sem limite, gira enquanto houver alguém disponível"}.</>} Lead já pego não é tirado.</>
         :"Em branco, sem prazo para pegar: o lead fica com quem recebeu."}</div>
 
     {/* LEAD REPETIDO (CETRO 11.5). */}
@@ -13928,10 +13928,10 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
       {ativosP.map(p=><optgroup key={p.id} label={p.name}>{(p.stages||[]).filter(e=>e.is_active!==false&&e.is_active!==0).map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>)}
     </select>}
     <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>
-      {repetido==="origem"?"Volta ao primeiro corretor que o lead teve — mas não desfaz um repasse feito por alguém ou pelo prazo. Lead com venda nunca muda de mão."
+      {repetido==="origem"?"Volta ao primeiro corretor que o lead teve, se ninguém o repassou depois. Lead com venda não muda de mão."
         :repetido==="gestor"?"O gestor recebe o lead e um aviso no celular."
         :repetido==="etapa"?"O lead muda de etapa (pela regra de sempre) e o gestor é avisado; o dono não muda."
-        :"O lead continua com quem já atende — o mais seguro: lead de um corretor não volta para a roleta."}</div>
+        :"O lead continua com quem já atende."}</div>
 
     <div style={rotulo}>Corretores ({membros.length})</div>
     {/* EQUIPES (27/11/2026, protótipo CETRO): marcar uma diretoria, gerência ou
@@ -14054,7 +14054,7 @@ function Catraca({fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,podeConfig
       <div style={{color:prox?C.greenMid:C.amber,fontSize:11.5,marginTop:6}}>
         {c&&!c.ativa?"Desativada — os leads dela vão pela principal."
           :prox?<>É a vez de <b>{prox.name}</b>{ehPrincipal?` · ${novos.length} na fila`:` · ${c.leads_abertos} em aberto`}</>
-          :c&&!c.membros.length?"Sem corretores — os leads vão pela principal."
+          :c&&!c.membros.length?"Sem corretores. Os leads vão pela principal."
           :"Ninguém disponível agora."}</div>
       {/* Quem participa, como no protótipo (27/11/2026): na principal, os
           corretores; nas de produto, os membros dela. */}
@@ -17530,9 +17530,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
       Seu número está ligado, mas as mensagens dos clientes não estão chegando no CRM. {meu.recebimento.detalhe} Avise o gestor.</div>}
 
     {!liberado&&!ligado&&<div style={{background:C.surface,borderRadius:11,padding:12,color:C.sub,fontSize:12.5,lineHeight:1.6}}>
-      A gestão da imobiliária ainda não liberou um número para você. <b>Cada número tem um
-      custo mensal</b>, por isso quem libera é quem assina a conta — peça ao gestor em
-      Configurações → Conexão.
+      A gestão ainda não liberou um número para você. Peça ao gestor em Configurações → Conexão.
     </div>}
 
     {liberado&&!ligado&&<React.Fragment>
@@ -17558,8 +17556,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
           </div>
         </React.Fragment>:<React.Fragment>
           <div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,lineHeight:1.55,borderRadius:10,padding:"10px 12px",marginBottom:10}}>
-            Você precisa de uma <b>instância só sua</b> na Uazapi — não serve a da imobiliária.
-            Copie o endereço e o token dela no painel da Uazapi e cole aqui.
+            Use uma <b>instância só sua</b> na Uazapi, não a da imobiliária. Cole aqui o endereço e o token dela.
           </div>
           {campo("Endereço (host)","host","https://suainstancia.uazapi.com")}
           {campo("Token da SUA instância","token","cole aqui")}
@@ -17579,7 +17576,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
       {!casaOficialH&&w&&pareado===false&&!pq.qr&&<div style={{background:C.amberSoft,borderRadius:11,padding:12,marginBottom:11}}>
         <div style={{color:"#8a6d1f",fontSize:12.5,lineHeight:1.55,marginBottom:9}}>
           {w.ok===false?<React.Fragment>A Uazapi não respondeu: {w.erro||"sem detalhe"}. Confira se a instância está ativa no painel dela.</React.Fragment>
-            :<React.Fragment>O token está salvo, mas <b>o WhatsApp do seu número ainda não foi pareado</b> — nenhuma mensagem sai nem chega até ler o QR Code.</React.Fragment>}
+            :<React.Fragment>O token está salvo, mas <b>o WhatsApp do seu número ainda não foi pareado</b>. Leia o QR Code.</React.Fragment>}
         </div>
         {w.ok!==false&&<button onClick={()=>pq.pedir(false)} disabled={pq.gerando}
           style={{background:C.green,color:"#fff",border:"none",borderRadius:10,padding:"10px 16px",fontSize:13,fontWeight:700,cursor:"pointer"}}>
@@ -17608,8 +17605,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
           style={{marginTop:2,width:17,height:17,accentColor:C.green,cursor:"pointer"}}/>
         <span style={{fontSize:12,color:C.sub,lineHeight:1.55}}>
           Deixar o <b>Autoatendimento com IA</b> responder o primeiro contato neste número.
-          Ela acolhe e faz perguntas — nunca fala de valor, aprovação nem agenda visita.
-          Assim que você responder, ela sai da conversa.
+          Quando você responder, ela sai da conversa.
         </span>
       </label>
 
@@ -17624,8 +17620,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
         :<div style={{background:C.hotSoft,border:`1px solid ${C.hot}44`,borderRadius:11,padding:12}}>
           <div style={{color:C.hot,fontSize:12.5,fontWeight:700,marginBottom:4}}>Desligar o seu número?</div>
           <div style={{color:C.sub,fontSize:12,lineHeight:1.55,marginBottom:9}}>
-            As conversas que estão nele <b>voltam para o WhatsApp da imobiliária</b> — nenhuma
-            fica sem caminho de resposta, e nada do histórico se perde.
+            As conversas dele <b>voltam para o WhatsApp da imobiliária</b>. O histórico fica.
           </div>
           <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
             <button onClick={desligar} disabled={ocupado}
@@ -17733,7 +17728,7 @@ function MinhaConta({session,acoes,isMobile,aoAtualizar,org,canais,reverCanais})
             <SeletorDePais valor={f.pais} aoMudar={pais=>setF({...f,pais})} altura={42}/>
             <input value={f.phone} onChange={set("phone")} type="tel" inputMode="tel" maxLength={20} placeholder={dicaDoNumero(f.pais)} style={{...entrada,flex:1,minWidth:0}}/>
           </div>
-          {f.pais!=="BR"&&<div style={{color:C.faint,fontSize:11,marginTop:5}}>Número sem o código do país — o +{paisPorIso(f.pais).ddi} já vai junto.</div>}
+          {f.pais!=="BR"&&<div style={{color:C.faint,fontSize:11,marginTop:5}}>Número sem o código do país. O +{paisPorIso(f.pais).ddi} vai junto.</div>}
         </div>
         {recado(avisoDados)}
         <button onClick={salvarDados} disabled={salvando||!mudou}
@@ -20927,7 +20922,7 @@ function ImportarTokko({acoes,isMobile,aoFechar}){
       </div>}
       {feito&&<div style={{marginTop:10}}>
         <div style={{fontSize:15,fontWeight:700,color:C.green,marginBottom:8}}>Pronto: {feito.criados} imóve{feito.criados===1?"l":"is"} no catálogo{feito.reclassificados>0?` · ${feito.reclassificados} com o tipo corrigido`:""}.</div>
-        <div style={{fontSize:13,color:C.sub,lineHeight:1.5}}>{feito.fotos} fotos estão sendo copiadas do Tokko em segundo plano — leva algumas horas, e enquanto isso os imóveis já aparecem com as fotos de lá.</div>
+        <div style={{fontSize:13,color:C.sub,lineHeight:1.5}}>{feito.fotos} fotos estão sendo copiadas do Tokko em segundo plano. Leva algumas horas.</div>
         <button onClick={()=>aoFechar(true)} style={{...BOTAO_PRIMARIO,marginTop:14}}>Ver o catálogo</button>
       </div>}
     </div>
@@ -21041,7 +21036,7 @@ function TelaPortais({acoes,isMobile,aoFechar,aoAbrirProduto}){
             "Cole o endereço do portal correspondente. Se não houver onde colar, mande o endereço ao suporte do portal pedindo para enviar os leads por webhook.",
             "Faça um teste pedindo contato num anúncio seu: o lead deve aparecer em Atender em poucos segundos."])}
           <div style={{color:C.faint,fontSize:11.5,marginTop:10,lineHeight:1.5}}>
-            Este endereço é diferente do dos anúncios de propósito: o dos anúncios é lido por qualquer um que o tenha; este cria leads — se o primeiro vazar, ninguém consegue criar lead falso com ele.
+            Este endereço cria leads. Não divulgue.
           </div>
           <button onClick={()=>trocar("leads")} style={{marginTop:10,border:"none",background:"transparent",color:C.faint,fontSize:11.5,cursor:"pointer",textDecoration:"underline",padding:0}}>Gerar endereço novo (se este vazou)</button>
         </div>
@@ -21613,7 +21608,7 @@ function SecaoPortalDoProduto({f,setF,portal,supervisor,salvo,isMobile}){
       <input value={f.titulo_portal||""} onChange={e=>setF({...f,titulo_portal:e.target.value.slice(0,100)})} placeholder={f.titulo||"Em branco, vai o nome do imóvel"}
         style={{width:"100%",boxSizing:"border-box",fontSize:isMobile?16:13,border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 11px",background:C.card,color:C.ink,outline:"none"}}/>
     </div>
-    {desc<50&&<div style={{color:C.amber,fontSize:11.5}}>Os portais pedem uma descrição de pelo menos 50 letras (faltam {50-desc}) — escreva na seção Descrição.</div>}
+    {desc<50&&<div style={{color:C.amber,fontSize:11.5}}>Os portais pedem uma descrição de pelo menos 50 letras (faltam {50-desc}). Escreva na seção Descrição.</div>}
 
     <div>
       {rotulo("O que mostrar do endereço")}
@@ -22039,7 +22034,7 @@ function FormularioProduto({produto,pessoas,equipeToda,acoes,isMobile,aoFechar,s
           <div>
             {rotulo("Link de geolocalização")}
             <input value={f.maps_url||""} onChange={set("maps_url")} placeholder="https://maps.app.goo.gl/..." style={entrada}/>
-            <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>Abra o local no Maps, toque em Compartilhar e cole o link aqui. Vira um botão na ficha — não vai para o site.</div>
+            <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>Cole o link do Maps. Vira um botão na ficha; não vai para o site.</div>
           </div>
         </React.Fragment>)}
 
@@ -22312,7 +22307,7 @@ function DetalheProduto({produto:p,acoes,isMobile,supervisor,session,aoFechar,ao
         <button onClick={()=>aoApagar(p)} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"center",gap:7,background:C.card,color:C.hot,border:`1px solid ${C.hot}44`,borderRadius:10,padding:"12px",fontSize:13.5,fontWeight:600,cursor:"pointer"}}>
           Excluir este {p.tipo==="casa"?"imóvel":"terreno"} do catálogo
         </button>
-        <div style={{color:C.faint,fontSize:11,textAlign:"center",marginTop:7,lineHeight:1.45}}>Apaga o cadastro e as fotos. Não dá para desfazer — se for só tirar do ar, use "{p.finalidade==="aluguel"?"Marcar como alugado":"Marcar como vendido"}".</div>
+        <div style={{color:C.faint,fontSize:11,textAlign:"center",marginTop:7,lineHeight:1.45}}>Apaga o cadastro e as fotos. Não dá para desfazer. Para só tirar do ar, use "{p.finalidade==="aluguel"?"Marcar como alugado":"Marcar como vendido"}".</div>
       </div>}
     </div>
   </div>;
