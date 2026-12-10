@@ -3145,7 +3145,6 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar:podeEditarGeral}){
           </div>;
         })}
       </div>
-      <div style={{color:"#85937b",fontSize:11,marginTop:12}}>Quem está escalado recebe um aviso no celular às 08:00 lembrando do plantão.</div>
     </div>;
   };
 
@@ -3304,9 +3303,6 @@ function Plantao({acoes,session,pessoas,isMobile,podeEditar:podeEditarGeral}){
 
       {aba==="hoje"&&<React.Fragment>
         {linhaDoDia(hoje.getTime(),true)}
-        <div style={{color:C.faint,fontSize:11.5,marginTop:10,lineHeight:1.5}}>
-          Quem está escalado recebe um aviso no celular às 08:00 lembrando do plantão.
-        </div>
       </React.Fragment>}
 
       {aba==="semana"&&semana.map(ms=>linhaDoDia(ms,false))}
@@ -11155,8 +11151,6 @@ function NovoLead({acoes,session,isMobile,aoFechar,aoCriar,abrirLead,etapaInicia
       <div style={{padding:"14px 16px",borderBottom:`1px solid ${C.line}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{flex:1}}>
           <div style={{color:C.ink,fontSize:15,fontWeight:700}}>Novo lead</div>
-          <div style={{color:C.faint,fontSize:11.5}}>
-            Para quem chegou por fora do WhatsApp: ligação, indicação, visita na loja.</div>
         </div>
         <button onClick={aoFechar} style={{border:"none",background:"transparent",color:C.faint,fontSize:22,cursor:"pointer",lineHeight:1}}>×</button>
       </div>
@@ -11186,8 +11180,7 @@ function NovoLead({acoes,session,isMobile,aoFechar,aoCriar,abrirLead,etapaInicia
           </div>
           {/* O número é o que amarra o cadastro à conversa: quando o cliente
               escrever, o CRM acha ESTE lead em vez de criar outro. */}
-          <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>
-            É por ele que a conversa do WhatsApp vai cair nesta mesma ficha.</div></div>
+          </div>
 
         <div>{rotulo("E-mail (opcional)")}
           <input value={f.email} onChange={e=>setF({...f,email:e.target.value})} type="email" inputMode="email"
@@ -12216,7 +12209,6 @@ function ConversaSoLeitura({lead,isMobile}){
   useEffect(()=>{ if(ref.current) ref.current.scrollTop=ref.current.scrollHeight; },[lead.id,msgs.length]);
   if(!msgs.length) return <div style={{color:C.faint,fontSize:12.5}}>Nenhuma mensagem trocada ainda.</div>;
   return <div ref={ref} style={{display:"flex",flexDirection:"column",gap:6,background:C.surface,borderRadius:12,padding:10}}>
-    {(lead.msgs||[]).length>60&&<div style={{color:C.faint,fontSize:11,textAlign:"center"}}>Mostrando as últimas 60 — a conversa inteira fica no Atender.</div>}
     {msgs.map((m,i)=>m.from==="system"
       ?<div key={m.id||i} style={{alignSelf:"center",background:C.amberSoft,color:"#8a6d1f",fontSize:10.5,padding:"3px 10px",borderRadius:12,textAlign:"center"}}>{m.text}</div>
       :<div key={m.id||i} style={{alignSelf:m.from==="corretor"?"flex-end":"flex-start",maxWidth:isMobile?"88%":"76%",
@@ -13019,9 +13011,6 @@ function Disponibilidade({avail,toggle,name,acoes,isMobile,ehPonto}){
         <div style={{position:"fixed",left:"50%",top:"50%",transform:"translate(-50%,-50%)",zIndex:41,
           width:"min(420px, calc(100vw - 32px))",background:C.card,borderRadius:18,padding:20,boxShadow:"0 20px 60px rgba(0,0,0,.28)"}}>
           <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:17,fontWeight:700,marginBottom:6}}>Você já está na imobiliária?</div>
-          <div style={{color:C.sub,fontSize:12.5,lineHeight:1.55,marginBottom:16}}>
-            Esta resposta fica registrada no seu ponto, com o horário.
-          </div>
 
           <button onClick={()=>baterPonto("imobiliaria")} disabled={enviando}
             style={{width:"100%",display:"flex",alignItems:"center",gap:10,textAlign:"left",
@@ -13581,9 +13570,6 @@ function CatracasDeProduto({acoes,isMobile,pessoas,podeEditar,versao}){
       {podeEditar&&editando!=="nova"&&<button onClick={()=>setEditando("nova")} style={{border:"none",background:C.greenDeep,color:"#fff",
         borderRadius:10,padding:isMobile?"8px 12px":"6px 11px",fontSize:12,fontWeight:600,cursor:"pointer"}}>+ Nova catraca</button>}
     </div>
-    <div style={{color:C.faint,fontSize:11,lineHeight:1.5,marginBottom:11}}>
-      Cada produto com a sua fila: de onde vêm os leads dela e a etapa do funil que entrega o lead ao próximo corretor.
-    </div>
     {editando==="nova"&&<EditorDeCatraca inicial={{nome:"",entrega:"atendente",membros:[],ativa:true,canais:{whatsapp:false,portal:false,site:false,formularios:[]},pipeline_id:null,stage_id:null}} pessoas={pessoas} isMobile={isMobile} acoes={acoes} nomesDasCatracas={nomes}
       onSalvar={(x)=>salvar("nova",x)} onCancelar={()=>setEditando(null)}/>}
     {!ativas.length&&editando!=="nova"&&<div style={{color:C.faint,fontSize:12}}>Nenhuma ainda — todos os leads usam a catraca principal.</div>}
@@ -13665,9 +13651,6 @@ function RelatorioDasCatracas({acoes,isMobile,inicial,onFechar}){
                     <td key={i} style={{padding:"9px 10px",textAlign:"right",fontFamily:MONO,color:C.ink,whiteSpace:"nowrap"}}>{v}</td>)}
                 </tr>)}</tbody>
               </table></div>}
-          <div style={{color:C.faint,fontSize:11.5,lineHeight:1.55,marginTop:10}}>
-            Clique numa catraca para ver por dentro. Conta a catraca em que o lead está hoje: lead mudado de catraca na ficha conta na nova.
-            "Com IA" são os leads em que o Autoatendimento mandou pelo menos uma mensagem; entre parênteses, quantos leads. As vendas são desses leads, fechadas quando for — as vendas do mês ficam no Painel.</div>
         </React.Fragment>}
 
         {aberta&&!uma&&!erro&&<div style={{color:C.faint,fontSize:13}}>Carregando…</div>}
@@ -13691,7 +13674,6 @@ function RelatorioDasCatracas({acoes,isMobile,inicial,onFechar}){
                       {x.primeira_resposta_mediana_min!==undefined&&x.chave&&<span title="1ª resposta dele, de quando recebeu o lead (mediana)"> · {x.primeira_resposta_mediana_min==null?"sem resposta":"1ª resp. "+fmtMin(Math.round(x.primeira_resposta_mediana_min))}</span>}</span>
                   </div>)}</div>}
             </div>)}
-          <div style={{color:C.faint,fontSize:11.5,lineHeight:1.55,marginTop:12}}>Leads que entraram no período e estão nesta catraca hoje. Conversão: os que já têm venda registrada.</div>
         </React.Fragment>}
       </div>
     </div>
@@ -13833,8 +13815,6 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
     {/* FILTROS ESPECÍFICOS (CETRO 11.1): restringem a um item; vazio não
         significa "todos". */}
     <div style={{...rotulo,marginTop:12}}>Filtros específicos (opcional)</div>
-    <div style={{color:C.faint,fontSize:11,lineHeight:1.45,marginBottom:6}}>
-      Lead que bate em mais de uma catraca vai para a mais específica: <b>anúncio</b>, <b>formulário</b>, <b>campanha</b>, <b>imóvel</b> e, por último, o canal.</div>
     <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:8}}>
       <label style={{color:C.sub,fontSize:11.5}}>Campanhas do Meta (nome ou ID, uma por linha)
         <textarea value={campanhasF} onChange={e=>setCampanhasF(e.target.value)} rows={3} style={{...caixa,cursor:"text",marginTop:4,resize:"vertical"}}/></label>
@@ -13868,7 +13848,6 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
     {fichas&&fichas.length>0&&<React.Fragment>
       <div style={rotulo}>Ficha de produto da IA</div>
       <SeletorDeFicha valor={ficha} aoMudar={setFicha} fichas={fichas} caixa={caixa}/>
-      <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>O Autoatendimento usa esta ficha com os leads desta catraca (a do formulário, quando houver, vale primeiro).</div>
     </React.Fragment>}
 
     <div style={rotulo}>Como o lead chega</div>
@@ -14095,7 +14074,6 @@ function Catraca({fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,podeConfig
             style={{border:"1.5px dashed #cfdcc8",background:"transparent",borderRadius:12,padding:isMobile?18:22,cursor:"pointer",textAlign:"left",fontFamily:FONT,minHeight:isMobile?0:150,
               display:"flex",flexDirection:"column",justifyContent:"center",gap:6}}>
             <span style={{color:C.greenDeep,fontFamily:DISPLAY,fontSize:16,fontWeight:700}}>+ Criar catraca</span>
-            <span style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>Por produto, canal ou formulário. Sem nenhuma, todos os leads usam a principal.</span>
           </button>}
         </div>
         {desativadas.length>0&&<button onClick={()=>setVerDesativadas(v=>!v)} style={{border:"none",background:"none",color:C.sub,
@@ -14114,7 +14092,7 @@ function Catraca({fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,podeConfig
           <ChipsDisponibilidade gente={brokers} toggleAvail={toggleAvail} vazio="Ninguém cadastrado ainda — mande o link de cadastro para a equipe."/>
         </PainelCartao></div>
         <FilaDaVez acoes={acoes} isMobile={isMobile} versao={disp.length} principal/>
-        <PainelCartao isMobile={isMobile} titulo="Leads aguardando captura" sub="Depois de capturado, o lead deixa de estar na fila."
+        <PainelCartao isMobile={isMobile} titulo="Leads aguardando captura"
           acao={<button onClick={()=>setRelatorio("principal")} style={botaoPeq}>Relatório desta catraca</button>}>
           {!novos.length&&<div style={{textAlign:"center",padding:24,color:C.faint,fontSize:12.5,display:"flex",flexDirection:"column",alignItems:"center"}}><Icon n="check" size={22} color={C.green}/><div style={{color:C.ink,fontWeight:600,marginTop:6}}>Fila zerada</div>Os leads novos caem aqui automaticamente.</div>}
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
@@ -14199,7 +14177,7 @@ function TelaDaCatraca({id,catracas,leads,pessoas,toggleAvail,acoes,isMobile,ope
       <ChipsDisponibilidade gente={membros} toggleAvail={toggleAvail} vazio={`Nenhum corretor nesta catraca.${podeEditar?" Escolha em Editar participantes.":""}`}/>
       {naFila.length>1&&<div style={{color:C.faint,fontSize:11,marginTop:12}}>Ordem da vez: {naFila.map(p=>`${p.posicao}º ${first(p.name)}`).join(" · ")}</div>}
     </PainelCartao></div>
-    <PainelCartao isMobile={isMobile} titulo="Leads aguardando captura" sub="Depois de capturado, o lead deixa de estar na fila."
+    <PainelCartao isMobile={isMobile} titulo="Leads aguardando captura"
       acao={<button onClick={()=>aoRelatorio?aoRelatorio():setRelatorio(true)} style={botaoPeq}>Relatório desta catraca</button>}>
       {erro&&<div style={{color:C.hot,fontSize:12,marginBottom:8}}>{erro}</div>}
       {!esperando.length&&<div style={{textAlign:"center",padding:24,color:C.faint,fontSize:12.5,display:"flex",flexDirection:"column",alignItems:"center"}}><Icon n="check" size={22} color={C.green}/><div style={{color:C.ink,fontWeight:600,marginTop:6}}>Nenhum lead esperando</div></div>}
@@ -14431,7 +14409,6 @@ function GruposDoWhatsapp({dados,recarregar,acoes,isMobile}){
   const [aberto,setAberto]=useState(null);
   const lista=(dados&&dados.grupos)||[];
   return <div>
-    <div style={{color:C.faint,fontSize:11,lineHeight:1.5,padding:"8px 12px"}}>Os grupos dos números ligados. Não viram lead e não entram em relatório.</div>
     {!lista.length&&<div style={{color:C.faint,fontSize:13,textAlign:"center",padding:28}}>Nenhuma mensagem de grupo ainda.</div>}
     {lista.map(g=><button key={g.id} onClick={()=>setAberto(g.id)} style={{width:"100%",textAlign:"left",display:"flex",gap:10,alignItems:"center",
       padding:"10px 12px",border:"none",borderBottom:`1px solid ${C.line}`,background:C.card,cursor:"pointer"}}>
@@ -14511,9 +14488,6 @@ function LigarGrupos({acoes,isMobile}){
       <Icon n="users" size={14} color={C.greenMid}/>
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700}}>Grupos do WhatsApp</span>
     </div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.6,marginBottom:9}}>
-      Ligado, os grupos deste número aparecem no Atender, numa pastilha própria. Grupo não vira lead e não entra em relatório.
-      No WhatsApp pessoal, só você vê os seus grupos.</div>
     {d.linhas.map(l=><label key={l.id} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",cursor:"pointer",color:C.ink,fontSize:12.5}}>
       <input type="checkbox" checked={l.grupos} disabled={ocupado===l.id} onChange={()=>mudar(l)} style={{width:16,height:16}}/>
       {l.nome}{ocupado===l.id&&<span style={{color:C.faint,fontSize:11}}> · salvando…</span>}</label>)}
@@ -14917,7 +14891,6 @@ function EditorDePost({acoes,isMobile,pagina,post,aoSalvar,aoCancelar}){
         {quando==="programar"&&<input type="datetime-local" value={dataHora} onChange={e=>setDataHora(e.target.value)}
           min={paraCampoDataHora(Date.now())} style={{...campoMkt(isMobile),width:"auto",flex:"0 1 230px"}}/>}
       </div>
-      {quando==="programar"&&<div style={{color:C.faint,fontSize:11.5,marginTop:5}}>O CETRO publica sozinho na hora marcada (até 90 dias à frente).</div>}
     </div>
     {avisos.length>0&&<div style={{background:C.amberSoft,color:"#6b561a",fontSize:12.5,borderRadius:10,padding:"9px 12px",marginBottom:10,lineHeight:1.5}}>
       {avisos.map((a,i)=><div key={i}>{a}</div>)}</div>}
@@ -16789,7 +16762,6 @@ function LinhaDoTempo({lead,acoes,isMobile,abertaDeInicio=false,semCaixa=false})
             {e.para_quando?` · para ${fmtTarefa(e.para_quando)}`:""}</div>
           {e.tipo==="observacao"&&e.detalhe&&<div style={{color:C.sub,fontSize:11.5,lineHeight:1.45,marginTop:2,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{e.detalhe}</div>}
         </div>)}
-        <div style={{color:C.faint,fontSize:10.5,lineHeight:1.45}}>As mudanças de etapa são gravadas desde 14/08/2026 e as trocas de responsável desde 02/09/2026.</div>
       </div>}
     </div>}
   </div>;
@@ -17511,9 +17483,6 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
       {estado&&<span style={{background:estado.bg,color:estado.c,fontSize:10.5,fontWeight:700,padding:"3px 9px",borderRadius:999}}><TextoQueMuda>{estado.t}</TextoQueMuda></span>}
     </div>
 
-    <div style={{color:C.sub,fontSize:12.5,lineHeight:1.6,marginBottom:11}}>
-      Atenda pelo <b>seu número</b> sem sair do CRM. Por ele, a mensagem sai sem a assinatura “{first(session.name)}:”.
-    </div>
 
     {aviso&&<div style={{fontSize:12.5,borderRadius:10,padding:"9px 11px",marginBottom:10,lineHeight:1.45,
       color:aviso.ok?C.greenDeep:C.hot,background:aviso.ok?C.greenSoft:C.hotSoft}}>{aviso.txt}</div>}
@@ -17691,7 +17660,6 @@ function MinhaConta({session,acoes,isMobile,aoAtualizar,org,canais,reverCanais})
       <div style={{display:"flex",flexDirection:"column",gap:14,minWidth:0}}>
       {(CONTAS||[]).length>1&&<div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:SOMBRA,padding:16}}>
         <div style={{color:C.ink,fontFamily:DISPLAY,fontSize:15,fontWeight:700,marginBottom:4}}>Suas contas no CETRO</div>
-        <div style={{color:C.sub,fontSize:12.5,marginBottom:10}}>Você tem acesso a {CONTAS.length} contas com o mesmo e-mail e a mesma senha. Cada uma tem os próprios leads e a sua função nela.</div>
         <TrocarDeConta/>
       </div>}
 
@@ -18893,9 +18861,6 @@ function UnirDuplicados({acoes,isMobile,cartao,aoAplicar}){
   const quando=(t)=>t?new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
   return cartao(<React.Fragment>
     <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Leads em dobro</div>
-    <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-      Mesmo celular escrito de jeitos diferentes. Unir junta tudo no lead que fica.
-    </div>
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{erro}</div>}
     {feito&&<div style={{background:C.greenSoft,color:C.greenDeep,fontSize:12.5,fontWeight:600,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{feito}</div>}
     {!d&&!erro&&<div style={{color:C.faint,fontSize:11.5}}>Procurando…</div>}
@@ -18960,9 +18925,6 @@ function PassarLeads({acoes,isMobile,cartao,aoAplicar}){
 
   return cartao(<React.Fragment>
     <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Passar os leads de uma pessoa para outra</div>
-    <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-      Os leads em aberto vão para quem você escolher. Os com venda ficam com quem está.
-    </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{erro}</div>}
     {feito&&<div style={{background:C.greenSoft,color:C.greenDeep,fontSize:12.5,fontWeight:600,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{feito}</div>}
@@ -19157,9 +19119,6 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
     {/* ===== 1. TEMPERATURA ===== */}
     {cartao(<React.Fragment>
       <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Tirar a marcação "Morno"</div>
-      <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-        Os leads marcados como Morno ficam sem temperatura. Quente e Frio não mudam.
-      </div>
       {t&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
         {[["marcados como Morno",t.leads],["na base",t.total],
           ...t.restam.map(x=>[`ficam como ${PRIO[x.p]?PRIO[x.p].label:x.p}`,x.n])].map(([r,v])=>
@@ -19406,10 +19365,6 @@ function ReanalisarFunil({acoes,isMobile,aoAplicar}){
           padding:"8px 14px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:6}}>
         <Icon n={carregando?"loader":"search"} size={14} spin={carregando}/>{carregando?"Analisando…":"Analisar a base"}</button>
     </div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>
-      Confere a etapa de cada lead pelas palavras-chave da conversa. Ficam de fora: sem conversa,
-      com venda e em etapa marcada na mão.
-    </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginTop:10}}>{erro}</div>}
 
@@ -19616,13 +19571,10 @@ function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}
             <select value={pais} onChange={e=>setPais(e.target.value)} style={{...caixa,cursor:"pointer"}}>
               {PAISES.map(x=><option key={x.iso} value={x.iso}>{bandeira(x.iso)} {x.nome} (+{x.ddi})</option>)}
             </select>
-            <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>
-              Número com + e o código do país fica como está.</div>
           </div>
 
           {nomes.length>0&&<div>
             <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:2}}>Corretores da planilha</div>
-            <div style={{color:C.faint,fontSize:11.5,marginBottom:8}}>Ligue cada nome a alguém da equipe. "Deixar na fila" entra sem dono.</div>
             <div style={{display:"flex",flexDirection:"column",gap:6}}>
               {nomes.map(n=>{ const quantos=dados.filter(d=>String(d.corretor||"").trim()===n).length;
                 return <div key={n} style={{display:"flex",alignItems:"center",gap:10,background:C.surface,borderRadius:11,padding:"8px 11px",flexWrap:"wrap"}}>
@@ -20208,9 +20160,6 @@ function ScoreEquipe({acoes,isMobile,periodo,tick,aoAbrirDetalhe,soIds,gestor}){
       {d&&<button onClick={()=>setEscolher(x=>!x)} style={{border:`1px solid ${C.line}`,background:C.surface,color:C.sub,borderRadius:10,padding:"5px 10px",fontSize:12,fontWeight:600,cursor:"pointer"}}>Colunas ({visiveis.length})</button>}
       {d&&gestor&&<button onClick={()=>setConfig(true)} style={{border:`1px solid ${C.line}`,background:C.surface,color:C.sub,borderRadius:10,padding:"5px 10px",fontSize:12,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:5}}><Icon n="gear" size={13}/>Pontuação</button>}
     </div>
-    <div style={{color:C.faint,fontSize:11,marginBottom:10,lineHeight:1.45}}>
-      Clique no nome para ver de onde saiu cada ponto do Score.{comPontos?" Clique nos pontos para ver a soma.":""}
-    </div>
     {escolher&&d&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:10,background:C.surface,borderRadius:10,padding:10}}>
       {inds.map(i=>{const on=cols.includes(i.chave); return <button key={i.chave} title={i.unidade} onClick={()=>setCols(on?cols.filter(x=>x!==i.chave):[...cols,i.chave])}
         style={{border:`1px solid ${on?C.green:C.line}`,background:on?C.greenSoft:C.card,color:on?C.greenDeep:C.sub,borderRadius:999,padding:"5px 10px",fontSize:12,fontWeight:600,cursor:"pointer"}}>{on?"✓ ":""}{i.nome}</button>;})}
@@ -20283,8 +20232,6 @@ function Recomendacao({leadId,acoes,onDirecionar,isMobile}){
       style={{marginTop:9,width:"100%",background:forte?"#2F80C4":C.green,color:"#fff",border:"none",borderRadius:10,
         padding:"9px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
       <Icon n="transfer" size={13}/> Direcionar para {first(r.sugerido.nome)}</button>}
-    <div style={{color:C.faint,fontSize:10,marginTop:7,lineHeight:1.4}}>
-      Calculado do histórico da equipe: conversão por temperatura do lead, com amostra mínima de {5} atendimentos concluídos.</div>
   </div>;
 }
 
@@ -20500,7 +20447,6 @@ function UnidadesDoImovel({produtoId,acoes,isMobile,moedaPadrao}){
       <div style={{fontWeight:700,color:C.ink,fontSize:14}}>Unidades e fluxo de pagamento <span style={{color:C.faint,fontWeight:500}}>· {lista.length}</span></div>
       <button type="button" onClick={adicionar} style={{border:`1px solid ${C.green}`,background:C.greenSoft,color:C.greenDeep,borderRadius:10,padding:"7px 11px",fontWeight:700,fontSize:12.5,cursor:"pointer"}}>+ Unidade</button>
     </div>
-    {!lista.length&&<div style={{color:C.faint,fontSize:12.5,lineHeight:1.5}}>Cada unidade ou lote tem identificação, tipologia, área, preço, moeda e o próprio fluxo (sinal, mensais, reforços, chaves e saldo a financiar). As disponíveis aparecem no site, sem o fluxo.</div>}
     {lista.map((u,i)=>{
       const fl=u.fluxo_form||formDoFluxo(u.fluxo);
       const soma=PARTES_FLUXO.reduce((a,[k])=>a+(numeroBR(fl[k+"_pct"])||0),0);
@@ -21164,8 +21110,6 @@ function ModelosDoSite({d,acoes,aoMudar,aoAtualizar,isMobile,irPara,cartao,embut
           <FerramentasDaConta acoes={acoes} isMobile={isMobile} so="cetrolab" aoMudar={()=>acoes.site().then(r=>(aoAtualizar||aoMudar)(r)).catch(()=>{})}/>
         </div>}
       </div>
-      {premium.some(m=>m.id==="institucional")&&<div style={{color:C.faint,fontSize:11.5,marginBottom:10,lineHeight:1.5}}>
-        O Institucional mostra também o conteúdo cadastrado em <b>Conteúdo do site</b>, logo abaixo: sobre nós, equipe, depoimentos e redes.</div>}
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(2,minmax(0,1fr))",gap:10}}>
         {premium.map(m=>cartaoModelo(m,false))}
       </div>
@@ -21296,7 +21240,6 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
     creci:c.creci||"",endereco:c.endereco||"",telefones:tres(c.telefones),privacidade:c.privacidade||""});
   return <div style={embutido?{}:cartao}>
     {!embutido&&<div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700}}>Conteúdo do site</div>}
-    <div style={{color:C.faint,fontSize:12,marginTop:embutido?0:3,marginBottom:14,lineHeight:1.5}}>Aparece nos modelos Institucional e Prime. O que ficar em branco não aparece no site.</div>
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
       <ArtesDosAtalhos c={c} acoes={acoes} isMobile={isMobile} aoAtualizar={r=>setC(x=>({...x,atalhos:r.atalhos}))}/>
       <div>{rotulo("Sobre nós")}
@@ -21326,7 +21269,6 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
             style={{border:`1px dashed ${C.green}88`,background:C.greenSoft,color:C.greenMid,borderRadius:10,padding:"8px 12px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Usar um texto base</button>:<span/>}
           <span style={{color:C.faint,fontSize:11}}>{f.privacidade.length}/8000</span></div></div>
       <div>{rotulo(`Equipe no site (${f.equipe.length})`)}
-        <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Só quem você marcar, na ordem marcada. Aparecem nome, foto e função; o contato é o WhatsApp da imobiliária.</div>
         <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
           {c.pessoas.map(p=>{const on=marcado(p.id);
             return <button key={p.id} type="button" onClick={()=>alternar(p.id)} aria-pressed={on}
@@ -21476,7 +21418,6 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
         <GavetaSite titulo="Domínio próprio" isMobile={isMobile} aberta={aberta==="dominio"} onAlternar={()=>alternar("dominio")}
           alerta={!!d.dominio&&d.dominio_estado!=="ativo"}
           resumo={!d.dominio?"Não usa — o site abre no endereço do CETRO":`${d.dominio} · ${d.dominio_estado==="ativo"?"no ar":d.dominio_estado==="aguardando_dns"?"falta criar os registros no DNS":"preparando"}`}>
-          <div style={{color:C.faint,fontSize:12,lineHeight:1.5,marginBottom:12}}>O site abre no endereço da imobiliária, como www.suaimobiliaria.com.br.</div>
           {rotulo("Domínio")}
           <input value={f.dominio} onChange={e=>setF({...f,dominio:e.target.value.trim().toLowerCase()})} placeholder="www.suaimobiliaria.com.br" style={entrada} autoCapitalize="none"/>
           {ajuda("Use o endereço com www. Para quem digitar sem o www também chegar, crie no painel do domínio um redirecionamento do endereço sem www para o com www.")}
@@ -21512,7 +21453,6 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
             estruturados e entra no mapa do site (sitemap). */}
         <GavetaSite titulo="Aparência no Google (SEO)" isMobile={isMobile} aberta={aberta==="seo"} onAlternar={()=>alternar("seo")}
           resumo={[d.google_verificacao?"Search Console com código":"Search Console não ligado",d.seo_titulo?"título próprio":"título automático",d.gtm_id?"Tag Manager ligado":null].filter(Boolean).join(" · ")}>
-          <div style={{color:C.faint,fontSize:12,lineHeight:1.5,marginBottom:12}}>Como a página inicial aparece na busca. Cada imóvel já tem título e descrição próprios.</div>
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
             <div>
               {rotulo("Nome da marca no site")}
@@ -21546,7 +21486,6 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
                 entra em todas as páginas do site. */}
             <div style={{border:`1px solid ${C.line}`,borderRadius:12,padding:12,background:C.surface}}>
               <div style={{fontWeight:700,fontSize:13.5,color:C.ink}}>Google Search Console {d.google_verificacao&&<span style={{color:C.greenMid,fontSize:11.5,fontWeight:600,marginLeft:6}}>código no site ✓</span>}</div>
-              <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,margin:"3px 0 10px"}}>É o que faz o Google achar e mostrar os imóveis nas pesquisas. Feito uma vez.</div>
               <div style={{display:"flex",flexDirection:"column",gap:10,fontSize:12.5,color:C.ink,lineHeight:1.5}}>
                 <div><b>1.</b> No Search Console, em <b>Adicionar propriedade</b>, escolha <b>Prefixo do URL</b> (a caixa da direita) e cole este endereço:
                   <div style={{marginTop:6}}><CopiarEndereco url={d.google_endereco}/></div></div>
@@ -21565,9 +21504,6 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
           </div>
         </GavetaSite>
 
-        <div style={{color:C.faint,fontSize:12,lineHeight:1.6,padding:"4px 4px 20px"}}>
-          A logo e a cor vêm da gaveta <b>Marca do site</b>, logo acima. A página de cada imóvel usa a descrição do anúncio e respeita o que foi escolhido em "O que mostrar do endereço". Construtora, comissão, quem captou e as observações internas <b>nunca</b> aparecem no site.
-        </div>
       </React.Fragment>}
     </div>
   </div>;
@@ -21589,7 +21525,6 @@ function SecaoPortalDoProduto({f,setF,portal,supervisor,salvo,isMobile}){
     <div style={{display:"flex",alignItems:"center",gap:10}}>
       <div style={{flex:1,minWidth:0}}>
         <div style={{color:C.ink,fontSize:13.5,fontWeight:700}}>Anúncio nos portais</div>
-        <div style={{color:C.faint,fontSize:11.5,marginTop:2,lineHeight:1.45}}>ZAP Imóveis, VivaReal, OLX e Chaves na Mão leem o catálogo sozinhos, algumas vezes por dia.</div>
       </div>
       {supervisor
         ?<button type="button" onClick={()=>setF({...f,publicar_portais:!ligado})} aria-pressed={ligado}
@@ -21614,7 +21549,6 @@ function SecaoPortalDoProduto({f,setF,portal,supervisor,salvo,isMobile}){
             style={{flex:"1 1 120px",padding:"9px 10px",borderRadius:10,fontSize:12.5,fontWeight:600,cursor:"pointer",
               border:`1px solid ${ativo?C.green:C.line}`,background:ativo?C.greenSoft:C.card,color:ativo?C.greenDeep:C.sub}}>{t}</button>;})}
       </div>
-      <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>Só o bairro evita que o cliente vá direto ao proprietário sem passar pela imobiliária.</div>
     </div>
 
     {portal&&salvo&&(portal.bloqueia.length>0||portal.aviso.length>0)
@@ -21950,7 +21884,6 @@ function FormularioProduto({produto,pessoas,equipeToda,acoes,isMobile,aoFechar,s
                 <option value="BRL">Real (R$)</option><option value="USD">Dólar (US$)</option>
               </select></div>
           </div>
-          {f.moeda==="USD"&&<div style={{color:C.faint,fontSize:11.5,marginTop:-4}}>A moeda só muda como o preço é escrito — nada é convertido, e valores em dólar não somam com os em real.</div>}
         </React.Fragment>)}
 
         {secao("valores","Valores",[f.valor&&fmtValorMoeda(numeroBR(f.valor),f.moeda),f.condominio&&`cond. ${fmtMoeda(numeroBR(f.condominio))}`].filter(Boolean).join(" · "),<React.Fragment>
@@ -22482,8 +22415,6 @@ function PermissoesDoCorretor({u,acoes,aoSalvar,aoFechar}){
   }
   return <div style={{background:C.surface,border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginTop:10}}>
     <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:3}}>O que {first(u.name)} pode a mais</div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-      Soma ao que o papel de corretor já dá. Ninguém passa a ver a conversa de lead que não é dele.</div>
     {!lista&&!erro&&<div style={{color:C.faint,fontSize:11.5}}>Carregando…</div>}
     {(lista||[]).map(p=><label key={p.chave} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",cursor:"pointer",color:C.ink,fontSize:12.5}}>
       <input type="checkbox" checked={marcadas.has(p.chave)} onChange={()=>alternar(p.chave)} style={{width:16,height:16}}/>{p.nome}</label>)}
@@ -22539,7 +22470,6 @@ function EstruturaDaEquipe({isMobile,ehGestor,gerente,parte,pedirNovo}){
   return <div style={{background:C.card,border:"1px solid #e0e7db",borderRadius:16,boxShadow:SOMBRA,padding:18,marginBottom:16}}>
     {verNiveis&&<React.Fragment>
     <div style={{color:C.ink,fontSize:14,fontWeight:700,marginBottom:4,fontFamily:DISPLAY}}>{d.niveis.length?"Estrutura da equipe":"Crie a estrutura da sua operação"}</div>
-    <div style={{color:"#85937b",fontSize:11.5,lineHeight:1.5,marginBottom:8}}>O nível agrupa as pessoas. Quem vê o quê se decide na aba Permissões.</div>
     {erro&&<div style={{color:C.hot,fontSize:12.5,marginBottom:6}}>{erro}</div>}
     {!d.niveis.length&&!novo&&<div style={{color:C.sub,fontSize:12.5}}>Nenhum nível criado.</div>}
     {arvore(null,0)}
@@ -22556,7 +22486,6 @@ function EstruturaDaEquipe({isMobile,ehGestor,gerente,parte,pedirNovo}){
         <select aria-label={`Indicadores de ${p.name}`} disabled={!ehGestor} value={p.participa_indicadores==null?"":String(p.participa_indicadores)} onChange={e=>fazer(()=>api(`/estrutura/pessoas/${p.id}`,{method:"PATCH",body:{participa_indicadores:e.target.value===""?null:e.target.value==="1"}}))} style={ent}>
           <option value="">Indicadores: automático</option><option value="1">Sempre nos indicadores</option><option value="0">Fora dos indicadores</option></select>
       </div>)}
-      <div style={{color:C.faint,fontSize:11,marginTop:6,lineHeight:1.45}}>Automático: corretor entra; gestor entra quando atendeu no período. "Sempre" serve para quem dirige e também produz. Entrar nos indicadores não dá acesso aos dados de ninguém.</div>
     </div>}
   </div>;
 }
@@ -22640,7 +22569,7 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
             <input type="checkbox" disabled={!ehGestor} checked={on} onChange={()=>setFunis(on?funis.filter(x=>x!==p.id):[...funis,p.id])}/>{p.name}</label>;})}</div>
       </div>}
       {modo==="pessoa"&&<React.Fragment>{titulo(3,"Indicadores")}
-        <div style={{color:C.sub,fontSize:12.5}}>A participação e o nível de cada pessoa ficam na lista logo abaixo.</div></React.Fragment>}
+        </React.Fragment>}
       {titulo(modo==="pessoa"?4:3,"O que pode fazer")}
       {(()=>{
         // O gerente nasce do padrão dele (sem Marketing, Configurações nem montar catraca): liberar é marcar aqui.
@@ -22799,7 +22728,6 @@ function Equipe({acoes,session,org,isMobile,versao}){
         <button onClick={()=>decidir(u.id,"aprovar")} style={{flex:isMobile?1:"none",background:C.green,color:"#fff",border:"none",borderRadius:10,padding:"9px 16px",fontSize:13,fontWeight:600,cursor:"pointer"}}>Aprovar</button>
         <button onClick={()=>decidir(u.id,"recusar")} style={{flex:isMobile?1:"none",background:C.card,color:C.hot,border:`1px solid ${C.hot}55`,borderRadius:10,padding:"9px 16px",fontSize:13,fontWeight:600,cursor:"pointer"}}>Recusar</button>
       </div>}
-      {comBotoes&&<div style={{width:"100%",color:C.sub,fontSize:11.5,lineHeight:1.4}}>Confira a função antes de aprovar — dá para corrigir no seletor acima.</div>}
       {podeMexer(u)&&<div style={{display:"flex",gap:7,flexShrink:isMobile?1:0,alignItems:"center",flexWrap:"wrap",minWidth:0,width:(isMobile||grade)?"100%":"auto",
         borderTop:grade?"1px solid #edf1e6":undefined,paddingTop:grade?10:0}}>
         {/* Trocar a função vale em qualquer estado — inclusive antes de aprovar. */}
@@ -22863,7 +22791,6 @@ function Equipe({acoes,session,org,isMobile,versao}){
 
       <div style={{background:C.card,border:"1px solid #e0e7db",borderRadius:16,boxShadow:SOMBRA,padding:18,marginBottom:16}}>
         <div style={{color:C.ink,fontSize:14,fontWeight:700,marginBottom:4,fontFamily:DISPLAY}}>Link de cadastro da equipe</div>
-        <div style={{color:"#85937b",fontSize:11.5,lineHeight:1.5,marginBottom:10}}>Mande este link no grupo. Cada cadastro aparece aqui para você aprovar antes de entrar.</div>
         <div style={{display:"flex",gap:8,flexDirection:isMobile?"column":"row"}}>
           <div style={{flex:1,minWidth:0,background:"#f3f8f1",border:"1px solid #dce4db",borderRadius:10,padding:"10px 12px",fontSize:12,color:C.greenMid,wordBreak:"break-all",fontFamily:"ui-monospace,monospace"}}>{CADASTRO_URL}</div>
           <button onClick={copiar} style={{...BOTAO_PRIMARIO,justifyContent:"center",flexShrink:0}}>{copiado?"Copiado!":"Copiar convite"}</button>
@@ -23418,7 +23345,6 @@ function AnunciosDoMeta({acoes,isMobile}){
     {d&&<React.Fragment>
       {escolha&&<div style={{...cartao,border:`2px solid ${AZUL_FACEBOOK}`}}>
         <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700,marginBottom:4}}>Escolha a página da sua imobiliária</div>
-        <div style={{color:C.faint,fontSize:12,lineHeight:1.5,marginBottom:12}}>São as páginas que o seu Facebook administra. Marque a que roda os anúncios.</div>
         {escolha.paginas.length===0&&<div style={{color:C.sub,fontSize:12.5,lineHeight:1.55,background:C.amberSoft,borderRadius:10,padding:"10px 12px"}}>
           Nenhuma página apareceu. Entre com quem administra a página e deixe ela marcada na janela do Facebook.
         </div>}
@@ -23453,9 +23379,6 @@ function AnunciosDoMeta({acoes,isMobile}){
           <LogoFacebook size={22}/><LogoInstagram size={22}/>
           <span style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700,marginLeft:2}}>Anúncios do Facebook e Instagram</span>
         </div>
-        <div style={{color:C.faint,fontSize:12,marginTop:3,lineHeight:1.55,marginBottom:14}}>
-          Os leads dos anúncios de formulário entram sozinhos, com as respostas e a campanha.
-        </div>
 
         {d.paginas.length===0?<React.Fragment>
           <ol style={{margin:"0 0 14px",paddingLeft:20,color:C.sub,fontSize:13,lineHeight:1.75}}>
@@ -23465,9 +23388,6 @@ function AnunciosDoMeta({acoes,isMobile}){
             <li>De volta aqui, escolha a página. Pronto.</li>
           </ol>
           {botaoFace("Continuar com o Facebook")}
-          <div style={{color:C.faint,fontSize:11.5,marginTop:10,lineHeight:1.5}}>
-            Os anúncios de cadastro do Instagram entram junto: eles ficam ligados à página do Facebook.
-          </div>
         </React.Fragment>:<React.Fragment>
           <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:12}}>
             {d.paginas.map(p=><div key={p.page_id} style={{border:`1px solid ${p.ultimo_erro?C.amber+"88":C.line}`,borderRadius:10,padding:"10px 12px",
@@ -23531,10 +23451,6 @@ function ContaDeAnuncios({acoes,isMobile,estado,cartao,botaoFace}){
   }
   return <div style={cartao}>
     <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700}}>Desempenho dos anúncios</div>
-    <div style={{color:C.faint,fontSize:12,marginTop:3,lineHeight:1.55,marginBottom:12}}>
-      Escolha a conta de anúncios da imobiliária. O investimento, as impressões, o alcance, os cliques e os resultados de cada
-      campanha aparecem em <b>Operação → Visão geral → Campanhas</b>, ao lado dos leads e das vendas que ela trouxe. Só leitura:
-      o CETRO não cria nem altera anúncios.</div>
     {!est.conectado&&<React.Fragment>
       <div style={{color:C.sub,fontSize:12.5,lineHeight:1.55,marginBottom:10}}>
         Para ler os números, conecte o Facebook de quem tem acesso à conta de anúncios e aceite a permissão de ler os anúncios.</div>
@@ -23637,8 +23553,6 @@ function DesempenhoDosAnuncios({acoes,f,isMobile,irPara,setPeriodo}){
           Só leads de formulário e de anúncio de WhatsApp trazem o {aba==="conjuntos"?"conjunto":"anúncio"}.</div>}
       </React.Fragment>;
     })()}
-    <div style={{color:C.faint,fontSize:11,marginTop:9,lineHeight:1.5}}>
-      Investimento, impressões, alcance, cliques e leads (Meta) vêm da Meta. Leads no CRM e vendas: os que entraram no período pela campanha.</div>
     {d.conciliacao&&<PorQueDiferem c={d.conciliacao} crm={t.leads_crm} inteiro={inteiro}/>}
   </div>;
 }
@@ -23925,10 +23839,6 @@ function IdentidadeConfig({acoes,isMobile}){
 
     <div style={cartao}>
       <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Cor de destaque do site</div>
-      <div style={{color:C.faint,fontSize:11.5,lineHeight:1.55,marginBottom:12}}>
-        Usada nos botões e destaques do site público. Cor clara demais é recusada,
-        com uma versão mais escura da mesma cor, para o texto em branco continuar legível.
-      </div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
         {[["#0A3D30","Verde (padrão)"],["#12263F","Azul-marinho"],["#1B3A6B","Azul"],
           ["#3B2560","Roxo"],["#7A2E2E","Vinho"],["#1F2A26","Grafite"]].map(([c,nome])=>
@@ -24223,9 +24133,6 @@ function RoboConfig({acoes,session,isMobile}){
           color:cfg.agora_atenderia?C.greenDeep:C.faint,borderRadius:999,padding:"3px 10px",fontSize:11,fontWeight:700}}>
           {cfg.agora_atenderia?"atendendo agora":"em silêncio agora"}</span>}
       </div>
-      <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6}}>
-        Responde o lead seguindo as suas regras e sai quando alguém da equipe escreve.
-      </div>
 
       {/* AS REGRAS SÃO DE CADA CONTA (08/10/2026, pedido do Ali). Aqui havia
           o quadro "O que ele nunca faz" com proibições fixas do CETRO; elas
@@ -24344,9 +24251,6 @@ function RoboConfig({acoes,session,isMobile}){
         {ensino&&<span title="Cada orientação ligada entra em toda resposta da IA — quanto mais texto, mais cara cada resposta."
           style={{color:C.faint,fontSize:10.5,fontFamily:MONO}}>{ensino.filter(e=>e.ativo&&e.origem!=="ia").length}/{limEnsino} · {fmtNum(ensino.filter(e=>e.ativo).reduce((n,e)=>n+e.texto.length,0))} letras por resposta</span>}
       </div>
-      <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:9}}>
-        As regras do atendimento. Sem nenhuma, ela só acolhe e passa para a equipe.
-      </div>
 
       {/* Sugestões de um clique: as proibições que eram fixas até 08/10/2026.
           Só aparece a que ainda não está escrita; o gestor escolhe as que valem. */}
@@ -24417,9 +24321,6 @@ function RoboConfig({acoes,session,isMobile}){
           style={{border:`1px solid ${C.line}`,background:cfg.aprender?C.greenSoft:C.surface,color:cfg.aprender?C.greenDeep:C.sub,
             borderRadius:999,padding:isMobile?"8px 12px":"4px 11px",fontSize:11,fontWeight:700,cursor:"pointer"}}>
           {cfg.aprender?"Aprendendo · desligar":"Desligado · ligar"}</button>}
-      </div>
-      <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:9}}>
-        Anotações da IA a cada atendimento. As regras da equipe valem mais.
       </div>
       {!ensino.some(e=>e.origem==="ia")&&<div style={{color:C.faint,fontSize:12}}>
         {cfg.aprender?"Nada ainda.":"O aprendizado está desligado."}</div>}
@@ -24570,9 +24471,6 @@ function FichasDeProduto({acoes,isMobile,cartao}){
       <Icon n="pin" size={15} color={C.greenMid}/>
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>Fichas de produto</span>
       {!edit&&<button onClick={()=>setEdit({nome:"",texto:"",produto_id:""})} style={{background:C.greenDeep,color:"#fff",border:"none",borderRadius:10,padding:"7px 12px",fontSize:12,fontWeight:600,cursor:"pointer"}}>+ Nova ficha</button>}
-    </div>
-    <div style={{color:C.sub,fontSize:11.5,lineHeight:1.6,marginBottom:9}}>
-      O que a IA precisa saber de cada empreendimento.
     </div>
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"8px 10px",marginBottom:8}}>{erro}</div>}
     {edit&&<div style={{background:C.surface,borderRadius:11,padding:11,marginBottom:10,display:"flex",flexDirection:"column",gap:8}}>
@@ -24907,7 +24805,6 @@ function MetasDeConversao({pipelineId,linhas,acoes,aoFechar,aoSalvar,isMobile}){
     <div onClick={e=>e.stopPropagation()} style={{background:C.card,borderRadius:isMobile?"16px 16px 0 0":16,width:isMobile?"100%":560,maxHeight:"88vh",overflowY:"auto",padding:18}}>
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><b style={{flex:1,color:C.ink,fontSize:15}}>Metas de conversão</b>
         <button onClick={aoFechar} aria-label="Fechar" style={{border:"none",background:"none",cursor:"pointer",color:C.sub}}><Icon n="x" size={18}/></button></div>
-      <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:10}}>Cada etapa tem duas metas independentes: a da etapa anterior e a acumulada desde a entrada. Ficam fora das metas de atividade do Painel.</div>
       <select value={quem} onChange={e=>setQuem(e.target.value)} style={{...ent,marginBottom:10}}>
         <option value="">Toda a operação</option>{pessoas.map(p=><option key={p.id} value={p.id}>{p.name||p.nome}</option>)}</select>
       {quem&&<div style={{color:C.faint,fontSize:11,marginBottom:8}}>Em branco, a pessoa segue a meta da operação.</div>}
@@ -25320,9 +25217,6 @@ function PainelGestao({acoes,session,isMobile,abrirConversa,irPara,org}){
 
           <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,boxShadow:SOMBRA,padding:isMobile?14:22}}>
             <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Onde estão agora</div>
-            <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:12}}>
-              Onde os leads estão neste momento (não é conversão).
-            </div>
             {(()=>{const fatias=fatiasDoFunil(funil.operacional);
               const total=fatias.reduce((s,x)=>s+x.valor,0);
               return <React.Fragment>
@@ -25436,7 +25330,6 @@ function CampanhasDoCrm({camp,isMobile,num,tempo,f,setPeriodo}){
   const rotulo=aba==="conjuntos"?"Conjunto":aba==="anuncios"?"Anúncio":"Campanha";
   return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,boxShadow:SOMBRA,padding:isMobile?14:22}}>
     <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:4}}>Campanhas e origem</div>
-    <div style={{color:C.faint,fontSize:11.5,marginBottom:10}}>Leads que entraram no período; qualificados e vendas são desses leads.</div>
     {camp.cobertura.aviso&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,lineHeight:1.55,borderRadius:10,padding:"10px 12px",marginBottom:11}}>
       <b>{camp.cobertura.com_campanha} de {camp.cobertura.total} leads</b> ({camp.cobertura.pct}%) têm campanha gravada. {camp.cobertura.aviso}</div>}
     <AbasDeNivel abas={abas} ativa={aba} aoMudar={k=>{setNivel(k);setCampanha("");setConjunto("");}}/>
@@ -25475,7 +25368,6 @@ function CampanhasDoCrm({camp,isMobile,num,tempo,f,setPeriodo}){
           <td style={{padding:"7px 8px",textAlign:"right",color:o.vgv?C.greenDeep:C.faint}}>{o.vgv?fmtMoeda(o.vgv):"—"}{o.vendas_em_dolar?<span style={{color:C.faint,fontWeight:400}}> + {o.vendas_em_dolar} em US$</span>:null}</td>
         </tr>)}</tbody>
       </table>
-      <div style={{color:C.faint,fontSize:11,marginTop:7}}>Cada lead conta na origem por onde entrou; o total é a soma das linhas.</div>
     </div>}
     {aba==="disparos"&&<div style={{overflowX:"auto"}}>
       <table style={{width:"100%",borderCollapse:"collapse",fontSize:11.5,minWidth:520}}>
@@ -25494,7 +25386,6 @@ function CampanhasDoCrm({camp,isMobile,num,tempo,f,setPeriodo}){
             {d.vendas}{d.vgv?` · ${fmtMoeda(d.vgv)}`:""}</td>
         </tr>)}</tbody>
       </table>
-      <div style={{color:C.faint,fontSize:11,marginTop:7}}>Disparos com envio no período; os números são do disparo inteiro.</div>
     </div>}
   </div>;
 }
@@ -25534,12 +25425,6 @@ function QuemEntraOndeFunis({acoes,isMobile}){
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4,flexWrap:"wrap"}}>
       <Icon n="transfer" size={14} color={C.greenMid}/>
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>Quem entra em qual funil</span>
-    </div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.6,marginBottom:11}}>
-      O funil em que o lead <b>nasce</b> depende de quem o recebe: o que cai na atendente
-      pode ir para o pré-atendimento, e o do corretor para o comercial. Vale para os leads
-      do WhatsApp, do Meta e dos cadastrados na mão — e <b>o lead troca de funil junto com o
-      responsável</b> quando ele é repassado.
     </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:10}}>{erro}</div>}
@@ -25605,7 +25490,6 @@ function FunisConfig({acoes,session,isMobile}){
     <div style={{display:"flex",alignItems:"flex-start",gap:10}}>
       <div style={{flex:1,minWidth:0}}>
         <div style={{color:C.ink,fontSize:14,fontWeight:700,fontFamily:DISPLAY}}>Funis da operação</div>
-        <div style={{color:"#85937b",fontSize:11.5,marginTop:2}}>Etapas configuráveis, prazos e ações de entrada</div>
       </div>
       {DIRETORIA&&<button onClick={()=>setCriando(a=>!a)} style={BOTAO_PRIMARIO}>+ Novo funil</button>}
     </div>
@@ -25755,9 +25639,6 @@ function TagsConfig({acoes,session,isMobile}){
 
   return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:SOMBRA,padding:isMobile?13:16,marginTop:14}}>
     <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Tags</div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.55,marginBottom:12}}>
-      Quem atende marca na ficha e filtra no funil. Criar e apagar é da gestão.
-    </div>
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:10}}>{erro}</div>}
 
     <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:11}}>
@@ -26203,7 +26084,6 @@ function CadenciaDaEtapa({etapaId,acoes,isMobile}){
       <span style={{display:"inline-flex",transform:aberta?"rotate(90deg)":"none"}}><Icon n="chevron" size={11} color={C.faint}/></span>
     </button>
     {aberta&&<div style={{padding:"0 11px 11px",display:"flex",flexDirection:"column",gap:8}}>
-      <div style={{color:C.faint,fontSize:10.5,lineHeight:1.45}}>Cada passo vira uma tarefa ao entrar na etapa. Dia 1 é o dia da entrada.</div>
       {!passos&&<div style={{color:C.faint,fontSize:11.5}}>Carregando…</div>}
       {passos&&passos.length===0&&!importando&&<div style={{color:C.faint,fontSize:11.5}}>Nenhum passo ainda.</div>}
       {passos&&passos.map((p,i)=><div key={p.id||"n"+i} style={{border:`1px solid ${C.line}`,borderRadius:10,padding:8,background:p.ativo===false?C.surface:C.card,display:"flex",flexDirection:"column",gap:6,opacity:p.ativo===false?.6:1}}>
@@ -26502,9 +26382,6 @@ function UsoDaIA({acoes,isMobile}){
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:5}}>
       <Icon n="sparkles" size={15} color={C.faint}/>
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700}}>IA não configurada</span>
-    </div>
-    <div style={{color:C.sub,fontSize:12,lineHeight:1.55}}>
-      Sem a chave da IA, o resumo da conversa e a leitura do print da Caixa ficam escondidos e nada é gasto.
     </div>
   </div>;
 
@@ -26965,9 +26842,6 @@ function NumerosDaEquipe({acoes,isMobile}){
       <Icon n="users" size={14} color={C.greenMid}/>
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>Números dos corretores</span>
     </div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.6,marginBottom:11}}>
-      O corretor atende pelo número dele dentro do CRM. Cada número <b>tem custo mensal</b>.
-    </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:10}}>{erro}</div>}
 
@@ -27006,9 +26880,6 @@ function NumerosDaEquipe({acoes,isMobile}){
             border:`1px solid ${u.canal_liberado?C.green:C.line}`,background:u.canal_liberado?C.greenSoft:C.card,
             color:u.canal_liberado?C.greenDeep:C.sub,fontSize:12,fontWeight:600}}>
           <Icon n={u.canal_liberado?"check":"userplus"} size={12}/>{first(u.name)}</button>)}
-      </div>
-      <div style={{color:C.faint,fontSize:11,marginTop:8,lineHeight:1.5}}>
-        A pessoa liga o número em Minha conta. Tirar a liberação <b>desliga a linha</b>.
       </div>
     </React.Fragment>}
   </div>;
@@ -27260,9 +27131,6 @@ function PontoDaEquipe({acoes,isMobile,ehGestor}){
           style={{fontSize:isMobile?12.5:11.5,fontWeight:600,padding:isMobile?"9px 14px":"5px 10px",borderRadius:999,border:"none",cursor:"pointer",
             background:periodo===k?C.greenDeep:C.surface,color:periodo===k?"#fff":C.sub}}>{ROTULOS[k]}</button>)}
       </div>
-    </div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:12}}>
-      Registro de presença: início, encerramento e de onde o atendimento começou.
     </div>
 
     <div style={{display:"flex",flexDirection:"column",gap:8}}>
@@ -27637,9 +27505,6 @@ function DetalheDaNota({m,componentes,periodo,aoFechar,isMobile}){
             width:32,height:32,borderRadius:10,cursor:"pointer",fontSize:16,flexShrink:0}}>×</button>
         </div>
 
-        <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,margin:"10px 0 12px"}}>
-          A nota é a média pesada das partes abaixo. Parte sem base fica fora da conta. Os valores são os mesmos da tabela do relatório.
-        </div>
 
         <div style={{display:"flex",flexDirection:"column",gap:8}}>
           {(m.partes||[]).map(p=><div key={p.chave} style={{background:C.surface,borderRadius:11,padding:"10px 12px"}}>
@@ -27767,8 +27632,6 @@ function SdrConsolidado({d,c,isMobile,abrirConversa}){
       <Icon n="target" size={15} color={C.greenMid}/>
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700}}>Indicadores do SDR</span>
     </div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:12}}>
-      Os leads que entraram no funil de SDR no período, contatados por gente ou pela IA, contados até {fmtData(c.corte)}. Toque num número para ver os leads.</div>
     {!c.tem_funil_sdr&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,borderRadius:10,padding:"8px 10px",marginBottom:10}}>
       Esta conta não tem funil de SDR, então não há como medir o pré-atendimento por ele. Crie um em Configurações → Funis e etapas.</div>}
     <div style={grade}>
@@ -28288,7 +28151,7 @@ function ProximosPassos({d,openLead,isMobile}){
   const [info,setInfo]=useState(false);
   const [todos,setTodos]=useState(false);
   const itens=d?(todos?d.itens:d.itens.slice(0,6)):[];
-  return <PainelCartao isMobile={isMobile} estilo={{height:"100%"}} titulo="Próximos passos" sub="O que precisa de atenção primeiro"
+  return <PainelCartao isMobile={isMobile} estilo={{height:"100%"}} titulo="Próximos passos"
     acao={<button onClick={()=>setInfo(v=>!v)} aria-label="Como a lista é montada" aria-expanded={info}
         style={{width:24,height:24,borderRadius:"50%",border:`1px solid ${C.line}`,background:C.greenSoft,color:C.greenMid,fontSize:12,fontWeight:700,cursor:"pointer",lineHeight:1,flexShrink:0}}>i</button>}>
     {info&&<div style={{background:C.surface,borderRadius:10,padding:"8px 10px",color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:10}}>
@@ -28432,7 +28295,6 @@ function OrdenarCartoes({grupo,config,nomes,salvar,fechar}){
   const soltar=()=>{setArrastando(null); setDeslocY(0); inicio.current=null;};
   return <div className="nao-imprimir" style={{background:C.surface,border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginBottom:12}}>
     <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Ordem dos cartões</div>
-    <div style={{color:C.faint,fontSize:11.5,lineHeight:1.45,marginBottom:10}}>Vale para toda a equipe. Arraste pela alça para mudar a posição.</div>
     <div style={{display:"flex",flexDirection:"column",gap:6}} onPointerMove={mexer} onPointerUp={soltar} onPointerCancel={soltar}>
       {lista.map((x,i)=>{const naMao=arrastando===x.k;
         return <div key={x.k} ref={el=>{linhas.current[x.k]=el;}} style={{display:"flex",alignItems:"center",gap:8,background:C.card,
@@ -28468,7 +28330,7 @@ function AvisoPulados({itens}){
 
 function FunilAtividadeViz({passos,isMobile}){
   const max=Math.max(1,...passos.map(p=>p.valor));
-  return <PainelCartao isMobile={isMobile} estilo={{height:"100%"}} titulo="Funil de atividades" sub="Produção no período · pessoas e ações registradas" chip="Atividade">
+  return <PainelCartao isMobile={isMobile} estilo={{height:"100%"}} titulo="Funil de atividades" chip="Atividade">
     <div style={{display:"flex",flexDirection:"column",gap:10}}>
       {passos.map((p,i)=>{
         const largura=Math.max(6,Math.round((p.valor/max)*100));
@@ -28487,7 +28349,6 @@ function FunilAtividadeViz({passos,isMobile}){
       })}
     </div>
     <AvisoPulados itens={passos.map(p=>({...p,nome:rotuloDaConta(p.id,p.nome)}))}/>
-    <div style={{color:C.faint,fontSize:10.5,marginTop:14}}>As barras contam volume de trabalho. A conversão está no funil de Operação.</div>
   </PainelCartao>;
 }
 
