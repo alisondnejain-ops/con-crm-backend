@@ -1688,6 +1688,8 @@ Antes de implementar qualquer pedido do Ali ou do Fernando que mexa numa tela ou
 
 - **Limpeza dos textos, etapa 2: Base de leads, Marketing e Cetrolab** (10/12/2026, mesma regra da etapa 1). Base de leads: os quadros de Arrumar a base (mover de funil, leads em dobro, passar leads, tirar Morno, reposicionar com IA, temperatura por corretor), o diagnóstico e a reorganização pela regra nova, a importação e as listas importadas. Marketing: listas, bloqueio, disparos, o gatilho e os blocos dos fluxos, e as Redes sociais. Cetrolab: equipe do site, domínio, Aparência no Google e as imagens dos atalhos. **Não foram tocados**: o termo do Marketing e as declarações de origem das listas (são texto jurídico), os passo a passo de portais e do Search Console, e o hub do master. Só texto: nenhuma regra, rota ou conta mudou.
 
+- **Limpeza dos textos, etapa 3: Relatórios, Operação e Painel** (10/12/2026, mesma regra). Só o texto em volta dos números: pontuação do Score, desempenho dos anúncios e "Por que diferem", a legenda do funil de conversão ("Como ler estes números", que encurtou), a carteira de hoje, presença do plantão, detalhe da nota, Indicadores do SDR, o aviso dos cartões que somam funis, a ordem dos cartões e o aviso do teste grátis. As definições do Relatório para reunião ("Como cada número é medido") ficaram com o mesmo conteúdo, só trocando o travessão por dois-pontos. Nenhuma conta, rota ou número mudou; os testes de números rodaram antes de publicar.
+
 ## Pedidos em aberto: a lista do Fernando (28/10/2026)
 
 O Fernando (que opera o ConHub como "Cetro") mandou ~50 pedidos num documento. A análise feita com o Ali, item a item contra o código, está aqui para não se perder. **Status atualizado conforme cada um for feito.**
