@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const DB = path.join(os.tmpdir(), "concrm-teste-link-acesso.db");
 for (const s of ["", "-wal", "-shm"]) { try { fs.unlinkSync(DB + s); } catch (e) {} }
+process.env.DB_PATH = DB;
 const PORTA = 4791;
 const servidor = spawn(process.execPath, [path.join(aqui, "..", "src", "server.js")], {
   env: { ...process.env, DB_PATH: DB, PORT: String(PORTA), JWT_SECRET: "teste", ADM_CODE: "T-1",
@@ -88,6 +89,17 @@ const troca = await pedir("/auth/set-password", { token: tokenDe(ns.d.link), pas
 assert.equal(troca.status, 200, JSON.stringify(troca.d));
 assert.equal((await pedir("/auth/login", { email: "corretor@teste.com", password: "outra123" })).status, 200);
 console.log("✓ 5. Conta ativa: o hub gera o link de nova senha, e ele troca a senha");
+
+// 6. O titular da conta nunca cai na fila de aprovação, mesmo com convite comum e papel de gestor.
+const { default: db } = await import("../src/db.js");
+const c = await pedir("/orgs/autonomos", { nome: "Dono Gestor", email: "dono@teste.com" }, M);
+const uid = db.prepare("SELECT id FROM users WHERE email = ?").get("dono@teste.com").id;
+db.prepare("UPDATE users SET role='adm', invite_tipo='convite' WHERE id=?").run(uid);
+const inv = await pedir("/auth/invite/" + tokenDe(c.d.link), null, null, "GET");
+assert.equal(inv.d.precisaAprovacao, false, "a tela não promete aprovação ao dono");
+const sp = await pedir("/auth/set-password", { token: tokenDe(c.d.link), password: "senha123" });
+assert.equal(sp.status, 200); assert.ok(sp.d.token, "o dono entra direto: " + JSON.stringify(sp.d));
+console.log("✓ 6. O titular entra direto, sem esperar aprovação");
 
 console.log("\nTudo certo ✅");
 fim(0);

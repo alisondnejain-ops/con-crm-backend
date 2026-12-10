@@ -9,6 +9,15 @@ import { hashToken, paraGravar } from "./services/segredo-whatsapp.js";
 // da imobiliária é o do .env — assim, ao hospedar, o link de cadastro já funciona
 // sem ninguém precisar rodar comando nenhum no servidor.
 export function bootstrap() {
+  /* Titular de conta preso em "aguardando aprovação" (10/12/2026): o dono da
+     conta é a gestão dela, e não há quem o aprove. Idempotente; só mexe em
+     quem é `dono_user_id` de alguma conta. */
+  try {
+    const n = db.prepare(`UPDATE users SET status='ativo' WHERE status='aguardando_aprovacao' AND pass_hash <> ''
+      AND id IN (SELECT dono_user_id FROM orgs WHERE dono_user_id IS NOT NULL AND org_id = orgs.id)`).run().changes;
+    if (n) console.log(`[bootstrap] ${n} titular(es) de conta liberado(s) da fila de aprovação`);
+  } catch (e) { console.warn("[bootstrap] titulares em aprovação:", e.message); }
+
   const code = String(process.env.ADM_CODE || "CONECTA-JAZ-2026").trim().toUpperCase();
   const name = process.env.ORG_NAME || "Conecta Imóveis";
 
