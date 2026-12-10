@@ -3683,7 +3683,7 @@ function ListasDeContatos({d,acoes,aoMudar,isMobile}){
   return <div style={CARTAO_MKT}>
     <div style={TITULO_MKT}><Icon n="lista" size={16}/> Listas de contatos</div>
     <div style={{color:C.sub,fontSize:12.5,lineHeight:1.55,marginBottom:12}}>
-      Opcional: o disparo também pode ir para os leads do CRM, por etiqueta, etapa ou temperatura. Cada lista entra com a origem declarada. O arquivo original fica guardado para prestar contas, e quem pediu para sair fica de fora.</div>
+      Opcional: o disparo também vai para os leads do CRM. Cada lista entra com a origem declarada, e quem pediu para sair fica de fora.</div>
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"9px 12px",marginBottom:10}}>{erro}</div>}
     {feito&&<div style={{background:C.greenSoft,color:C.greenDeep,fontSize:12.5,borderRadius:10,padding:"9px 12px",marginBottom:10,lineHeight:1.5}}>
       Lista “{feito.nome}” recebida: <b>{feito.validos} contato(s)</b>
@@ -3763,7 +3763,7 @@ function ListaDeBloqueio({acoes,aoMudar,isMobile}){
   return <div style={CARTAO_MKT}>
     <div style={TITULO_MKT}><Icon n="xcirc" size={16}/> Pediram para sair {b&&<span style={{color:C.faint,fontWeight:600,fontSize:13}}>· {b.total}</span>}</div>
     <div style={{color:C.sub,fontSize:12.5,lineHeight:1.55,marginBottom:10}}>
-      Quem responde SAIR, PARAR ou “não quero” entra aqui sozinho e não recebe mais disparos, mesmo que esteja em outra lista.
+      Quem responde SAIR, PARAR ou “não quero” entra aqui e não recebe mais disparos.
       Não dá para desfazer.</div>
     <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
       <input value={tel} onChange={e=>setTel(e.target.value)} inputMode="tel" placeholder="Bloquear um número: (87) 99999-0000"
@@ -3823,7 +3823,7 @@ function Disparos({d,acoes,isMobile,irParaFluxos,irParaRitmo}){
     {erro&&<div style={{color:C.hot,fontSize:12.5,marginBottom:8}}>{erro}</div>}
     {lista===null?<div style={{color:C.faint,fontSize:12.5}}>Carregando…</div>
       :lista.length===0?<div style={{color:C.sub,fontSize:12.5,lineHeight:1.55}}>
-        Nenhum disparo ainda. Em <b>Novo disparo</b>, escreva a mensagem e escolha quem recebe — ou use um fluxo de <b>Fluxos</b>, para sequências com espera e botões.</div>
+        Nenhum disparo ainda.</div>
       :<div style={{display:"flex",flexDirection:"column",gap:8}}>
         {lista.map(c=><button key={c.id} onClick={()=>setAberto(c.id)} style={{textAlign:"left",border:`1px solid ${C.line}`,borderRadius:11,
           padding:"11px 12px",background:C.card,cursor:"pointer",display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",fontFamily:FONT}}>
@@ -3942,7 +3942,7 @@ function NovoDisparo({d,acoes,isMobile,aoFechar,aoCriar,irParaFluxos}){
             style={{...botaoLeveMkt,background:filtros.todos===v?C.greenDeep:C.card,color:filtros.todos===v?"#fff":C.sub}}>{t}</button>)}
         </div>
         {!filtros.todos&&<React.Fragment>
-          <div style={{color:C.faint,fontSize:11.5}}>Dentro de cada grupo vale qualquer uma das opções; entre grupos, todas ao mesmo tempo.</div>
+          <div style={{color:C.faint,fontSize:11.5}}>Em cada grupo vale qualquer opção; entre grupos, todas.</div>
           <div><div style={rotulo}>Etiquetas</div>
             <EscolhaMultipla opcoes={op.tags.map(t=>({id:t.id,rotulo:t.nome,extra:t.leads,cor:t.cor}))} valor={filtros.tags} aoMudar={v=>filtro("tags",v)}/></div>
           <div><div style={rotulo}>Etapa do funil</div>
@@ -4741,17 +4741,17 @@ function EditorDoGatilho({g,aoMudar,op,pipelines,isMobile,acoes}){
           placeholder="ex.: quero alugar, valor, simulação" aria-label="Palavras"
           style={{width:"100%",boxSizing:"border-box",fontSize:isMobile?16:13,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"8px 10px",color:C.ink}}/>
         <div style={{color:C.faint,fontSize:11,marginTop:4}}>Separe com vírgula. Palavra inteira, sem olhar maiúscula nem acento.</div></div>}
-      <div style={{color:C.faint,fontSize:11,lineHeight:1.45}}>Não dispara se alguém da equipe escreveu para o cliente nas últimas 12 horas, nem se ele já está em outro fluxo — a palavra no meio de uma negociação não pode mandar boas-vindas.</div>
+      <div style={{color:C.faint,fontSize:11,lineHeight:1.45}}>Não dispara se alguém da equipe escreveu nas últimas 12 horas, nem se o cliente já está em outro fluxo.</div>
     </React.Fragment>}
     <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:12.5,color:C.ink,lineHeight:1.45,cursor:"pointer"}}>
       <input type="checkbox" checked={!!g.parar_ao_responder} onChange={e=>muda({parar_ao_responder:e.target.checked})} style={{marginTop:3}}/>
-      <span>Parar o fluxo quando o cliente responder <span style={{color:C.faint}}>— depois de receber a primeira mensagem do fluxo. Quem está num bloco que espera resposta segue o caminho da resposta.</span></span></label>
+      <span>Parar o fluxo quando o cliente responder <span style={{color:C.faint}}>(depois da primeira mensagem do fluxo)</span></span></label>
     <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:12.5,color:C.ink,lineHeight:1.45,cursor:"pointer"}}>
       <input type="checkbox" checked={!!g.continuar_se_equipe} onChange={e=>muda({continuar_se_equipe:e.target.checked})} style={{marginTop:3}}/>
-      <span>Continuar mesmo se alguém da equipe escrever <span style={{color:C.faint}}>— para follow-up de quem não respondeu. Desligado, o fluxo para assim que alguém da equipe manda mensagem pelo CRM.</span></span></label>
+      <span>Continuar mesmo se alguém da equipe escrever <span style={{color:C.faint}}>(para follow-up)</span></span></label>
     {g.tipo&&g.tipo!=="manual"&&<label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:12.5,color:C.ink,lineHeight:1.45,cursor:"pointer"}}>
       <input type="checkbox" checked={!!g.reentrada} onChange={e=>muda({reentrada:e.target.checked})} style={{marginTop:3}}/>
-      <span>O mesmo lead pode entrar de novo <span style={{color:C.faint}}>— depois de terminar, e com pelo menos 1 hora entre uma vez e outra. Desligado, cada lead passa por esta automação uma vez só.</span></span></label>}
+      <span>O mesmo lead pode entrar de novo <span style={{color:C.faint}}>(depois de terminar, com 1 hora de intervalo)</span></span></label>}
   </div>;
 }
 
@@ -4797,7 +4797,7 @@ function EditorDeBloco({no,aoMudar,aoApagar,aoDuplicar,acoes,isMobile,caminhos,d
       <SeletorDeEtiquetaFluxo valor={d.tag_id} aoMudar={v=>dados({tag_id:v})} tags={op&&op.tags} isMobile={isMobile}/></div>}
     {no.tipo==="mover_etapa"&&<div><div style={rot}>Para a etapa</div>
       <SeletorDeEtapaFluxo valor={d.etapa_id} aoMudar={v=>dados({etapa_id:v})} etapas={op&&op.etapas} isMobile={isMobile}/>
-      <div style={{color:C.faint,fontSize:11.5,marginTop:6,lineHeight:1.5}}>Pela porta de sempre: se a etapa pede um campo que o lead não tem, ele não move (fica no histórico da automação).</div></div>}
+      <div style={{color:C.faint,fontSize:11.5,marginTop:6,lineHeight:1.5}}>Se a etapa pede um campo que o lead não tem, ele não move.</div></div>}
     {no.tipo==="atribuir"&&<React.Fragment>
       <div><div style={rot}>Entregar para</div>
         <select value={d.modo||"catraca"} onChange={e=>dados({modo:e.target.value})} style={campoMkt(isMobile)}>
@@ -4843,7 +4843,7 @@ function EditorDeBloco({no,aoMudar,aoApagar,aoDuplicar,acoes,isMobile,caminhos,d
       <div style={{color:C.faint,fontSize:11.5,marginTop:6,lineHeight:1.5}}>Depois da espera, a próxima mensagem ainda respeita o ritmo e o horário do número.</div></div>}
     {no.tipo==="resposta"&&<React.Fragment>
       <div><div style={rot}>Caminhos por palavra</div>
-        <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Separe as palavras por vírgula. Vale o primeiro caminho que combinar; o resto vai para “Qualquer outra resposta”.</div>
+        <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Separe por vírgula. Vale o primeiro caminho que combinar.</div>
         {(d.regras||[]).map((r,i)=><div key={r.id} style={{display:"flex",gap:6,marginBottom:6}}>
           <input value={r.palavras} onChange={e=>dados({regras:d.regras.map(x=>x.id===r.id?{...x,palavras:e.target.value}:x)})} maxLength={300}
             placeholder={i===0?"sim, quero, pode":"palavras…"} style={campoMkt(isMobile)}/>
@@ -4869,7 +4869,7 @@ function EditorDeBloco({no,aoMudar,aoApagar,aoDuplicar,acoes,isMobile,caminhos,d
       </div>
       <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:12.5,color:C.ink,lineHeight:1.5,cursor:"pointer"}}>
         <input type="checkbox" checked={d.escrever_opcoes!==false} onChange={e=>dados({escrever_opcoes:e.target.checked})} style={{marginTop:3}}/>
-        <span>Escrever as opções numeradas na mensagem <span style={{color:C.faint}}>— recomendado: no número não oficial os botões nem sempre aparecem. Responder “1”, “2” ou o texto do botão funciona igual.</span></span></label>
+        <span>Escrever as opções numeradas na mensagem <span style={{color:C.faint}}>(recomendado: no número não oficial os botões nem sempre aparecem)</span></span></label>
       <div><div style={rot}>Se não responder em</div><CampoPrazo valor={d.prazo} aoMudar={v=>dados({prazo:v})} isMobile={isMobile}/></div>
     </React.Fragment>}
     {caminhos&&aoLigar&&caminhos.length>0&&<div>
@@ -5204,7 +5204,7 @@ function EditorDeFluxo({inicial,acoes,isMobile,aoVoltar}){
             <div style={{fontFamily:DISPLAY,fontWeight:700,fontSize:15,color:C.ink,marginBottom:6}}>Como montar</div>
             <div>• Comece pelo <b>Gatilho</b>: é ele que diz quando o fluxo roda sozinho.</div>
             <div>• Clique num bloco para editar. Arraste para mudar de lugar.</div>
-            <div>• Puxe a bolinha da direita de uma saída até outro bloco para ligar — ou use o "Vai para" no editor do bloco. Soltando no vazio, cria o próximo bloco ali.</div>
+            <div>• Puxe a bolinha da direita até outro bloco para ligar, ou use o "Vai para" no editor do bloco.</div>
             <div>• Clique numa seta para apagá-la. Delete apaga o bloco escolhido; Ctrl + S salva.</div>
             <div>• Arraste o fundo ou use a roda do mouse para andar; Ctrl + roda aproxima.</div>
             <div>• Saída sem seta termina o fluxo daquela pessoa.</div>
@@ -14905,7 +14905,7 @@ function EditorDePost({acoes,isMobile,pagina,post,aoSalvar,aoCancelar}){
           <option value="">Escolha o imóvel…</option>
           {imoveis.map(i=><option key={i.id} value={i.id}>{i.titulo}{i.bairro?` · ${i.bairro}`:""}{i.finalidade==="aluguel"?" (aluguel)":""}</option>)}
         </select>:<div style={{color:C.sub,fontSize:12.5}}>Nenhum imóvel publicado no catálogo.</div>}
-        <div style={{color:C.faint,fontSize:11.5,marginTop:4}}>Entram as fotos e um texto com o que é público do imóvel — nunca comissão, captador ou observações internas.</div>
+        <div style={{color:C.faint,fontSize:11.5,marginTop:4}}>Entram as fotos e o texto público do imóvel.</div>
       </div>}
     </div>
     {formato!=="story"&&<div style={{marginBottom:14}}>
@@ -14997,7 +14997,7 @@ function EngajamentoDasRedes({acoes,isMobile,pagina}){
           </div>
         </div>
       </div>)}
-      <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>“—” é número que a Meta não devolveu (permissão que falta ou métrica que ela não mede para esse tipo de post). Os números ficam guardados 15 minutos; “Atualizar” busca de novo.</div>
+      <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>“—” é número que a Meta não devolveu.</div>
     </React.Fragment>}
   </div>;
 }
@@ -15120,7 +15120,7 @@ function EditorDeAutomacao({acoes,isMobile,pagina,regra,whatsapp,aoSalvar,aoCanc
         <input type="checkbox" checked={qualquer} onChange={e=>setQualquer(e.target.checked)} style={{width:18,height:18}}/>Qualquer comentário</label>
       {!qualquer&&<React.Fragment>
         <input value={palavras} onChange={e=>setPalavras(e.target.value)} placeholder="eu quero, valor, info" style={campoMkt(isMobile)}/>
-        <div style={{color:C.faint,fontSize:11.5,marginTop:4}}>Separe por vírgula. Vale a palavra inteira, sem olhar maiúscula nem acento: “valor” acha “Qual o VALOR?”, não “valorizou”.</div>
+        <div style={{color:C.faint,fontSize:11.5,marginTop:4}}>Separe por vírgula. Vale a palavra inteira.</div>
       </React.Fragment>}</div>
     <div style={{marginBottom:14}}><div style={rotulo}>Em que posts</div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
@@ -15144,7 +15144,7 @@ function EditorDeAutomacao({acoes,isMobile,pagina,regra,whatsapp,aoSalvar,aoCanc
         <button onClick={()=>setRespostas(x=>x.filter((_,j)=>j!==i))} title="Tirar" style={{...botaoLeveMkt,padding:"0 12px"}}>×</button>
       </div>)}
       {respostas.length<5&&<button onClick={()=>setRespostas(x=>[...x,""])} style={{...botaoLeveMkt,minHeight:34}}>+ Outra variação</button>}
-      <div style={{color:C.faint,fontSize:11.5,marginTop:4}}>Cada comentário recebe uma das variações, ao acaso — a mesma frase repetida em todo comentário é o que faz a Meta tratar a página como robô. Deixe vazio para não responder em público.</div></div>
+      <div style={{color:C.faint,fontSize:11.5,marginTop:4}}>Cada comentário recebe uma das variações, ao acaso. Vazio, não responde em público.</div></div>
     <div style={{marginBottom:14}}><div style={rotulo}>Mensagem no privado (direct / Messenger)</div>
       <textarea ref={msgRef} value={mensagem} onChange={e=>setMensagem(e.target.value)} rows={4} maxLength={1000} style={{...campoMkt(isMobile),resize:"vertical",lineHeight:1.5}}/>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:6}}>
@@ -18796,8 +18796,7 @@ function MoverFunil({acoes,isMobile,cartao,aoAplicar}){
   return cartao(<React.Fragment>
     <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Mover os leads de uma pessoa para outro funil</div>
     <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-      Para separar a operação: os leads da atendente no funil de pré-atendimento,
-      os do corretor no comercial. O <b>responsável não muda</b> — só o fluxo em que o lead anda.
+      O responsável continua o mesmo.
     </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{erro}</div>}
@@ -18847,17 +18846,15 @@ function MoverFunil({acoes,isMobile,cartao,aoAplicar}){
             ? <React.Fragment><b>{previa.etapa_preservada}</b> mantêm a etapa atual (existe uma com o mesmo
                 nome no destino) e <b>{previa.etapa_para_a_primeira}</b> vão para <b>{previa.etapa_destino}</b>.</React.Fragment>
             : <React.Fragment>Todos os <b>{previa.leads}</b> vão para <b>{previa.etapa_destino}</b>
-                {previa.etapa_escolhida?"":", a primeira etapa do funil de destino"}. O avanço que eles
-                tinham no funil atual não é transferido — os funis têm etapas diferentes, e quase nada
-                casa entre eles.</React.Fragment>}
+                {previa.etapa_escolhida?"":", a primeira etapa do funil de destino"}.</React.Fragment>}
         </div>
 
         <label style={{display:"flex",alignItems:"flex-start",gap:8,cursor:"pointer",marginBottom:10}}>
           <input type="checkbox" checked={f.manter} onChange={e=>setF({...f,manter:e.target.checked})}
             style={{marginTop:2,width:16,height:16,accentColor:C.green,cursor:"pointer"}}/>
           <span style={{fontSize:11.5,color:C.sub,lineHeight:1.5}}>
-            Manter a etapa quando existir uma com o mesmo nome no funil de destino.
-            O que não casar cai em <b>{previa.etapa_destino}</b> do mesmo jeito.
+            Manter a etapa quando houver uma com o mesmo nome no destino.
+            As outras vão para <b>{previa.etapa_destino}</b>.
           </span>
         </label>
 
@@ -18907,7 +18904,7 @@ function UnirDuplicados({acoes,isMobile,cartao,aoAplicar}){
   return cartao(<React.Fragment>
     <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Leads em dobro</div>
     <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-      Leads com o mesmo celular, escrito de jeitos diferentes. Unir junta a conversa, as tarefas, as observações e o histórico no lead que fica, e a cópia sai da lista.
+      Mesmo celular escrito de jeitos diferentes. Unir junta tudo no lead que fica.
     </div>
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{erro}</div>}
     {feito&&<div style={{background:C.greenSoft,color:C.greenDeep,fontSize:12.5,fontWeight:600,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{feito}</div>}
@@ -18974,7 +18971,7 @@ function PassarLeads({acoes,isMobile,cartao,aoAplicar}){
   return cartao(<React.Fragment>
     <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Passar os leads de uma pessoa para outra</div>
     <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-      Todos os leads em aberto vão para quem você escolher, como o repasse da ficha. Os que têm venda registrada continuam com quem está.
+      Os leads em aberto vão para quem você escolher. Os com venda ficam com quem está.
     </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:9}}>{erro}</div>}
@@ -19004,8 +19001,7 @@ function PassarLeads({acoes,isMobile,cartao,aoAplicar}){
         <input type="checkbox" checked={f.finalizados} onChange={e=>setF({...f,finalizados:e.target.checked})}
           style={{marginTop:2,width:16,height:16,accentColor:C.green,cursor:"pointer"}}/>
         <span style={{fontSize:11.5,color:C.sub,lineHeight:1.5}}>
-          Passar também os {previa.finalizados} atendimento(s) finalizado(s). Sem marcar, eles ficam com {previa.de} e,
-          se o cliente voltar a escrever, reabrem com ele(a).
+          Passar também os {previa.finalizados} finalizado(s). Sem marcar, ficam com {previa.de}.
         </span>
       </label>}
 
@@ -19149,7 +19145,7 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
       <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>Arrumar a base</span>
     </div>
     <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>
-      Correções para a base. Todas mostram o tamanho — e o custo, quando gasta — antes de aplicar.
+      Todas mostram uma prévia antes de aplicar.
     </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginTop:10}}>{erro}</div>}
@@ -19172,9 +19168,7 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
     {cartao(<React.Fragment>
       <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Tirar a marcação "Morno"</div>
       <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-        Todo lead que entra pelo WhatsApp nascia marcado como <b>Morno</b> — não era leitura de ninguém,
-        era o padrão do sistema. Tirando, eles passam a aparecer <b>sem temperatura</b>, que é a verdade
-        até alguém avaliar o cliente. Leads marcados como Quente ou Frio não são tocados.
+        Os leads marcados como Morno ficam sem temperatura. Quente e Frio não mudam.
       </div>
       {t&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
         {[["marcados como Morno",t.leads],["na base",t.total],
@@ -19194,9 +19188,8 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
     {cartao(<React.Fragment>
       <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Reposicionar o funil com a IA</div>
       <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-        A IA lê a conversa de cada lead e coloca na etapa que o atendimento mostra.
-        Ficam <b>de fora</b>: quem está com a atendente ou sem dono (não é atendimento de corretor),
-        quem não tem conversa, quem tem venda registrada e quem está em etapa marcada na mão.
+        A IA lê a conversa e coloca cada lead na etapa certa. Ficam de fora: com a atendente
+        ou sem dono, sem conversa, com venda e em etapa marcada na mão.
       </div>
       {ia&&!ia.configurada&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,borderRadius:10,padding:"8px 10px"}}>
         A IA não está ligada nesta instalação.</div>}
@@ -19250,8 +19243,7 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
               padding:"9px 16px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Parar</button>}
         </div>
         <div style={{color:C.faint,fontSize:10.5,lineHeight:1.5,marginTop:8}}>
-          Roda em blocos e mostra o avanço. Dá para parar no meio — o que já foi lido fica gravado,
-          e continuar depois não paga de novo pelas mesmas conversas.
+          Dá para parar no meio. O que já foi lido não é cobrado de novo.
         </div>
       </React.Fragment>}
     </React.Fragment>)}
@@ -19266,10 +19258,8 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
     {cartao(<React.Fragment>
       <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Analisar a temperatura, corretor por corretor</div>
       <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-        A IA lê cada atendimento <b>de um corretor</b> e diz se aquele lead está <b>quente</b>,
-        <b> morno</b> ou <b>frio</b> — olhando o que o cliente fez, não o que a equipe escreveu.
-        Enquanto você não pedir, o lead fica <b>sem temperatura</b>. Ficam de fora os mesmos
-        de sempre: quem está com a atendente, sem conversa, com venda ou em etapa marcada na mão.
+        A IA lê os atendimentos de um corretor e marca cada lead como quente, morno ou frio.
+        Ficam de fora: com a atendente, sem conversa, com venda e em etapa marcada na mão.
       </div>
 
       {temp&&!temp.configurada&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,borderRadius:10,padding:"8px 10px"}}>
@@ -19342,8 +19332,7 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
               padding:"9px 16px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Parar</button>}
         </div>}
         <div style={{color:C.faint,fontSize:10.5,lineHeight:1.5,marginTop:8}}>
-          A temperatura fica marcada como leitura da IA e o corretor pode corrigir na ficha do lead.
-          Rodar de novo no mesmo dia não paga duas vezes pelas mesmas conversas.
+          O corretor pode corrigir na ficha do lead.
         </div>
       </React.Fragment>}
     </React.Fragment>)}
@@ -19368,10 +19357,10 @@ function DiagnosticoFunil({g,comConversa,isMobile}){
      conversa não tem texto nenhuma palavra-chave resolve — e mexer no regex
      seria trabalho jogado fora. */
   const veredito=
-    soMidia>=25?{cor:C.hot,fundo:C.hotSoft,t:`${soMidia}% das conversas são só áudio, foto ou documento — sem uma linha de texto. Em conversa por áudio nenhuma palavra-chave funciona, hoje ou depois de qualquer ajuste. É o caso de a IA ouvir/ler a conversa, ou de combinar com a equipe de escrever a palavra.`}
-    :semGatilho>=50?{cor:C.hot,fundo:C.hotSoft,t:`${semGatilho}% das conversas não têm NENHUMA das palavras. Ou a equipe não usa esses termos, ou os gatilhos não casam com o jeito que ela escreve — o quadro abaixo mostra quais palavras aparecem e quais nunca aparecem.`}
-    :semGatilho>=20?{cor:"#8a6d1f",fundo:C.amberSoft,t:`${semGatilho}% das conversas não batem em palavra nenhuma. A regra está pegando na maioria, mas esse pedaço fica parado no começo do funil.`}
-    :{cor:C.greenDeep,fundo:C.greenSoft,t:`A regra está pegando: ${100-semGatilho}% das conversas batem em pelo menos uma palavra. Se o funil ainda parece errado, o problema está em QUAL palavra dispara, não em disparar.`};
+    soMidia>=25?{cor:C.hot,fundo:C.hotSoft,t:`${soMidia}% das conversas são só áudio, foto ou documento. Nelas nenhuma palavra-chave funciona.`}
+    :semGatilho>=50?{cor:C.hot,fundo:C.hotSoft,t:`${semGatilho}% das conversas não têm nenhuma das palavras. Veja abaixo quais aparecem.`}
+    :semGatilho>=20?{cor:"#8a6d1f",fundo:C.amberSoft,t:`${semGatilho}% das conversas não têm nenhuma das palavras.`}
+    :{cor:C.greenDeep,fundo:C.greenSoft,t:`${100-semGatilho}% das conversas têm pelo menos uma das palavras.`};
 
   return <div style={{background:C.surface,borderRadius:12,padding:isMobile?11:13,marginBottom:12}}>
     <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:8,display:"flex",alignItems:"center",gap:6}}>
@@ -19428,9 +19417,8 @@ function ReanalisarFunil({acoes,isMobile,aoAplicar}){
         <Icon n={carregando?"loader":"search"} size={14} spin={carregando}/>{carregando?"Analisando…":"Analisar a base"}</button>
     </div>
     <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5}}>
-      Relê a conversa de cada lead e recalcula a etapa pelas palavras-chave. Lead pode <b>descer</b> de etapa — é o objetivo:
-      tirar da frente do funil quem a regra antiga empurrou sozinha. Fica de fora quem não tem conversa, quem tem venda
-      registrada e quem está em etapa marcada na mão.
+      Confere a etapa de cada lead pelas palavras-chave da conversa. Ficam de fora: sem conversa,
+      com venda e em etapa marcada na mão.
     </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginTop:10}}>{erro}</div>}
@@ -19456,7 +19444,7 @@ function ReanalisarFunil({acoes,isMobile,aoAplicar}){
       {d.diagnostico&&<DiagnosticoFunil g={d.diagnostico} comConversa={d.com_conversa} isMobile={isMobile}/>}
 
       {d.mudam===0
-        ?<div style={{color:C.faint,fontSize:12.5}}>Nenhum lead precisa mudar — o funil já está de acordo com a regra nova.</div>
+        ?<div style={{color:C.faint,fontSize:12.5}}>Nenhum lead precisa mudar.</div>
         :<React.Fragment>
           <div style={{display:"flex",flexDirection:"column",gap:4,marginBottom:10}}>
             {d.resumo.map(x=><div key={x.de+x.para} style={{display:"flex",alignItems:"center",gap:8,background:C.surface,borderRadius:10,padding:"7px 10px",flexWrap:"wrap"}}>
@@ -19575,7 +19563,7 @@ function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}
         {x.nome||"sem nome"} · <span style={{fontFamily:MONO,color:C.ink}}>{x.telefone||"(vazio)"}</span> · {x.motivo}</div>)}
     </div>}
     {r.motivos["sem telefone válido"]>0&&<div style={{color:C.faint,fontSize:11,marginTop:7,lineHeight:1.5}}>
-      Número como <span style={{fontFamily:MONO}}>5,58799E+12</span> é o Excel mostrando o telefone em notação científica: formate a coluna como texto e salve o CSV de novo. Número sem DDD também fica de fora.</div>}
+      Número como <span style={{fontFamily:MONO}}>5,58799E+12</span> é o Excel em notação científica: formate a coluna como texto e salve de novo. Número sem DDD fica de fora.</div>}
   </div>;
 
   return <div className="tela-cheia" onClick={()=>!subindo&&aoFechar()} style={{zIndex:70,background:"rgba(10,20,16,.5)",display:"flex",
@@ -19639,7 +19627,7 @@ function ConferirImportacao({arquivo,pessoas,acoes,isMobile,aoFechar,aoImportar}
               {PAISES.map(x=><option key={x.iso} value={x.iso}>{bandeira(x.iso)} {x.nome} (+{x.ddi})</option>)}
             </select>
             <div style={{color:C.faint,fontSize:11,marginTop:5,lineHeight:1.45}}>
-              Número que já vem com + e o código do país fica como está. Planilha com clientes de vários países: escreva o + na frente de cada número.</div>
+              Número com + e o código do país fica como está.</div>
           </div>
 
           {nomes.length>0&&<div>
@@ -19957,7 +19945,7 @@ function BaseLeads({acoes,isMobile,pessoas,equipeToda,abrirConversa}){
             {apagando&&apagando.id===l.id&&<div style={{marginTop:6,background:C.hotSoft,border:`1px solid ${C.hot}44`,borderRadius:11,padding:11}}>
               <div style={{color:C.hot,fontSize:12.5,fontWeight:700,marginBottom:4}}>Apagar "{l.rotulo||l.arquivo}"?</div>
               <div style={{color:C.sub,fontSize:11.5,lineHeight:1.55,marginBottom:9}}>
-                Só os leads que vieram desta lista são apagados — o resto da base não é tocado.
+                Só os leads desta lista são apagados.
                 {l.com_conversa>0
                   ?<React.Fragment><br/><b style={{color:C.hot}}>{l.com_conversa} já têm conversa.</b> Eles são mantidos, a não ser que você escolha apagar tudo.</React.Fragment>
                   :null}
@@ -19991,8 +19979,8 @@ function BaseLeads({acoes,isMobile,pessoas,equipeToda,abrirConversa}){
         {limpeza&&<React.Fragment>
           <div style={{color:C.faint,fontSize:11,lineHeight:1.55,margin:"8px 0 10px"}}>
             Estes não têm lista registrada, então estão agrupados pela origem.
-            <b style={{color:C.hot}}> Confira antes de apagar</b> — os leads que chegaram pelo WhatsApp
-            e pela Meta também aparecem aqui, e não são planilha.
+            <b style={{color:C.hot}}> Confira antes de apagar:</b> os leads do WhatsApp
+            e da Meta também aparecem aqui.
           </div>
           <div style={{display:"flex",flexDirection:"column",gap:6}}>
             {antigos.map(g=><div key={g.origem}>
@@ -20037,7 +20025,7 @@ function BaseLeads({acoes,isMobile,pessoas,equipeToda,abrirConversa}){
           {resultado.criados} lead(s) importado(s)</div>
         {resultado.ignorados>0&&<div style={{color:C.sub,fontSize:12,lineHeight:1.5}}>
           {resultado.ignorados} linha(s) fora: {Object.entries(resultado.motivos).map(([m,n])=>`${n} ${m}`).join(" · ")}.
-          <div style={{color:C.faint,fontSize:11,marginTop:3}}>Telefone repetido é ignorado de propósito — o cadastro que já existe no CETRO tem histórico e não pode ser sobrescrito por planilha.</div>
+          <div style={{color:C.faint,fontSize:11,marginTop:3}}>Telefone que já existe no CETRO não é sobrescrito.</div>
         </div>}
       </div>}
       {(()=>{const cx={fontSize:isMobile?16:12.5,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"7px 9px",color:C.ink,outline:"none",maxWidth:"100%"};
@@ -20069,7 +20057,7 @@ function BaseLeads({acoes,isMobile,pessoas,equipeToda,abrirConversa}){
         pessoas={pessoas} acoes={acoes} isMobile={isMobile} aoFechar={()=>setAcaoAberta(false)} aoAplicar={()=>{recarregar();setSelec(new Set());}}/>}
       <div style={{color:C.faint,fontSize:11.5,marginBottom:10,lineHeight:1.5}}>
         {lista===null?"Carregando…":`${filtrados.length} lead(s)`} · a planilha sai em CSV e abre direto no Excel.
-        <br/>Para <b>importar de outro CRM</b>: suba o arquivo em Excel (.xlsx ou .xls) ou CSV, com uma coluna de telefone. Nome, e-mail, origem, temperatura, etapa e corretor entram se existirem.
+        <br/>Para importar: Excel (.xlsx ou .xls) ou CSV, com uma coluna de telefone.
       </div>
       <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:SOMBRA,overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",minWidth:700}}>
@@ -21279,7 +21267,7 @@ function ArtesDosAtalhos({c,acoes,isMobile,aoAtualizar}){
   }
   return <div>
     {rotulo("Imagens dos atalhos (modelo Prime)")}
-    <div style={{color:C.faint,fontSize:12,marginBottom:8,lineHeight:1.5}}>A arte aparece inteira no atalho, sem texto por cima. Formato deitado (3:2); para ficar nítida, use 1000 px de largura ou mais.</div>
+    <div style={{color:C.faint,fontSize:12,marginBottom:8,lineHeight:1.5}}>Formato deitado (3:2), com 1000 px de largura ou mais.</div>
     <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,minmax(0,1fr))",gap:10}}>
       {Object.entries(nomes).map(([k,t])=><div key={k} style={{border:`1px solid ${C.line}`,borderRadius:10,padding:8,background:"#fff"}}>
         <div style={{fontSize:12.5,fontWeight:700,color:C.ink,marginBottom:6}}>{t}</div>
@@ -21348,7 +21336,7 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
             style={{border:`1px dashed ${C.green}88`,background:C.greenSoft,color:C.greenMid,borderRadius:10,padding:"8px 12px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Usar um texto base</button>:<span/>}
           <span style={{color:C.faint,fontSize:11}}>{f.privacidade.length}/8000</span></div></div>
       <div>{rotulo(`Equipe no site (${f.equipe.length})`)}
-        <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Só aparece quem você marcar, na ordem em que marcar. Vai nome, foto (a de Minha conta) e função — nunca telefone nem e-mail: o contato é sempre o WhatsApp da imobiliária.</div>
+        <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Só quem você marcar, na ordem marcada. Aparecem nome, foto e função; o contato é o WhatsApp da imobiliária.</div>
         <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
           {c.pessoas.map(p=>{const on=marcado(p.id);
             return <button key={p.id} type="button" onClick={()=>alternar(p.id)} aria-pressed={on}
@@ -21514,7 +21502,7 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
               <div style={{fontWeight:700,marginBottom:4}}>{est==="ativo"?"No ar pelo domínio":est==="aguardando_dns"?"Falta criar os registros no DNS":d.dominio_automatico?"Preparando o domínio":"Esperando o CETRO ativar"}</div>
               {est==="aguardando_conhub"&&!d.dominio_detalhe&&<div>{d.dominio_automatico
                 ?"O domínio está sendo preparado na hospedagem. Em instantes aparecem aqui os registros para criar no DNS."
-                :"Recebemos o domínio. O CETRO ativa ele na hospedagem (é ela que emite o cadeado do https) e aqui aparece para onde apontar o DNS."}</div>}
+                :"Recebemos o domínio. Assim que o CETRO ativar, aparece aqui para onde apontar o DNS."}</div>}
               {est==="aguardando_dns"&&regs.length>0&&<div>
                 No painel onde o domínio foi registrado, crie {regs.length>1?`estes ${regs.length} registros`:"este registro"}. No Registro.br fica em <b>DNS → Editar zona → Nova entrada</b>; se o domínio usa o DNS de outro lugar (Hostinger, Cloudflare…), é lá.
                 {regs.map((r,i)=><RegistroDns key={i} r={r} isMobile={isMobile}/>)}
@@ -21534,12 +21522,12 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
             estruturados e entra no mapa do site (sitemap). */}
         <GavetaSite titulo="Aparência no Google (SEO)" isMobile={isMobile} aberta={aberta==="seo"} onAlternar={()=>alternar("seo")}
           resumo={[d.google_verificacao?"Search Console com código":"Search Console não ligado",d.seo_titulo?"título próprio":"título automático",d.gtm_id?"Tag Manager ligado":null].filter(Boolean).join(" · ")}>
-          <div style={{color:C.faint,fontSize:12,lineHeight:1.5,marginBottom:12}}>Como o site aparece na busca. Cada imóvel já entra com o próprio título (nome, lugar e marca), descrição, fotos com texto para o Google e os dados do imóvel.</div>
+          <div style={{color:C.faint,fontSize:12,lineHeight:1.5,marginBottom:12}}>Como a página inicial aparece na busca. Cada imóvel já tem título e descrição próprios.</div>
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
             <div>
               {rotulo("Nome da marca no site")}
               <input value={f.nome_site} onChange={e=>setF({...f,nome_site:e.target.value.slice(0,60)})} placeholder={d.org_nome||"Nome da imobiliária"} style={entrada}/>
-              {ajuda(`Aparece no topo, no rodapé, nos títulos e na mensagem do WhatsApp do site. Vazio, vale o nome da conta${d.org_nome?` (“${d.org_nome}”)`:""}. Use quando a conta está no nome de uma pessoa e o site é da marca — ex.: VJ Imóveis.`)}
+              {ajuda(`Aparece no topo, no rodapé, nos títulos e na mensagem do WhatsApp do site. Vazio, vale o nome da conta${d.org_nome?` (“${d.org_nome}”)`:""}.`)}
             </div>
             <div>
               {rotulo(`Título (${f.seo_titulo.length}/70)`)}
