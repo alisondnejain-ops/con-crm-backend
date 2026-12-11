@@ -49,12 +49,19 @@ const PADRAO_INTERNO = [
   { titulo: "Acompanhar o teste", corpo: "Oi {nome}, como está sendo o teste do CETRO? Ficou alguma dúvida que eu possa resolver?" },
 ];
 
+/* Corretor autônomo (11/12/2026): o primeiro texto falava em "time da
+   imobiliária". Na casa de um corretor só quem fala é ele. */
+export const PRIMEIRO_CONTATO_IMOBILIARIA = PADRAO[0].corpo;
+export const PRIMEIRO_CONTATO_AUTONOMO = "Oi {nome}! Vou dar continuidade ao seu atendimento. Você se cadastrou pra realizar o sonho da casa própria e eu não quero que você perca as condições dessa fase. Posso te mostrar agora quanto ficaria a sua entrada e a parcela que cabe no seu bolso?";
+const PADRAO_AUTONOMO = PADRAO.map((m, i) => i === 0 ? { ...m, corpo: PRIMEIRO_CONTATO_AUTONOMO } : m);
+
 function semear(orgId) {
   const tem = db.prepare("SELECT COUNT(*) n FROM mensagens_rapidas WHERE org_id = ?").get(orgId).n;
   if (tem) return;
-  const interna = db.prepare("SELECT tipo FROM orgs WHERE id = ?").get(orgId)?.tipo === "interna";
+  const tipo = db.prepare("SELECT tipo FROM orgs WHERE id = ?").get(orgId)?.tipo;
+  const interna = tipo === "interna";
   const gravar = db.transaction(() => {
-    (interna ? PADRAO_INTERNO : PADRAO).forEach((m, i) => db.prepare(
+    (interna ? PADRAO_INTERNO : tipo === "autonomo" ? PADRAO_AUTONOMO : PADRAO).forEach((m, i) => db.prepare(
       `INSERT INTO mensagens_rapidas (id,org_id,titulo,corpo,ordem,ativo,created_at)
        VALUES (?,?,?,?,?,1,?)`).run("mr_" + randomUUID(), orgId, m.titulo, m.corpo, i, Date.now()));
   });

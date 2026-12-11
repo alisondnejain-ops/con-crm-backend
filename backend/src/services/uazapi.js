@@ -110,7 +110,7 @@ export const PROVEDORES = [
     nome: "Uazapi",
     oficial: false,
     descricao: "Conecta o WhatsApp comum lendo um QR Code, como o WhatsApp Web.",
-    risco: "API não oficial: fere os termos do WhatsApp e o número pode ser bloqueado. Use um número dedicado da imobiliária, nunca o pessoal, e não dispare mensagem em massa igual.",
+    risco: "API não oficial: fere os termos do WhatsApp e o número pode ser bloqueado. Use um número só para o trabalho, nunca o pessoal, e não dispare mensagem em massa igual.",
     site: "https://uazapi.com",
     disponivel: true,
   },
@@ -439,9 +439,21 @@ export async function deleteMessage({ orgId, canalId = null, messageid, toPhone 
    de envio hoje e o sexto que alguém escrever depois. O esquecido não daria
    erro nenhum: só mandaria uma mensagem esquisita para o cliente, e ninguém
    de dentro veria. */
+/* Corretor autônomo (11/12/2026): o número da conta é o WhatsApp DELE. Quando
+   é o próprio dono escrevendo, "*Carlos:*" seria ele se anunciando na própria
+   casa, como na linha pessoal. O atendente que ele contratar continua
+   assinando: aí o nome diz ao cliente quem está falando. */
+function falaODono(orgId, signedBy) {
+  try {
+    const o = db.prepare(`SELECT o.tipo, u.name FROM orgs o LEFT JOIN users u ON u.id = o.dono_user_id WHERE o.id = ?`).get(orgId);
+    return !!(o && o.tipo === "autonomo" && o.name && String(o.name).trim().split(/\s+/)[0] === String(signedBy).trim());
+  } catch { return false; }
+}
+
 function assinar(text, signedBy, canal) {
   if (!signedBy) return text;
   if (canal && canal.tipo === "corretor") return text;
+  if (canal && canal.org_id && falaODono(canal.org_id, signedBy)) return text;
   return `*${signedBy}:*\n${text}`;
 }
 
