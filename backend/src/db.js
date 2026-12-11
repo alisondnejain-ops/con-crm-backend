@@ -3192,3 +3192,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_acesso_alvo ON acesso_regras(org_id, alvo_
   if (!m.includes("legenda")) db.exec("ALTER TABLE produto_midias ADD COLUMN legenda TEXT");
   if (!m.includes("planta")) db.exec("ALTER TABLE produto_midias ADD COLUMN planta INTEGER");
 }
+/* QUEM ENTRA NA CATRACA, PESSOA POR PESSOA (11/12/2026, pedido do Fernando):
+   diretor, gestor ou gerente entra na catraca quando a diretoria liga a chave
+   dele em Equipe → Permissões. Nulo = fora, como sempre foi. Substitui a
+   chave da conta inteira (`orgs.gestores_na_catraca`): quem já estava dentro
+   por ela continua dentro, uma vez só. */
+{
+  const u = db.prepare("PRAGMA table_info(users)").all().map(c => c.name);
+  if (!u.includes("na_catraca")) db.exec("ALTER TABLE users ADD COLUMN na_catraca INTEGER");
+  if (!db.prepare("SELECT 1 FROM config_plataforma WHERE chave = 'na_catraca_por_pessoa'").get()) {
+    db.prepare(`UPDATE users SET na_catraca = 1 WHERE role = 'adm' AND COALESCE(master,0) = 0
+      AND COALESCE(cargo,'') <> 'diretor' AND na_catraca IS NULL
+      AND org_id IN (SELECT id FROM orgs WHERE gestores_na_catraca = 1)`).run();
+    db.prepare("INSERT OR REPLACE INTO config_plataforma (chave, valor, atualizado_em) VALUES ('na_catraca_por_pessoa', '1', ?)").run(Date.now());
+  }
+}

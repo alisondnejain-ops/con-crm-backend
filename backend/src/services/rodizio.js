@@ -26,14 +26,11 @@
 import db from "../db.js";
 import { semMaster } from "../auth.js";
 
-/* QUEM RECEBE LEAD NA CATRACA (11/12/2026, pedido do Ali): o corretor e,
-   quando a conta liga "Gestores e gerentes na catraca", também o gestor
-   (nunca o diretor nem o master). É um pedaço de SQL só, usado por toda
-   conta de catraca — a principal, as de produto, o repasse e o tempo para
-   pegar —, para nenhuma delas ficar com a regra antiga. Não precisa de
-   parâmetro: confere a chave na própria conta da pessoa. */
-export const QUEM_RECEBE = (a = "u") => `(${a}.role = 'corretor' OR (${a}.role = 'adm' AND COALESCE(${a}.cargo,'') <> 'diretor'
-  AND COALESCE(${a}.master,0) = 0 AND EXISTS (SELECT 1 FROM orgs og_ WHERE og_.id = ${a}.org_id AND og_.gestores_na_catraca = 1)))`;
+/* QUEM RECEBE LEAD NA CATRACA (11/12/2026): o corretor e o diretor, gestor
+   ou gerente que a diretoria pôs na catraca (`users.na_catraca`, Equipe →
+   Permissões). Nunca o master. É um pedaço de SQL só, usado por toda conta
+   de catraca — a principal, as de produto, o repasse e o tempo para pegar. */
+export const QUEM_RECEBE = (a = "u") => `(${a}.role = 'corretor' OR (${a}.role = 'adm' AND ${a}.na_catraca = 1 AND COALESCE(${a}.master,0) = 0))`;
 
 /* A roda inteira, na ordem fixa em que ela gira.
 

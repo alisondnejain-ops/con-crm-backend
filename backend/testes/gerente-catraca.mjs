@@ -1,5 +1,5 @@
 /* GESTORES NA CATRACA E A CATRACA DO GERENTE (11/12/2026, pedido do Ali).
-   1) A conta decide se gestores e gerentes entram na catraca (o diretor nunca).
+   1) A diretoria põe cada diretor/gestor/gerente na catraca, um por um.
    2) O gerente monta a catraca da gerência dele sem precisar ver todos os leads.
    Rodar:  npm run teste:gerente-catraca */
 import assert from "node:assert";
@@ -36,25 +36,33 @@ let falhas = 0, r;
 const caso = async (n, f) => { try { await f(); console.log("  ✓ " + n); } catch (e) { falhas++; console.log("  ✗ " + n + "\n    " + (e.stack || e.message).split("\n").slice(0, 2).join("\n    ")); } };
 const naPrincipal = async (c) => (await c("/distribution/rodizio")).body.fila.map(x => x.id);
 
-await caso("1. Desligado (o padrão): gestor fora da catraca principal, como sempre", async () => {
+const chave = (c, id, ligado) => c(`/distribution/na-catraca/${id}`, { method: "PATCH", body: { ligado } });
+await caso("1. Sem a chave (o padrão): gestor e diretor fora da catraca principal, como sempre", async () => {
   const ids = await naPrincipal(D);
   assert.ok(!ids.includes(gerA) && !ids.includes(dir));
   assert.deepEqual(ids.sort(), [ana, bia, caio].sort());
-  assert.equal((await D("/distribution/gestores-na-catraca")).body.ligado, false);
+  const l = (await D("/distribution/na-catraca")).body;
+  assert.equal(l.pode_editar, true);
+  assert.ok(l.pessoas.every(p => !p.na_catraca));
 });
-await caso("2. Só a diretoria liga; o gerente recebe 403", async () => {
-  assert.equal((await GA("/distribution/gestores-na-catraca", { method: "PATCH", body: { ligado: true } })).status, 403);
-  r = await D("/distribution/gestores-na-catraca", { method: "PATCH", body: { ligado: true } });
-  assert.equal(r.status, 200); assert.equal(r.body.ligado, true);
+await caso("2. Só a diretoria liga a chave de uma pessoa; o gerente recebe 403", async () => {
+  assert.equal((await chave(GA, gerA, true)).status, 403);
+  assert.equal((await chave(D, ana, true)).status, 404, "corretor não tem chave: já está na catraca");
+  r = await chave(D, gerA, true);
+  assert.equal(r.status, 200); assert.equal(r.body.na_catraca, true);
 });
-await caso("3. Ligado: o gerente entra na catraca principal e na disponibilidade; o diretor não", async () => {
-  const ids = await naPrincipal(D);
+await caso("3. Ligado: o gerente entra na catraca e na disponibilidade; o diretor só se tiver a chave", async () => {
+  let ids = await naPrincipal(D);
   assert.ok(ids.includes(gerA), "o gerente está na roda");
-  assert.ok(!ids.includes(dir), "o diretor nunca");
+  assert.ok(!ids.includes(dir), "o diretor sem chave fica fora");
   const att = (await D("/distribution/attendants")).body.map(x => x.id);
   assert.ok(att.includes(gerA) && !att.includes(dir));
-  // Ele recebe só quando está disponível.
-  // (o corte do fim do expediente pode ter desligado todos: liga o gerente de novo)
+  assert.equal((await chave(D, dir, true)).status, 200);
+  assert.ok((await naPrincipal(D)).includes(dir), "com a chave, o diretor entra");
+  await chave(D, dir, false);
+  assert.ok(!(await naPrincipal(D)).includes(dir));
+  // A sessão do gerente diz que ele está na catraca (é o que mostra o botão Disponibilidade).
+  assert.equal((await GA("/auth/me")).body.user?.na_catraca ?? (await GA("/auth/me")).body.na_catraca, true);
   db.prepare("UPDATE users SET available=1, available_desde=? WHERE id=?").run(Date.now(), gerA);
   db.prepare("UPDATE users SET available=0 WHERE id IN (?,?,?)").run(ana, bia, caio);
   const f = (await D("/distribution/rodizio")).body;
@@ -63,16 +71,15 @@ await caso("3. Ligado: o gerente entra na catraca principal e na disponibilidade
   assert.equal((await D("/distribution/rodizio")).body.proximo, null, "indisponível não recebe");
   db.prepare("UPDATE users SET available=1, available_desde=? WHERE id IN (?,?,?,?)").run(Date.now(), ana, bia, caio, gerA);
 });
-await caso("4. Ligado: o gerente pode ser posto numa catraca de produto; desligado, não", async () => {
+await caso("4. Com a chave, o gerente pode ser posto numa catraca de produto; sem ela, não", async () => {
   r = await D("/distribution/catracas", { method: "POST", body: { nome: "Com gerente", entrega: "corretor", membros: [gerA, ana] } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  await D("/distribution/gestores-na-catraca", { method: "PATCH", body: { ligado: false } });
+  await chave(D, gerA, false);
   r = await D("/distribution/catracas", { method: "POST", body: { nome: "Sem gerente", entrega: "corretor", membros: [gerA] } });
   assert.equal(r.status, 400);
   assert.ok(!(await naPrincipal(D)).includes(gerA), "desligou, saiu da principal");
-  await D("/distribution/gestores-na-catraca", { method: "PATCH", body: { ligado: true } });
+  await chave(D, gerA, true);
 });
-
 await caso("5. Sem a liberação da diretoria, o gerente só vê a catraca da gerência dele", async () => {
   r = await GA("/distribution/catracas"); assert.equal(r.status, 200);
   assert.equal(r.body.so_leitura, true);
