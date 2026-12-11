@@ -101,8 +101,8 @@ let PAIS_CONTA="BR";
 let FILA_POR_ETAPA=false;
 /* Gestores e gerentes na catraca (11/12/2026): a conta decide. Ligado, o gestor
    (não o diretor) aparece na disponibilidade e nas catracas como quem atende. */
-let GESTORES_NA_CATRACA=false;
-const naCatraca=(u)=>!!u&&(u.role==="corretor"||(GESTORES_NA_CATRACA&&u.role==="adm"&&u.cargo!=="diretor"&&!u.master));
+// Recebe lead na catraca: o corretor, e o diretor/gestor/gerente que a diretoria pôs nela (Equipe → Permissões).
+const naCatraca=(u)=>!!u&&(u.role==="corretor"||(u.role==="adm"&&!!u.na_catraca&&!u.master));
 /* Transcrição de áudio e leitura de foto disponíveis nesta instalação
    (services/leitura-midia.js): decide se a conversa oferece os botões. */
 let LEITURA_MIDIA={audio:false,imagem:false};
@@ -1686,6 +1686,8 @@ function toSession(u){
           // app continuava tratando o master como um gestor qualquer — o hub
           // nunca aparecia.
           master:!!u.master, available:!!u.available,
+          // Diretor/gestor/gerente posto na catraca: ganha o botão Disponibilidade.
+          na_catraca:!!u.na_catraca,
           /* Mesma armadilha do `master` logo acima: esta função copia campo a
              campo, então preferência nova que não for listada aqui chega do
              servidor e é jogada fora em silêncio — a barra voltava aberta a
@@ -1747,7 +1749,6 @@ function ConCRM(){
   NOME_DONO=(org&&org.tipo==="autonomo"&&org.nome)||"";
   DIRETORIA=ehDiretoria(session);
   FILA_POR_ETAPA=!!(org&&org.fila_por_etapa);
-  GESTORES_NA_CATRACA=!!(org&&org.gestores_na_catraca);
   EMPREENDIMENTO=!!(org&&org.empreendimento);
   LEITURA_MIDIA=(org&&org.leitura_midia)||{audio:false,imagem:false};
   if(org&&org.id!==PAIS_CONTA_DE){ PAIS_CONTA_DE=org.id; PAIS_CONTA=org.pais_padrao||"BR"; }
@@ -8835,7 +8836,7 @@ function SuporteNoHub({isMobile,equipe}){
 
 function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,acoes,selId,setSelId,erro,setErro,recado,setRecado,faltando,setFaltando,versao,assinatura,org,voltarAoHub,plantao}){
   const role=session.role;
-  const canAttend=role==="corretor"||role==="sdr";
+  const canAttend=role==="corretor"||role==="sdr"||(role==="adm"&&!!session.na_catraca);
   // Atendente tem o mesmo alcance do gestor — por isso o cadastro dele é aprovado.
   const supervisor=podeGerir(session)||role==="sdr";
   /* Alcance (28/11/2026, aba Permissões): o corretor com escopo de equipe ou
@@ -8894,7 +8895,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   const pessoas=useMemo(()=>equipe
     .filter(u=>(naCatraca(u)||u.role==="sdr")&&u.status==="ativo")
     .map(u=>({...u,ini:initials(u.name),
-      color:COLORS[[...u.id].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length]})),[equipe,GESTORES_NA_CATRACA]);
+      color:COLORS[[...u.id].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length]})),[equipe]);
   // Para captação de imóvel vale a equipe INTEIRA, gestor incluído: ele também
   // capta. `pessoas` não serve aqui porque existe para a catraca, e ali o gestor
   // fica de fora de propósito.
@@ -9068,6 +9069,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
       ?[["produtividade","trend","Produção","Minha conta"]]
       :[])
     .concat(role==="corretor"&&!podeGerir(session)&&temPerm(session,"editar_mensagens")?[["mensagens","msg","Mensagens prontas","Ferramentas"]]:[])
+    .concat(role==="adm"&&session.na_catraca?[["disp","toggleOn","Disponib.","Minha conta"]]:[])
     .concat([["conta","user","Minha conta","Configurações"]])
     /* NA CONTA DE CORRETOR AUTÔNOMO A CATRACA E O PLANTÃO SOMEM.
 
@@ -13969,7 +13971,7 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
         :repetido==="etapa"?"O lead muda de etapa (pela regra de sempre) e o gestor é avisado; o dono não muda."
         :"O lead continua com quem já atende."}</div>
 
-    <div style={rotulo}>{GESTORES_NA_CATRACA?"Quem recebe":"Corretores"} ({membros.length})</div>
+    <div style={rotulo}>Quem recebe ({membros.length})</div>
     {/* EQUIPES (27/11/2026, protótipo CETRO): marcar uma diretoria, gerência ou
         equipe da Estrutura marca de uma vez os corretores dela (e dos níveis
         abaixo). Tocar de novo, com todos marcados, desmarca. */}
@@ -14009,15 +14011,37 @@ function KpiCatraca({rotulo,valor,sub,isMobile}){
   </div>;
 }
 function ChipsDisponibilidade({gente,toggleAvail,vazio}){
-  return <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+  /* A atendente bate ponto: ligar pede onde ela está (como na tela dela). Sem
+     isso o servidor recusava e o clique não fazia nada (11/12/2026, a Gabriela). */
+  const [ponto,setPonto]=useState(null);
+  const [motivo,setMotivo]=useState("");
+  const [erro,setErro]=useState("");
+  const clicar=(b)=>{ setErro("");
+    if(b.role==="sdr"&&!b.available){ setPonto(b); setMotivo(""); return; }
+    toggleAvail(b.id,b.available).catch(e=>setErro(e.message)); };
+  const bater=(local)=>{ const b=ponto; setErro("");
+    toggleAvail(b.id,false,{local,observacao:local==="fora"?motivo.trim():undefined}).then(()=>setPonto(null)).catch(e=>setErro(e.message)); };
+  return <div>
+  <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
     {!gente.length&&<span style={{color:C.faint,fontSize:12}}>{vazio}</span>}
-    {gente.map(b=>{const on=b.available;return <button key={b.id} onClick={()=>toggleAvail(b.id,on).catch(()=>{})} title={on?"Disponível — clique para tirar":"Indisponível — clique para marcar"}
+    {gente.map(b=>{const on=b.available;return <button key={b.id} onClick={()=>clicar(b)} title={on?"Disponível — clique para tirar":"Indisponível — clique para marcar"}
       style={{display:"flex",alignItems:"center",gap:10,border:`1px solid ${C.line}`,background:C.card,borderRadius:999,padding:"6px 12px 6px 6px",cursor:"pointer"}}>
       <span style={{width:28,height:28,borderRadius:"50%",background:C.greenSoft,color:C.greenMid,fontSize:10,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center"}}>{b.ini}</span>
       <span style={{color:C.ink,fontSize:12.5}}>{first(b.name)}</span>
       <span style={{width:34,height:19,borderRadius:999,background:on?C.green:"#dfe5df",position:"relative",flexShrink:0,transition:"background .15s"}}>
         <span style={{position:"absolute",top:2,left:on?17:2,width:15,height:15,borderRadius:"50%",background:"#fff",boxShadow:"0 1px 2px rgba(0,0,0,.2)",transition:"left .15s"}}/></span>
     </button>;})}
+  </div>
+  {ponto&&<div style={{marginTop:12,border:`1px solid ${C.line}`,borderRadius:12,padding:12,background:C.surface,display:"flex",flexDirection:"column",gap:8}}>
+    <div style={{color:C.ink,fontSize:13,fontWeight:600}}>Onde {first(ponto.name)} está?</div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      <button onClick={()=>bater("imobiliaria")} style={{...BOTAO_PRIMARIO,padding:"8px 12px",fontSize:12}}>Na imobiliária</button>
+      <input value={motivo} onChange={e=>setMotivo(e.target.value)} placeholder="Fora: motivo" style={{flex:"1 1 160px",minWidth:0,border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",fontSize:12.5}}/>
+      <button onClick={()=>bater("fora")} disabled={motivo.trim().length<3} style={{...BOTAO_SECUNDARIO,padding:"8px 12px",fontSize:12,opacity:motivo.trim().length<3?.5:1}}>Fora</button>
+      <button onClick={()=>setPonto(null)} style={{...BOTAO_SECUNDARIO,padding:"8px 12px",fontSize:12}}>Cancelar</button>
+    </div>
+  </div>}
+  {erro&&<div style={{color:C.hot,fontSize:12,marginTop:8}}>{erro}</div>}
   </div>;
 }
 function LinhaCaptura({nome,sub,etiqueta,principal,outros,aoAbrir,ocupado,isMobile}){
@@ -14144,9 +14168,12 @@ function Catraca({fila,pessoas,disponiveis,toggleAvail,acoes,isMobile,podeConfig
           <KpiCatraca isMobile={isMobile} rotulo="Esperando corretor" valor={novos.length} sub={FILA_POR_ETAPA?"na primeira etapa do funil, sem corretor ter falado":"leads na fila, sem dono"}/>
           <KpiCatraca isMobile={isMobile} rotulo="Próximo da vez" valor={proxPrincipal?first(proxPrincipal.name):"Ninguém"} sub={proxPrincipal?"entre os participantes disponíveis":"marque quem está disponível abaixo"}/>
         </div>
-        <div style={{marginBottom:18}}><PainelCartao isMobile={isMobile} titulo="Disponibilidade da equipe" sub={`${disp.length} de ${brokers.length} disponíveis hoje · só quem está ligado entra na catraca`}>
-          <ChipsDisponibilidade gente={brokers} toggleAvail={toggleAvail} vazio="Ninguém cadastrado ainda — mande o link de cadastro para a equipe."/>
+        <div style={{marginBottom:18}}><PainelCartao isMobile={isMobile} titulo="Disponibilidade da equipe" sub={`${corretores.filter(p=>p.available).length} de ${corretores.length} disponíveis hoje`}>
+          <ChipsDisponibilidade gente={corretores} toggleAvail={toggleAvail} vazio="Ninguém cadastrado ainda — mande o link de cadastro para a equipe."/>
         </PainelCartao></div>
+        {brokers.some(p=>p.role==="sdr")&&<div style={{marginBottom:18}}><PainelCartao isMobile={isMobile} titulo="Atendentes" sub={`${brokers.filter(p=>p.role==="sdr"&&p.available).length} de ${brokers.filter(p=>p.role==="sdr").length} em atendimento`}>
+          <ChipsDisponibilidade gente={brokers.filter(p=>p.role==="sdr")} toggleAvail={toggleAvail} vazio=""/>
+        </PainelCartao></div>}
         <FilaDaVez acoes={acoes} isMobile={isMobile} versao={disp.length} principal/>
         <PainelCartao isMobile={isMobile} titulo="Leads aguardando captura"
           acao={<button onClick={()=>setRelatorio("principal")} style={botaoPeq}>Relatório desta catraca</button>}>
@@ -22576,6 +22603,32 @@ const ESCOPOS_TEXTO={
   operacao:["Leads da operação","Todos os leads da imobiliária."],
 };
 const QUEM_TEXTO={todos:"Todos do grupo",responsavel:"Só o responsável do nível",diretor:"Só os diretores",gestor:"Só os gestores",corretor:"Só os corretores",atendente:"Só as atendentes"};
+/* QUEM ENTRA NA CATRACA (11/12/2026, pedido do Fernando): diretor, gestor ou
+   gerente, um por um. Ligado, a pessoa aparece na catraca e ganha o botão
+   Disponibilidade no menu; recebe lead só quando marca disponível. Muda quem é
+   diretoria (sem diretor na conta, o gestor). */
+function QuemEntraNaCatraca({isMobile}){
+  const [d,setD]=useState(null);
+  const [erro,setErro]=useState("");
+  useEffect(()=>{ api("/distribution/na-catraca").then(setD).catch(e=>setErro(e.message)); },[]);
+  if(!d||!d.pessoas.length) return erro?<div style={{color:C.hot,fontSize:12,marginBottom:12}}>{erro}</div>:null;
+  const mudar=async(p)=>{ setErro("");
+    try{ await api(`/distribution/na-catraca/${p.id}`,{method:"PATCH",body:{ligado:!p.na_catraca}});
+      setD({...d,pessoas:d.pessoas.map(x=>x.id===p.id?{...x,na_catraca:!p.na_catraca}:x)}); }
+    catch(e){ setErro(e.message); } };
+  return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:16,boxShadow:SOMBRA,padding:isMobile?14:18,marginBottom:16}}>
+    <div style={{color:C.ink,fontFamily:DISPLAY,fontSize:15,fontWeight:700,marginBottom:10}}>Entra na catraca</div>
+    <div style={{display:"flex",flexDirection:"column",gap:2}}>
+      {d.pessoas.map(p=><div key={p.id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderTop:`1px solid ${C.line}`}}>
+        <span style={{flex:1,minWidth:0,color:C.ink,fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name} <span style={{color:C.faint,fontSize:11.5}}>· {p.diretor?"Diretor(a)":"Gestor(a)"}</span></span>
+        <button onClick={()=>mudar(p)} disabled={!d.pode_editar} title={d.pode_editar?"":"Só a diretoria muda"}
+          style={{width:40,height:22,borderRadius:999,border:"none",background:p.na_catraca?C.green:"#dfe5df",position:"relative",cursor:d.pode_editar?"pointer":"default",opacity:d.pode_editar?1:.6,flexShrink:0}}>
+          <span style={{position:"absolute",top:3,left:p.na_catraca?21:3,width:16,height:16,borderRadius:"50%",background:"#fff",boxShadow:"0 1px 2px rgba(0,0,0,.2)",transition:"left .15s"}}/></button>
+      </div>)}
+    </div>
+    {erro&&<div style={{color:C.hot,fontSize:12,marginTop:8}}>{erro}</div>}
+  </div>;
+}
 function PermissoesDaEquipe({isMobile,ehGestor}){
   const [est,setEst]=useState(null), [cfg,setCfg]=useState(null), [erro,setErro]=useState(""), [ok,setOk]=useState("");
   const [modo,setModo]=useState("pessoa"), [funcao,setFuncao]=useState("corretor");
@@ -22878,6 +22931,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
       {abas.length>1&&<AbasLinha abas={abas} ativa={aba} aoMudar={setAba}/>}
 
       {aba==="estrutura"&&comEstrutura&&veParte("equipe.estrutura")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={mexeEstrutura} gerente={!ehDiretoria(session)} parte="niveis" pedirNovo={pedirNivel}/>}
+      {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&session.role==="adm"&&<QuemEntraNaCatraca isMobile={isMobile}/>}
       {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={mexePermissoes}/>}
       {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={mexeEstrutura} gerente={!ehDiretoria(session)} parte="pessoas"/>}
 
@@ -23105,11 +23159,9 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
   const [fim,setFim]=useState(""); const [fimSalvo,setFimSalvo]=useState(null);
   const [pais,setPais]=useState(null);
   const [leitura,setLeitura]=useState(null);
-  const [gestCat,setGestCat]=useState(null);
   const [erro,setErro]=useState(""); const [ok,setOk]=useState("");
   useEffect(()=>{
     api("/distribution/leitura").then(setLeitura).catch(()=>{});
-    if(!autonomo&&DIRETORIA) api("/distribution/gestores-na-catraca").then(x=>setGestCat(x.ligado)).catch(()=>{});
     if(!autonomo) acoes.prazoVencido().then(setPrazo).catch(e=>setErro(e.message));
     acoes.semResposta().then(x=>{setEspera(String(x.minutos));setEsperaSalva(x.minutos);}).catch(()=>{});
     acoes.expediente().then(x=>{setFim(x.fim||"");setFimSalvo(x.fim||"");}).catch(()=>{});
@@ -23230,18 +23282,6 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
         }}/>
         Ler automaticamente tudo o que o cliente mandar
       </label>}
-    </div>}
-
-    {gestCat!==null&&<div style={cartao}>
-      <div style={titulo}>Gestores e gerentes na catraca</div>
-      <div style={sub}>Recebem leads da catraca quando marcam disponível, como o corretor. O diretor fica de fora.</div>
-      <label style={{display:"flex",alignItems:"center",gap:9,fontSize:13,color:C.ink,cursor:"pointer"}}>
-        <input type="checkbox" checked={gestCat} style={{width:18,height:18}} onChange={async e=>{
-          const v=e.target.checked; setErro("");
-          try{ const r=await api("/distribution/gestores-na-catraca",{method:"PATCH",body:{ligado:v}}); setGestCat(r.ligado); GESTORES_NA_CATRACA=r.ligado; aviso("Salvo."); }catch(er){ setErro(er.message); }
-        }}/>
-        Gestores e gerentes entram na catraca
-      </label>
     </div>}
 
     <FormularioDoSite acoes={acoes} isMobile={isMobile} cartao={cartao} titulo={titulo} sub={sub} botao={botao}/>

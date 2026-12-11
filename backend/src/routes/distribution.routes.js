@@ -41,17 +41,25 @@ r.get("/attendants", roles("sdr", "adm"), (req, res) => {
   res.json(rows.filter(u => !g || g.has(u.id)).map(u => ({ ...u, available: !!u.available })));
 });
 
-/* GESTORES E GERENTES NA CATRACA (11/12/2026, pedido do Ali: "tem imobiliária
-   que o gerente pode fazer atendimento"). A conta decide: ligado, o gestor
-   (nunca o diretor) entra na catraca principal e pode ser posto nas de
-   produto; recebe só quando marca disponível, como o corretor. Quem decide é
-   a diretoria (sem diretor na conta, o gestor). */
-r.get("/gestores-na-catraca", roles("adm"), (req, res) =>
-  res.json({ ligado: !!db.prepare("SELECT gestores_na_catraca g FROM orgs WHERE id = ?").get(req.user.org_id)?.g }));
-r.patch("/gestores-na-catraca", roles("adm"), soDiretoria, (req, res) => {
-  if (typeof req.body?.ligado !== "boolean") return res.status(400).json({ error: "Diga se os gestores entram na catraca ou não." });
-  db.prepare("UPDATE orgs SET gestores_na_catraca = ? WHERE id = ?").run(req.body.ligado ? 1 : 0, req.user.org_id);
-  res.json({ ligado: req.body.ligado });
+/* QUEM ENTRA NA CATRACA, PESSOA POR PESSOA (11/12/2026, pedido do Fernando).
+   Diretor, gestor ou gerente entra na catraca quando a diretoria liga a chave
+   dele; aí recebe lead só quando marca disponível, como o corretor. A lista é
+   de quem a gestão vê; mudar é da diretoria (sem diretor na conta, o gestor). */
+r.get("/na-catraca", roles("adm"), (req, res) => {
+  const rows = db.prepare(`SELECT u.id,u.name,u.cargo,u.available,u.na_catraca FROM users u
+    WHERE u.org_id = ? AND u.role = 'adm' AND u.status = 'ativo'${semMaster("u")} ORDER BY u.name`).all(req.user.org_id);
+  const g = gerenciaNaCatraca(req.user);
+  res.json({ pode_editar: ehDiretoria(req.user),
+    pessoas: rows.filter(u => !g || g.has(u.id)).map(u => ({ id: u.id, name: u.name, diretor: u.cargo === "diretor",
+      available: !!u.available, na_catraca: !!u.na_catraca })) });
+});
+r.patch("/na-catraca/:id", roles("adm"), soDiretoria, (req, res) => {
+  if (typeof req.body?.ligado !== "boolean") return res.status(400).json({ error: "Diga se a pessoa entra na catraca ou não." });
+  const alvo = db.prepare(`SELECT id FROM users u WHERE u.id = ? AND u.org_id = ? AND u.role = 'adm'${semMaster("u")}`)
+    .get(req.params.id, req.user.org_id);
+  if (!alvo) return res.status(404).json({ error: "Pessoa não encontrada entre os gestores desta conta." });
+  db.prepare("UPDATE users SET na_catraca = ? WHERE id = ?").run(req.body.ligado ? 1 : null, alvo.id);
+  res.json({ ok: true, na_catraca: req.body.ligado });
 });
 
 // Catraca dos ATENDENTES — só o gestor. É a fila de quem recebe os leads que

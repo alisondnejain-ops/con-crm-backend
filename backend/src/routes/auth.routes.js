@@ -65,7 +65,7 @@ function senhaNasOutrasContas(userId, { derrubar = false } = {}) {
 }
 
 function orgDoUsuario(user) {
-  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento,gestores_na_catraca FROM orgs WHERE id = ?").get(user.org_id);
+  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento FROM orgs WHERE id = ?").get(user.org_id);
   /* `tipo` vem junto porque decide o MENU: a conta de corretor autônomo não
      mostra catraca — fila de distribuição com uma pessoa não é fila. */
   /* As ferramentas (`recursos`) decidem o menu: Marketing só aparece com a
@@ -79,7 +79,6 @@ function orgDoUsuario(user) {
     // A fila pela primeira etapa (services/fila-etapa.js): muda o texto da Catraca.
     fila_por_etapa: !!o.fila_por_etapa,
     // Gestores e gerentes na catraca (services/rodizio.js → QUEM_RECEBE): decide quem aparece na disponibilidade.
-    gestores_na_catraca: !!o.gestores_na_catraca,
     // Modo empreendimento (services/lotes.js): troca Imóveis/Plantão/Site pelo espelho de lotes.
     empreendimento: !!o.empreendimento,
     // Transcrição de áudio e leitura de foto disponíveis (services/leitura-midia.js): decide se a conversa mostra os botões.
@@ -765,12 +764,12 @@ r.get("/users", authRequired, comCatraca, roles("adm", "sdr"), (req, res) => {
   // mesmo que ninguém tenha aberto a catraca desde ontem.
   try { aplicarCorte(req.user.org_id); } catch (e) {}
   const rows = db.prepare(`
-    SELECT u.id,u.name,u.email,u.phone,u.role,u.cargo,u.status,u.available,u.created_at,u.avatar_url,u.permissoes,
+    SELECT u.id,u.name,u.email,u.phone,u.role,u.cargo,u.status,u.available,u.na_catraca,u.created_at,u.avatar_url,u.permissoes,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id
         AND l.stage NOT IN ('Venda','Perdido')) AS leads_abertos
     FROM users u WHERE u.org_id = ?${semMaster("u")} ORDER BY u.created_at DESC`).all(req.user.org_id);
   res.json(pessoasNoAlcance(req.user, rows).map(u => ({ ...u, available: !!u.available, funcao: rotuloDe(u),
-    permissoes: u.role === "corretor" ? permissoesDe(u.id) : [] })));
+    na_catraca: !!u.na_catraca, permissoes: u.role === "corretor" ? permissoesDe(u.id) : [] })));
 });
 
 /* PERMISSÕES INDIVIDUAIS (31/10/2026). Só o GESTOR dá ou tira, e só a um
@@ -1142,6 +1141,8 @@ function publicUser(u) {
   return { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role,
            funcao: rotuloDe(u), org_id: u.org_id, status: u.status,
            available: !!u.available, avatar_url: u.avatar_url || null,
+           // A diretoria pôs esta pessoa (diretor, gestor ou gerente) na catraca.
+           na_catraca: u.role === "adm" && !!u.na_catraca && !u.master,
            // Preferência de tela: a barra lateral nasce recolhida ou aberta.
            barra_recolhida: !!u.barra_recolhida,
            // A ordem do menu que a pessoa escolheu (nulo = padrão do papel).
