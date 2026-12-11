@@ -2653,6 +2653,13 @@ db.exec("CREATE INDEX IF NOT EXISTS idx_acessos_master_org ON acessos_master(org
   const o = db.prepare("PRAGMA table_info(orgs)").all().map(c => c.name);
   if (!o.includes("pais_padrao")) db.exec("ALTER TABLE orgs ADD COLUMN pais_padrao TEXT");
 }
+/* GESTORES NA CATRACA (11/12/2026, pedido do Ali): a conta decide se gestores
+   e gerentes entram na catraca como quem atende. Nulo = não, como sempre foi.
+   Ver services/rodizio.js → QUEM_RECEBE. */
+{
+  const o = db.prepare("PRAGMA table_info(orgs)").all().map(c => c.name);
+  if (!o.includes("gestores_na_catraca")) db.exec("ALTER TABLE orgs ADD COLUMN gestores_na_catraca INTEGER");
+}
 /* ENTRADA DO MASTER SEM CÓDIGO, conta por conta (15/10/2026) — ver
    services/acesso-master.js → ACESSO_LIVRE_HORAS. */
 {

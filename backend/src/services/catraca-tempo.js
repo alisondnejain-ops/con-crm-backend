@@ -31,10 +31,11 @@ import { trocarResponsavel } from "./movimento.js";
 import { filaDaCatraca, marcarQueRecebeuNoLead, gerenteDe } from "./catracas.js";
 import { avisar } from "./push.js";
 import { etapasDoComercial } from "./marcos.js";
+import { QUEM_RECEBE } from "./rodizio.js";
 
 const SEM_LIMITE = 1000000000; // marca "já avisou" do aguardar/notificar e o "sem limite"
 const membrosAtivos = `(SELECT COUNT(*) FROM catraca_membros cm JOIN users uu ON uu.id = cm.user_id
-  WHERE cm.catraca_id = c.id AND uu.role = 'corretor' AND uu.status = 'ativo')`;
+  WHERE cm.catraca_id = c.id AND ${QUEM_RECEBE("uu")} AND uu.status = 'ativo')`;
 
 export function semRespostaParaAgir(orgId, agora = Date.now(), limite = 50) {
   const linhas = db.prepare(`SELECT l.*, c.stage_id catraca_stage, c.nome catraca_nome, c.tempo_resposta_min, c.max_voltas, c.tempo_acao, u.name dono_nome
@@ -43,7 +44,7 @@ export function semRespostaParaAgir(orgId, agora = Date.now(), limite = 50) {
     JOIN catraca_membros m ON m.catraca_id = c.id AND m.user_id = l.assigned_to
     WHERE l.org_id = ? AND c.ativa = 1 AND c.tempo_resposta_min > 0
       AND l.closed_at IS NULL AND l.sale_date IS NULL AND l.assigned_at IS NOT NULL
-      AND u.role = 'corretor' AND u.status = 'ativo'
+      AND ${QUEM_RECEBE("u")} AND u.status = 'ativo'
       AND l.assigned_at >= COALESCE(c.tempo_desde, 0)
       AND l.assigned_at + c.tempo_resposta_min * 60000 <= ?
       AND COALESCE(l.catraca_voltas, 0) < CASE WHEN COALESCE(c.max_voltas, 0) <= 0 THEN ${SEM_LIMITE}

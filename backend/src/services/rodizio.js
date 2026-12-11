@@ -26,6 +26,15 @@
 import db from "../db.js";
 import { semMaster } from "../auth.js";
 
+/* QUEM RECEBE LEAD NA CATRACA (11/12/2026, pedido do Ali): o corretor e,
+   quando a conta liga "Gestores e gerentes na catraca", também o gestor
+   (nunca o diretor nem o master). É um pedaço de SQL só, usado por toda
+   conta de catraca — a principal, as de produto, o repasse e o tempo para
+   pegar —, para nenhuma delas ficar com a regra antiga. Não precisa de
+   parâmetro: confere a chave na própria conta da pessoa. */
+export const QUEM_RECEBE = (a = "u") => `(${a}.role = 'corretor' OR (${a}.role = 'adm' AND COALESCE(${a}.cargo,'') <> 'diretor'
+  AND COALESCE(${a}.master,0) = 0 AND EXISTS (SELECT 1 FROM orgs og_ WHERE og_.id = ${a}.org_id AND og_.gestores_na_catraca = 1)))`;
+
 /* A roda inteira, na ordem fixa em que ela gira.
 
    Ordem por data de entrada e nome: é estável: não muda quando alguém marca
@@ -33,7 +42,7 @@ import { semMaster } from "../auth.js";
 export function rodaDeCorretores(orgId) {
   return db.prepare(
     `SELECT u.id, u.name, u.available, u.avatar_url FROM users u
-     WHERE u.org_id = ? AND u.role = 'corretor' AND u.status = 'ativo'${semMaster("u")}
+     WHERE u.org_id = ? AND ${QUEM_RECEBE("u")} AND u.status = 'ativo'${semMaster("u")}
      ORDER BY u.created_at, u.name`).all(orgId);
 }
 

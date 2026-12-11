@@ -30,7 +30,7 @@ import { randomUUID } from "node:crypto";
 import db from "../db.js";
 import { semMaster } from "../auth.js";
 import { ehGerenteRestrito } from "./acesso.js";
-import { filaDaVez, montarFila, pegarProximo, marcarQueRecebeu } from "./rodizio.js";
+import { filaDaVez, montarFila, pegarProximo, marcarQueRecebeu, QUEM_RECEBE } from "./rodizio.js";
 import { proximoAtendente } from "./catraca.js";
 
 /* ===== QUANDO NINGUÉM DA CATRACA ESTÁ DISPONÍVEL (CETRO 11.3) =====
@@ -98,7 +98,7 @@ export function rodaDaCatraca(orgId, catracaId) {
   return db.prepare(
     `SELECT u.id, u.name, u.available, u.avatar_url FROM catraca_membros m
      JOIN users u ON u.id = m.user_id
-     WHERE m.catraca_id = ? AND m.org_id = ? AND u.org_id = ? AND u.role = 'corretor' AND u.status = 'ativo'${semMaster("u")}
+     WHERE m.catraca_id = ? AND m.org_id = ? AND u.org_id = ? AND ${QUEM_RECEBE("u")} AND u.status = 'ativo'${semMaster("u")}
      ORDER BY u.created_at, u.name`).all(catracaId, orgId, orgId);
 }
 
@@ -335,7 +335,7 @@ export function listar(orgId) {
   const lista = db.prepare("SELECT * FROM catracas WHERE org_id = ? ORDER BY ativa DESC, created_at").all(orgId);
   const membros = db.prepare(
     `SELECT m.user_id FROM catraca_membros m JOIN users u ON u.id = m.user_id
-     WHERE m.catraca_id = ? AND u.org_id = ? AND u.role = 'corretor' AND u.status = 'ativo'${semMaster("u")}`);
+     WHERE m.catraca_id = ? AND u.org_id = ? AND ${QUEM_RECEBE("u")} AND u.status = 'ativo'${semMaster("u")}`);
   const leads = db.prepare("SELECT COUNT(*) n FROM leads WHERE org_id = ? AND catraca_id = ? AND closed_at IS NULL");
   const etapa = db.prepare(`SELECT s.name AS etapa, p.name AS funil, (COALESCE(s.is_active,1) = 1 AND COALESCE(p.is_active,1) = 1) AS ok
     FROM pipeline_stages s JOIN pipelines p ON p.id = s.pipeline_id WHERE s.id = ? AND s.org_id = ?`);
@@ -380,10 +380,10 @@ function membrosValidos(orgId, ids) {
   if (!Array.isArray(ids)) throw new ErroCatraca(400, "Lista de corretores inválida.");
   const unicos = [...new Set(ids.map(String))];
   const validos = db.prepare(
-    `SELECT id FROM users u WHERE u.org_id = ? AND u.role = 'corretor' AND u.status = 'ativo'${semMaster("u")}`)
+    `SELECT id FROM users u WHERE u.org_id = ? AND ${QUEM_RECEBE("u")} AND u.status = 'ativo'${semMaster("u")}`)
     .all(orgId).map(u => u.id);
   const fora = unicos.filter(id => !validos.includes(id));
-  if (fora.length) throw new ErroCatraca(400, "Só corretores ativos desta conta entram na catraca.");
+  if (fora.length) throw new ErroCatraca(400, "Só quem atende nesta conta entra na catraca.");
   return unicos;
 }
 

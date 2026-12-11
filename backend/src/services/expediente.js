@@ -22,6 +22,7 @@
 import db from "../db.js";
 import { randomUUID } from "crypto";
 import { semMaster } from "../auth.js";
+import { QUEM_RECEBE } from "./rodizio.js";
 
 export const PADRAO = "18:00";
 
@@ -249,7 +250,7 @@ export function resumoDoDia(orgId, dia = Date.now()) {
   const fim = inicio.getTime() + 86400000;
 
   const pessoas = db.prepare(`SELECT u.id,u.name,u.role,u.available FROM users u
-    WHERE u.org_id = ? AND u.role IN ('corretor','sdr') AND u.status = 'ativo'${semMaster("u")}
+    WHERE u.org_id = ? AND (u.role = 'sdr' OR ${QUEM_RECEBE("u")}) AND u.status = 'ativo'${semMaster("u")}
     ORDER BY u.name`).all(orgId);
 
   const eventos = db.prepare(`SELECT * FROM disponibilidade_log
