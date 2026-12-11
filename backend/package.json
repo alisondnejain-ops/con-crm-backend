@@ -168,6 +168,7 @@
     "teste:plantao-locais": "node testes/plantao-locais.mjs",
     "teste:metas-escopo": "node testes/metas-escopo.mjs",
     "teste:gerente-estrutura": "node testes/gerente-estrutura.mjs",
+    "teste:gerente-catraca": "node testes/gerente-catraca.mjs",
     "teste:avisos-gerencia": "node testes/avisos-gerencia.mjs",
     "teste:funis-inteiros": "node testes/funis-inteiros.mjs",
     "teste:avisos-vencimento": "node testes/avisos-vencimento.mjs",

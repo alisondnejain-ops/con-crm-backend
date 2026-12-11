@@ -65,7 +65,7 @@ function senhaNasOutrasContas(userId, { derrubar = false } = {}) {
 }
 
 function orgDoUsuario(user) {
-  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento FROM orgs WHERE id = ?").get(user.org_id);
+  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento,gestores_na_catraca FROM orgs WHERE id = ?").get(user.org_id);
   /* `tipo` vem junto porque decide o MENU: a conta de corretor autônomo não
      mostra catraca — fila de distribuição com uma pessoa não é fila. */
   /* As ferramentas (`recursos`) decidem o menu: Marketing só aparece com a
@@ -78,6 +78,8 @@ function orgDoUsuario(user) {
     recursos, marketing_liberado: recursos.marketing, pais_padrao: o.pais_padrao || "BR",
     // A fila pela primeira etapa (services/fila-etapa.js): muda o texto da Catraca.
     fila_por_etapa: !!o.fila_por_etapa,
+    // Gestores e gerentes na catraca (services/rodizio.js → QUEM_RECEBE): decide quem aparece na disponibilidade.
+    gestores_na_catraca: !!o.gestores_na_catraca,
     // Modo empreendimento (services/lotes.js): troca Imóveis/Plantão/Site pelo espelho de lotes.
     empreendimento: !!o.empreendimento,
     // Transcrição de áudio e leitura de foto disponíveis (services/leitura-midia.js): decide se a conversa mostra os botões.

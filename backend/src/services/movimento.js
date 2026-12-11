@@ -36,6 +36,7 @@ import { pegarProximoDoLead, marcarQueRecebeuNoLead, catracaDaEtapa } from "./ca
 import { avisar } from "./push.js";
 import { marcarTag, desmarcarTag, tagComNome } from "./tags.js";
 import { soltarLinhaDoAntigo } from "./linha-solta.js";
+import { QUEM_RECEBE } from "./rodizio.js";
 
 /* Resolve o destino aceitando nome OU id.
 
@@ -178,7 +179,7 @@ function rodarAutomacao(lead, etapa, userId, { semResponsavel = false } = {}) {
       trocarResponsavel(lead, null, userId, "automatica");
       resultado.responsavel = null;
     } else if (cfg.distribuir && cfg.so_sem_corretor && lead.assigned_to
-        && db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'corretor' AND status = 'ativo'").get(lead.assigned_to)) {
+        && db.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${QUEM_RECEBE("u")} AND u.status = 'ativo'`).get(lead.assigned_to)) {
       // o lead já está com um corretor: a etapa não o tira dele.
     } else if (cfg.distribuir) {
       /* O rodízio é o da catraca do produto do lead, quando ele tem uma

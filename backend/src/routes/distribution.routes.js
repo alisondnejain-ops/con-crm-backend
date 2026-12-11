@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { paisDaOrg, definirPaisDaOrg } from "../services/pais-da-org.js";
-import { filaDaVez } from "../services/rodizio.js";
+import { filaDaVez, QUEM_RECEBE } from "../services/rodizio.js";
 import { filaDoLead, filaDaCatraca, pegarProximoDoLead, marcarQueRecebeuNoLead, listar as listarCatracas,
   criar as criarCatraca, editar as editarCatraca, apagar as apagarCatraca, definirCatracaDoLead,
   ErroCatraca } from "../services/catracas.js";
 import { relatorioDasCatracas, relatorioDaCatraca } from "../services/relatorio-catracas.js";
 import db from "../db.js";
 import { vezDasAtendentes } from "../services/catraca.js";
-import { authRequired, roles, semMaster, rolesOuPermissao, soDiretoria, supervisiona, podeVerLead } from "../auth.js";
-import { tabelaLibera, alcanceDe } from "../services/acesso.js";
+import { authRequired, roles, semMaster, rolesOuPermissao, soDiretoria, supervisiona, podeVerLead, ehDiretoria } from "../auth.js";
+import { tabelaLibera, alcanceDe, gerenciaDe } from "../services/acesso.js";
 import { avisar, configurado as pushConfigurado, inscricoesDe } from "../services/push.js";
 import { trocarResponsavel } from "../services/movimento.js";
 import { aplicarCorte, registrar, historico, resumoDoDia, expedienteDa,
@@ -34,9 +34,24 @@ r.use((req, _res, next) => { try { aplicarCorte(req.user.org_id); } catch (e) {}
    disputa lead na catraca; o que ela marca é presença. */
 r.get("/attendants", roles("sdr", "adm"), (req, res) => {
   const rows = db.prepare(
-    `SELECT u.id,u.name,u.role,u.available FROM users u WHERE u.org_id = ? AND u.role = 'corretor'${semMaster("u")} ORDER BY u.name`
+    `SELECT u.id,u.name,u.role,u.available FROM users u WHERE u.org_id = ? AND ${QUEM_RECEBE("u")}${semMaster("u")} ORDER BY u.name`
   ).all(req.user.org_id);
-  res.json(rows.map(u => ({ ...u, available: !!u.available })));
+  // O gerente vê só a gerência dele (11/12/2026), como nas catracas.
+  const g = gerenciaNaCatraca(req.user);
+  res.json(rows.filter(u => !g || g.has(u.id)).map(u => ({ ...u, available: !!u.available })));
+});
+
+/* GESTORES E GERENTES NA CATRACA (11/12/2026, pedido do Ali: "tem imobiliária
+   que o gerente pode fazer atendimento"). A conta decide: ligado, o gestor
+   (nunca o diretor) entra na catraca principal e pode ser posto nas de
+   produto; recebe só quando marca disponível, como o corretor. Quem decide é
+   a diretoria (sem diretor na conta, o gestor). */
+r.get("/gestores-na-catraca", roles("adm"), (req, res) =>
+  res.json({ ligado: !!db.prepare("SELECT gestores_na_catraca g FROM orgs WHERE id = ?").get(req.user.org_id)?.g }));
+r.patch("/gestores-na-catraca", roles("adm"), soDiretoria, (req, res) => {
+  if (typeof req.body?.ligado !== "boolean") return res.status(400).json({ error: "Diga se os gestores entram na catraca ou não." });
+  db.prepare("UPDATE orgs SET gestores_na_catraca = ? WHERE id = ?").run(req.body.ligado ? 1 : 0, req.user.org_id);
+  res.json({ ligado: req.body.ligado });
 });
 
 // Catraca dos ATENDENTES — só o gestor. É a fila de quem recebe os leads que
@@ -179,7 +194,7 @@ r.get("/disponibilidade/historico", (req, res) => {
   if (!supervisiona && req.query.user_id && req.query.user_id !== req.user.id)
     return res.status(403).json({ error: "Você vê apenas o seu próprio histórico." });
   // O gerente vê só o histórico das pessoas da gerência dele.
-  const a = alcanceDe(req.user), ve = (id) => !a.gerente || a.ids.has(id);
+  const g = gerenciaNaCatraca(req.user), ve = (id) => !g || g.has(id);
   if (userId && !ve(userId)) return res.status(403).json({ error: "Essa pessoa é de outra gerência." });
   res.json({
     eventos: historico(req.user.org_id, { dias: req.query.dias, userId }).filter(e => ve(e.user_id)),
@@ -253,18 +268,47 @@ const erroCatraca = (res, e) => e instanceof ErroCatraca
   ? res.status(e.status).json({ error: e.message })
   : (console.error("[catracas]", e), res.status(500).json({ error: "Não consegui salvar a catraca." }));
 
-/* O GERENTE (services/acesso.js → gerente) vê as catracas só com os
-   corretores do time dele; montar e mudar a catraca, que reparte a operação
-   inteira, fica com a diretoria. */
-const naoGerente = (req, res, next) => alcanceDe(req.user).gerente && !tabelaLibera(req.user, "catracas.config", "editar")
-  ? res.status(403).json({ error: "A catraca reparte os leads da operação inteira: montar e mudar só com a liberação da diretoria." }) : next();
+/* O GERENTE NA CATRACA (11/12/2026, pedido do Ali: "o gerente precisa editar
+   a própria catraca dele… sem que ele precise ter acesso a todos os leads").
+   Antes, para o gerente mexer numa catraca, a diretoria tinha que dar a ele a
+   visão da operação inteira. Agora a gerência é decidida pela ESTRUTURA, não
+   pelos leads que ele vê:
+   - ele vê as catracas só com as pessoas da gerência dele;
+   - com "Catracas → criar e configurar" liberado pela diretoria, ele cria
+     catraca só com gente da gerência e edita por inteiro a catraca que é só
+     da gerência dele;
+   - na catraca que tem gente de outra equipe, ele só põe e tira as pessoas
+     da gerência dele (as outras ficam onde estão, e o resto da catraca não
+     muda: canais, etapa e prazo mexem na distribuição de outros times).
+   Quem vê a operação inteira (diretoria, ou a regra "Leads da operação")
+   continua mexendo em tudo. */
+function gerenciaNaCatraca(user) {
+  if (ehDiretoria(user)) return null;
+  const a = alcanceDe(user);
+  if (a.tipo === "operacao") return null;
+  if (a.gerente) return a.ids;
+  const g = gerenciaDe(user);
+  return g ? g.ids : null;
+}
+const podeMontar = (req, acao) => tabelaLibera(req.user, "catracas.config", acao);
+const naoGerente = (acao) => (req, res, next) => {
+  req.gerencia = gerenciaNaCatraca(req.user);
+  if (req.gerencia && !podeMontar(req, acao))
+    return res.status(403).json({ error: "Para montar a catraca da sua equipe, peça à diretoria a liberação em Equipe → Permissões → Catracas." });
+  next();
+};
 r.get("/catracas", roles("sdr", "adm"), (req, res) => {
-  const d = listarCatracas(req.user.org_id), a = alcanceDe(req.user);
-  // Liberado pela diretoria para montar catraca, vê a catraca inteira — senão salvaria sem os outros times.
-  if (!a.gerente || tabelaLibera(req.user, "catracas.config", "editar")) return res.json(d);
-  res.json({ ...d, so_leitura: true, principal: { ...filaDaVez(req.user.org_id, a.ids), catraca: null },
-    catracas: d.catracas.map(c => ({ ...c, membros: c.membros.filter(id => a.ids.has(id)),
-      fila: c.fila ? (filaDaCatraca(req.user.org_id, c.id, a.ids) || c.fila) : null })) });
+  const d = listarCatracas(req.user.org_id), ids = gerenciaNaCatraca(req.user);
+  if (!ids) return res.json(d);
+  const edita = podeMontar(req, "editar"), cria = podeMontar(req, "criar");
+  res.json({ ...d, so_leitura: !edita && !cria, pode_criar: cria, principal: { ...filaDaVez(req.user.org_id, ids), catraca: null },
+    catracas: d.catracas.map(c => {
+      const minha = c.membros.every(id => ids.has(id));
+      return { ...c, membros: c.membros.filter(id => ids.has(id)),
+        // Catraca com gente de fora: ele só mexe em quem é da gerência dele.
+        editavel: edita, so_membros: edita && !minha,
+        fila: c.fila ? (filaDaCatraca(req.user.org_id, c.id, ids) || c.fila) : null };
+    }) });
 });
 /* O relatório das catracas (12/10/2026): a comparação de todas, inclusive as
    desativadas, e cada uma por dentro. Registrado antes de qualquer
@@ -276,12 +320,29 @@ r.get("/catracas/:id/relatorio", roles("sdr", "adm"), (req, res) => {
   if (!d) return res.status(404).json({ error: "Catraca não encontrada." });
   res.json(d);
 });
-r.post("/catracas", roles("adm"), naoGerente, (req, res) => {
+const foraDaGerencia = (req, membros) => Array.isArray(membros) && membros.some(id => !req.gerencia.has(String(id)));
+r.post("/catracas", roles("adm"), naoGerente("criar"), (req, res) => {
+  if (req.gerencia && foraDaGerencia(req, (req.body || {}).membros))
+    return res.status(403).json({ error: "Ponha na catraca só pessoas da sua gerência." });
   try { res.json({ ok: true, id: criarCatraca(req.user.org_id, req.user.id, req.body || {}) }); }
   catch (e) { erroCatraca(res, e); }
 });
-r.patch("/catracas/:id", roles("adm"), naoGerente, (req, res) => {
-  try { editarCatraca(req.user.org_id, req.params.id, req.body || {}); res.json({ ok: true }); }
+r.patch("/catracas/:id", roles("adm"), naoGerente("editar"), (req, res) => {
+  let b = req.body || {};
+  if (req.gerencia) {
+    const atual = db.prepare("SELECT id FROM catracas WHERE id = ? AND org_id = ?").get(String(req.params.id), req.user.org_id);
+    if (!atual) return res.status(404).json({ error: "Catraca não encontrada." });
+    if (foraDaGerencia(req, b.membros)) return res.status(403).json({ error: "Ponha na catraca só pessoas da sua gerência." });
+    const hoje = db.prepare(`SELECT m.user_id FROM catraca_membros m JOIN users u ON u.id = m.user_id
+      WHERE m.catraca_id = ? AND u.status = 'ativo' AND ${QUEM_RECEBE("u")}`).all(atual.id).map(x => x.user_id);
+    const deFora = hoje.filter(id => !req.gerencia.has(id));
+    if (deFora.length) {
+      // Catraca de várias equipes: só as pessoas dele mudam; quem é de fora continua, e o resto da catraca não muda.
+      if (b.membros === undefined) return res.status(403).json({ error: "Esta catraca tem pessoas de outras equipes: você só muda quem da sua gerência está nela." });
+      b = { membros: [...deFora, ...b.membros.map(String)] };
+    }
+  }
+  try { editarCatraca(req.user.org_id, req.params.id, b); res.json({ ok: true }); }
   catch (e) { erroCatraca(res, e); }
 });
 r.delete("/catracas/:id", roles("adm"), soDiretoria, (req, res) => {
@@ -329,7 +390,7 @@ r.post("/handoff", rolesOuPermissao("repassar_leads", "sdr", "adm"), (req, res) 
     return res.status(400).json({ error: "O lead já está com você." });
   let chosen = user_id, vez = { catraca: null, reserva: false };
   if (chosen) {
-    const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ? AND role = 'corretor'").get(chosen, req.user.org_id);
+    const u = db.prepare(`SELECT * FROM users u WHERE u.id = ? AND u.org_id = ? AND ${QUEM_RECEBE("u")}`).get(chosen, req.user.org_id);
     if (!u) return res.status(404).json({ error: "Corretor não encontrado" });
     if (soDaGerencia(req) && !soDaGerencia(req).has(u.id)) return res.status(403).json({ error: "Esse corretor é de outra gerência." });
     if (!u.available) return res.status(409).json({ error: "Corretor indisponível" });
