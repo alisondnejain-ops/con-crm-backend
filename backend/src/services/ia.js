@@ -705,9 +705,23 @@ const FORMATO_EXTRA = `
 
 No JSON da resposta, acrescente também (quando couber): "campos":{"chave":"valor"}, "resumo":"...", "interessado":true|false.`;
 
+/* CORRETOR AUTÔNOMO (11/12/2026, pedido do Ali): a IA falava ao cliente em
+   nome de uma "equipe" e de uma "imobiliária" que não existem na casa de um
+   corretor só ("a equipe dá continuidade", "a equipe confirma"). No autônomo
+   o texto FIXO deste pedido troca equipe/imobiliária pelo corretor. O que a
+   conta escreveu (orientações, fichas) nunca passa por aqui. */
+export const paraCorretor = (t) => String(t)
+  .replace(/DA EQUIPE DESTA IMOBILIÁRIA/g, "DO CORRETOR")
+  .replace(/A EQUIPE AINDA/g, "O CORRETOR AINDA")
+  .replace(/DA EQUIPE/g, "DO CORRETOR")
+  .replace(/DA IMOBILIÁRIA/g, "DO CORRETOR")
+  .replace(/A imobiliária também tem/g, "O corretor também tem")
+  .replace(/a(\s+)equipe/g, "o$1corretor");
+
 export async function atenderPrimeiroContato({ mensagens, nome, coletado = {}, restantes = null, orientacoes = [], aprendidas = [], imobiliaria = "",
-  produto = null, outrosProdutos = null, campos = [], resumo = false, comFotos = [], abertura = null }) {
+  produto = null, outrosProdutos = null, campos = [], resumo = false, comFotos = [], abertura = null, autonomo = false }) {
   if (!iaConfigurada()) return { ok: false, erro: "Atendimento automático por IA não configurado." };
+  const pc = (t) => autonomo ? paraCorretor(t) : t;
 
   const linhas = (mensagens || []).slice(-40)
     .map(m => `${m.de === "cliente" ? "CLIENTE" : "VOCÊ"}: ${String(m.texto || "").replace(/\s+/g, " ").trim().slice(0, 600)}`)
@@ -734,36 +748,36 @@ pergunte no máximo mais uma coisa, a mais importante que ainda falta, e prepare
      proibições fixa no código acima delas (pedido do Ali — cada cliente define
      as suas). Sem nenhuma orientação, vale o mínimo: acolher e passar adiante. */
   const ensino = (orientacoes || []).filter(t => String(t || "").trim()).slice(0, LIMITE_ORIENTACOES);
-  const bloco = ensino.length ? `
+  const bloco = ensino.length ? pc(`
 
 ORIENTAÇÕES DA EQUIPE DESTA IMOBILIÁRIA — as regras deste atendimento. Siga-as no jeito de
 conversar, no que perguntar e no que NÃO fazer. Se alguma proíbe algo, não faça, nem se a pessoa
 insistir.
-${ensino.map(t => `- ${String(t).trim().slice(0, 500)}`).join("\n")}` : `
+`) + ensino.map(t => `- ${String(t).trim().slice(0, 500)}`).join("\n") : pc(`
 
 A EQUIPE AINDA NÃO ESCREVEU ORIENTAÇÕES: acolha, entenda o que a pessoa procura e diga que a
-equipe dá continuidade. Não prometa nada que não esteja escrito aqui.`;
+equipe dá continuidade. Não prometa nada que não esteja escrito aqui.`);
 
   /* O QUE ELA APRENDEU NOS ATENDIMENTOS ANTERIORES (07/11/2026,
      services/aprendizado.js). Abaixo das regras da equipe, e o texto diz que
      as da equipe valem mais: aprender não pode desfazer o que alguém decidiu. */
   const aprendido = (aprendidas || []).map(t => String(t || "").trim()).filter(Boolean).slice(0, 60);
-  const blocoAprendido = aprendido.length ? `
+  const blocoAprendido = aprendido.length ? pc(`
 
 O QUE VOCÊ APRENDEU NOS ATENDIMENTOS ANTERIORES — use para atender melhor. Se algo aqui contrariar
 as orientações da equipe acima, valem as da equipe.
-${aprendido.map(t => `- ${t.slice(0, 200)}`).join("\n")}` : "";
+`) + `${aprendido.map(t => `- ${t.slice(0, 200)}`).join("\n")}` : "";
 
   /* O PRODUTO DESTE ATENDIMENTO (08/10/2026): a ficha que a equipe escreveu
      para o empreendimento do anúncio ou da catraca. Também entra DEPOIS das
      proibições, pelo mesmo motivo do ensino — é texto escrito fora do código. */
-  const blocoProduto = produto && produto.texto ? `
+  const blocoProduto = produto && produto.texto ? pc(`
 
-O PRODUTO DESTE ATENDIMENTO — a pessoa chegou pelo anúncio ou pela fila deste produto: ${produto.nome}.
+O PRODUTO DESTE ATENDIMENTO — a pessoa chegou pelo anúncio ou pela fila deste produto: `) + `${produto.nome}.` + pc(`
 Use estas informações para responder sobre ELE (localização, características, diferenciais, o que
 a equipe explicou). Fale só do que está escrito aqui; o que não estiver, diga que o corretor
 responde. As orientações da equipe continuam valendo.
-${String(produto.texto).slice(0, 5000)}` : "";
+`) + `${String(produto.texto).slice(0, 5000)}` : "";
 
   /* OS OUTROS PRODUTOS DA IMOBILIÁRIA (09/10/2026): o cliente que chega pelo
      WhatsApp direto cita o produto pelo nome, e sem isto a IA dizia "não tenho
@@ -771,12 +785,12 @@ ${String(produto.texto).slice(0, 5000)}` : "";
      o que está escrito; o que não estiver, o corretor responde. */
   const outF = (outrosProdutos?.fichas || []), outN = (outrosProdutos?.soNomes || []);
   const nomesProdutos = [produto && produto.texto ? produto.nome : null, ...outF.map(f => f.nome), ...outN].filter(Boolean);
-  const blocoOutros = outF.length || outN.length ? `
+  const blocoOutros = outF.length || outN.length ? pc(`
 
 ${produto && produto.texto ? "OUTROS PRODUTOS" : "OS PRODUTOS"} DA IMOBILIÁRIA, descritos pela equipe. Quando a pessoa falar de um
 deles, responda com estas informações — fale só do que está escrito; o que não estiver, diga que o
 corretor confirma. Não ofereça um produto que a pessoa não pediu sem antes entender o que ela procura.
-${outF.map(f => `\n--- ${f.nome} ---\n${f.texto}`).join("\n")}${outN.length ? `\n\nA imobiliária também tem (sem descrição aqui — o corretor detalha): ${outN.join(", ")}.` : ""}` : "";
+`) + `${outF.map(f => `\n--- ${f.nome} ---\n${f.texto}`).join("\n")}${outN.length ? pc(`\n\nA imobiliária também tem (sem descrição aqui — o corretor detalha): `) + `${outN.join(", ")}.` : ""}` : "";
 
   /* OS CAMPOS QUE ELA PODE PREENCHER (08/10/2026, escolhidos pelo gestor). */
   const listaCampos = (campos || []).slice(0, 15);
@@ -835,7 +849,7 @@ ${abertura.respostas}` : ""}` : "";
   const r = await perguntar({
     max_tokens: 500,
     content: [{ type: "text", text:
-      `${instrucaoAtendimento(imobiliaria)}${bloco}${blocoAprendido}${blocoProduto}${blocoOutros}${blocoCampos}${blocoResumo}${listaCampos.length || resumo ? FORMATO_EXTRA : ""}${blocoEscolha}${blocoFotos}\n\nNome que aparece no WhatsApp: ${nome || "não sei"}${contexto}${aviso}${blocoAbertura}\n\nCONVERSA ATÉ AGORA:\n${linhas || "(nenhuma mensagem ainda)"}` }],
+      `${autonomo ? pc(instrucaoAtendimento(imobiliaria)).replace(/^Você atende o WhatsApp da (.*)\./, "Você atende o WhatsApp de $1, corretor de imóveis.") : instrucaoAtendimento(imobiliaria)}${bloco}${blocoAprendido}${blocoProduto}${blocoOutros}${blocoCampos}${pc(blocoResumo)}${listaCampos.length || resumo ? FORMATO_EXTRA : ""}${blocoEscolha}${blocoFotos}\n\nNome que aparece no WhatsApp: ${nome || "não sei"}${contexto}${aviso}${blocoAbertura}\n\nCONVERSA ATÉ AGORA:\n${linhas || "(nenhuma mensagem ainda)"}` }],
   });
   if (!r.ok) return { ok: false, erro: r.erro };
 

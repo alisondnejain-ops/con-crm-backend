@@ -104,6 +104,17 @@ let FILA_POR_ETAPA=false;
 let LEITURA_MIDIA={audio:false,imagem:false};
 let PAIS_CONTA_DE=null;
 const contaInterna=()=>TIPO_CONTA==="interna";
+/* CORRETOR AUTÔNOMO (11/12/2026, pedido do Ali: "toda a comunicação voltada
+   para corretor autônomo"). Na casa de um corretor só não existe "equipe" nem
+   "número da imobiliária": o número é o dele, e "todos" é ele e, no máximo, o
+   atendente que ele contratou. As telas perguntam aqui, num lugar só. */
+const contaAutonoma=()=>TIPO_CONTA==="autonomo";
+const todaEquipe=()=>contaAutonoma()?"Todos":"Toda a equipe";
+/* O número da casa, dito como quem lê: no autônomo é o WhatsApp DELE (para o
+   atendente que ele contratou, o do corretor); no ambiente interno, o do CETRO. */
+let DONO_DA_CONTA=false, NOME_DONO="";
+const numeroCasa=()=>contaInterna()?"Número do CETRO":contaAutonoma()?(DONO_DA_CONTA?"Seu WhatsApp":"WhatsApp do corretor"):"Número da imobiliária";
+const whatsCasa=()=>contaInterna()?"WhatsApp do CETRO":contaAutonoma()?(DONO_DA_CONTA?"seu WhatsApp":"WhatsApp do corretor"):"WhatsApp da imobiliária";
 /* A tabela de ferramentas de quem está logado (aba Permissões; partes desde
    05/12/2026). Escrita pelo Workspace quando o alcance chega; qualquer tela lê
    se uma parte ficou sem "Consultar" para esconder a aba dela. Sem tabela, ou
@@ -1728,6 +1739,8 @@ function ConCRM(){
   // sempre a própria; para o master é a que ele escolheu no hub.
   const [org,setOrg]=useState(null);
   TIPO_CONTA=(org&&org.tipo)||null;
+  DONO_DA_CONTA=!!(session&&org&&org.tipo==="autonomo"&&session.gestor);
+  NOME_DONO=(org&&org.tipo==="autonomo"&&org.nome)||"";
   DIRETORIA=ehDiretoria(session);
   FILA_POR_ETAPA=!!(org&&org.fila_por_etapa);
   EMPREENDIMENTO=!!(org&&org.empreendimento);
@@ -7793,7 +7806,7 @@ function Bloqueado({assinatura,session,acoes,aoSair,aoRever,org}){
             :`É rápido: escolha um plano logo abaixo e você cai na tela segura do Asaas — a cobrança só acontece depois dos ${DIAS_TESTE} dias de teste.`)
           :gestor
           ?"Assim que o pagamento for confirmado, o sistema volta sozinho — não precisa avisar ninguém."
-          :"Fale com a gestão da imobiliária. Assim que a mensalidade for regularizada, tudo volta ao normal."}
+          :(contaAutonoma()?"Fale com o corretor dono da conta.":"Fale com a gestão da imobiliária.")+" Assim que a mensalidade for regularizada, tudo volta ao normal."}
       </div>
       {aguardandoCartao
         ?<div style={{background:C.surface,borderRadius:11,padding:12,marginBottom:16,fontSize:12.5,color:C.sub,lineHeight:1.7}}>
@@ -9068,6 +9081,10 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
        deixam de significar qualquer coisa. Some a tela inteira, e some junto o
        lembrete do plantão no alto do sistema. */
     .filter(item=>!(org&&org.tipo==="autonomo"&&(item[0]==="catraca"||item[0]==="plantao")))
+    /* Na casa de um corretor só não há "gestão" nem "equipe": a seção vira
+       "Meu negócio" e a equipe, que ali é no máximo um atendente, vira
+       "Assistente" (11/12/2026, pedido do Ali). Só o rótulo muda. */
+    .map(item=>org&&org.tipo==="autonomo"?[item[0],item[1],item[0]==="equipe"?"Assistente":item[2],item[3]==="Gestão"?"Meu negócio":item[3],...item.slice(4)]:item)
     /* AMBIENTE INTERNO DO CONHUB: não vende imóvel nem tem escala de plantão
        numa loja — Imóveis e Plantão saem. Entra "Suporte", a fila de
        chamados dos clientes, para toda a equipe: o suporte é deles. */
@@ -9099,7 +9116,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   NAV.splice(0,NAV.length,...ordenarMenu(NAV,session.menu_ordem));
   const sozinho=!!(org&&org.tipo==="autonomo");
   ORG_ATUAL.nome=(org&&org.nome)||"";
-  const TITLES={dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
+  const TITLES={dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
   /* Dentro do sistema o título segue a tela aberta, e leva o nome da
      imobiliária junto: o master trabalha com várias abas, uma por cliente, e
      "Atendimento | CETRO" repetido quatro vezes não ajudaria em nada. */
@@ -9683,7 +9700,7 @@ function usarLinhas(acoes,session,lista){
   const equipe=(d&&d.equipe)||(d&&d.meu?[d.meu]:[]);
   const porId=new Map(equipe.map(c=>[c.id,c]));
   const rotulo=(canalId)=>{
-    if(!canalId) return {texto:contaInterna()?"CETRO":"Imobiliária",pessoal:false};
+    if(!canalId) return {texto:contaInterna()?"CETRO":contaAutonoma()?(DONO_DA_CONTA?"Meu número":"Corretor"):"Imobiliária",pessoal:false};
     const c=porId.get(canalId);
     if(!c) return {texto:"Outro número",pessoal:true};
     if(c.tipo==="disparo") return {texto:"Disparo",pessoal:false};
@@ -9692,18 +9709,18 @@ function usarLinhas(acoes,session,lista){
   };
   const pessoais=equipe.filter(c=>c.tipo==="corretor"&&(c.conectado||(lista||[]).some(l=>l.canalId===c.id)));
   const varias=pessoais.length>0||(lista||[]).some(l=>l.canalId);
-  const opcoes=[{v:"casa",t:contaInterna()?"Número do CETRO":"Número da imobiliária"},...pessoais.map(c=>({v:c.id,t:"Número de "+first(c.pessoa||c.nome||"corretor")}))];
+  const opcoes=[{v:"casa",t:numeroCasa()},...pessoais.map(c=>({v:c.id,t:"Número de "+first(c.pessoa||c.nome||"corretor")}))];
   return {rotulo,varias,opcoes};
 }
 function SeloDaLinha({linha,grande}){
   if(!linha) return null;
-  return <span title={linha.pessoal?"Conversa pelo WhatsApp pessoal do corretor":"Conversa pelo número da imobiliária"}
+  return <span title={linha.pessoal?"Conversa pelo WhatsApp pessoal do corretor":"Conversa pelo "+whatsCasa()}
     style={{display:"inline-flex",alignItems:"center",gap:3,flexShrink:0,maxWidth:grande?"none":110,
       overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",
       fontSize:grande?11:10,fontWeight:700,padding:grande?"2px 8px":"1px 6px",borderRadius:999,
       color:linha.pessoal?C.greenDeep:C.sub,background:linha.pessoal?C.greenSoft:C.surface,
       border:`1px solid ${linha.pessoal?C.green+"55":C.line}`}}>
-    <Icon n="whatsapp" size={grande?11:10}/>{grande?(linha.grande?linha.grande:linha.pessoal?"Nº de "+linha.texto:contaInterna()?"Nº do CETRO":"Nº da imobiliária"):linha.texto}</span>;
+    <Icon n="whatsapp" size={grande?11:10}/>{grande?(linha.grande?linha.grande:linha.pessoal?"Nº de "+linha.texto:contaInterna()?"Nº do CETRO":contaAutonoma()?numeroCasa():"Nº da imobiliária"):linha.texto}</span>;
 }
 
 function ItemLead({l,ativo,onClick,isMobile,mostrarDono,cutucar,linha}){
@@ -9725,7 +9742,7 @@ function ItemLead({l,ativo,onClick,isMobile,mostrarDono,cutucar,linha}){
             No lugar dela, o SININHO: a atendente vê a conversa parada e chama
             o corretor dali mesmo, sem abrir o lead. Só aparece para quem
             supervisiona, e só quando há um corretor para chamar. */}
-        {cutucar&&<SinoCutucar lead={l} cutucar={cutucar}/>}
+        {cutucar&&!DONO_DA_CONTA&&<SinoCutucar lead={l} cutucar={cutucar}/>}
         {/* Cliente esperando tem a hora em coral, como o WhatsApp destaca a
             conversa não lida — o olho pega a linha antes de ler o nome. */}
         <span style={{color:naoLida?C.hot:C.faint,fontSize:10.5,fontWeight:naoLida?700:500,whiteSpace:"nowrap"}}
@@ -11438,7 +11455,7 @@ function Atendimento({myLeads,sel,abrir,draft,setDraft,send,enviando,setStatus,c
       <TopoDaCaixa isMobile={isMobile} busca={busca} setBusca={setBusca} onNovoLead={()=>setNovoLead(true)}
         vista={vista} setVista={setVista} contagem={contagem} lista={daLinha} campanha={campanha} setCampanha={setCampanha}
         seletor={minhaLinha?{rotulo:"Número",valor:linha,mudar:setLinha,opcoes:[
-          {v:"todas",t:"Todos os números"},{v:"casa",t:contaInterna()?"Do CETRO":"Da imobiliária"},{v:"minha",t:"Meu WhatsApp"}]}:null}
+          {v:"todas",t:"Todos os números"},{v:"casa",t:contaInterna()?"Do CETRO":contaAutonoma()?numeroCasa():"Da imobiliária"},{v:"minha",t:"Meu WhatsApp"}]}:null}
         filtrosAtivos={filtrosAtivos} gaveta={gaveta} setGaveta={setGaveta} ordem={ordemCaixa} setOrdem={setOrdemCaixa}
         contador={(filtrosAtivos||busca.trim()||vista!=="todos")?`${list.length} ${list.length===1?"conversa":"conversas"}`:""}>
         {filtrosAtivos>0&&<button onClick={limparFiltros}
@@ -11495,7 +11512,7 @@ function Atendimento({myLeads,sel,abrir,draft,setDraft,send,enviando,setStatus,c
                   selo dizendo "da imobiliária" numa conversa que sai pelo
                   celular do corretor seria a tela afirmando o contrário do que
                   a faixa acima do campo diz, na mesma janela. */}
-              {sel&&sel.canal&&sel.canal.onde==="corretor"?"Seu número":"Número da imobiliária"}</div>}
+              {sel&&sel.canal&&sel.canal.onde==="corretor"?"Seu número":numeroCasa()}</div>}
         </div>
       </div>
       <ControleConversa lead={sel} acoes={acoes} isMobile={isMobile} session={session} minhaLinha={minhaLinha}/>
@@ -11583,7 +11600,7 @@ function Atendimento({myLeads,sel,abrir,draft,setDraft,send,enviando,setStatus,c
             mensagem não é assinada, e repetir aqui "assinada como Marina"
             contradiria, na mesma tela, a faixa logo acima. */}
         <div style={{color:C.faint,fontSize:10.5,marginTop:6,display:"flex",alignItems:"center",gap:5}}><Icon n="msg" size={11} color={C.faint}/>
-          {sel.canal&&sel.canal.onde==="corretor"
+          {(sel.canal&&sel.canal.onde==="corretor")||DONO_DA_CONTA
             ?<React.Fragment>Mensagem <b style={{color:C.sub}}>&nbsp;sem assinatura</b>.</React.Fragment>
             :<React.Fragment>Assinada como <b style={{color:C.sub}}>&nbsp;{first(session.name)}</b>.</React.Fragment>}
           <BotaoSugestaoIA sg={sg}/></div>
@@ -11976,7 +11993,7 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
         </select>}
         {/* No computador, corretor, temperatura e origem ficam à vista, como no
             protótipo; o resto vai em "Filtros avançados". */}
-        {!isMobile&&mostrarDono&&<SeletorDePessoas valor={f.dono} mudar={v=>setF(a=>({...a,dono:v||""}))} isMobile={isMobile} rotuloTodos="Toda a equipe"
+        {!isMobile&&mostrarDono&&<SeletorDePessoas valor={f.dono} mudar={v=>setF(a=>({...a,dono:v||""}))} isMobile={isMobile} rotuloTodos={todaEquipe()}
           pessoas={pessoas.map(p=>({id:p.id,name:session&&p.id===session.id?`${p.name} (eu)`:p.name}))}
           estilo={seloEstilo(!!f.dono)}/>}
         {!isMobile&&selo("Temperatura",f.prioridade,"prioridade",[{v:"QUENTE",t:"Quente"},{v:"MORNO",t:"Morno"},{v:"FRIO",t:"Frio"}])}
@@ -12078,7 +12095,7 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
 
       {filtrosAbertos&&<div style={{display:"flex",flexDirection:"column",gap:9,paddingBottom:2}}>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
-          {isMobile&&mostrarDono&&<SeletorDePessoas valor={f.dono} mudar={v=>setF(a=>({...a,dono:v||""}))} isMobile={isMobile} rotuloTodos="Toda a equipe"
+          {isMobile&&mostrarDono&&<SeletorDePessoas valor={f.dono} mudar={v=>setF(a=>({...a,dono:v||""}))} isMobile={isMobile} rotuloTodos={todaEquipe()}
             pessoas={pessoas.map(p=>({id:p.id,name:session&&p.id===session.id?`${p.name} (eu)`:p.name}))}
             estilo={seloEstilo(!!f.dono)}/>}
           {isMobile&&selo("Temperatura",f.prioridade,"prioridade",
@@ -15306,7 +15323,7 @@ function LinhaDaConversa({canal,acoes,leadId,aoTrocar,isMobile,sugerir}){
     <span style={{fontSize:isMobile?11:11,color:"#1e4a32",fontWeight:700,flex:1,minWidth:120}}>
       {noMeu
         ?<React.Fragment>Sai pelo <b>{deOutro?`WhatsApp de ${canal.atual.nome||"outra pessoa"}`:"seu WhatsApp"}</b>{finalDe(canal.atual&&canal.atual.wa_number)} · sem assinatura</React.Fragment>
-        :<React.Fragment>Sai pelo <b>WhatsApp {contaInterna()?"do CETRO":"da imobiliária"}</b>{finalDe(canal.casa_numero)}</React.Fragment>}
+        :<React.Fragment>Sai pelo <b>{whatsCasa()}</b>{finalDe(canal.casa_numero)}</React.Fragment>}
     </span>
     {canal.pode_trocar&&<button disabled={ocupado} onClick={()=>trocar(noMeu?"imobiliaria":"minha")}
       style={btnFaixa}>
@@ -15408,7 +15425,7 @@ function Conversas({acoes,pessoas,sel,session,chatRef,isMobile,versao,minhaLinha
         vista={vista} setVista={setVista} contagem={contagem} lista={lista} campanha={campanha} setCampanha={setCampanha}
         /* A atendente abre na PRÓPRIA caixa (o que está com ela + a fila); o
            gestor, na equipe inteira. Os dois trocam aqui, no mesmo lugar. */
-        seletor={{rotulo:"Caixa (a minha inclui a fila, sem dono)",valor:escopo,mudar:setEscopo,opcoes:[{v:"meus",t:"Minha caixa"},{v:"todos",t:"Toda a equipe"}]}}
+        seletor={{rotulo:"Caixa (a minha inclui a fila, sem dono)",valor:escopo,mudar:setEscopo,opcoes:[{v:"meus",t:"Minha caixa"},{v:"todos",t:todaEquipe()}]}}
         filtrosAtivos={filtrosAtivos} gaveta={filtrosAbertos} setGaveta={setFiltrosAbertos} ordem={ordemCaixa} setOrdem={setOrdemCaixa}
         contador={carregando?"Buscando…":(filtrosAtivos||busca.trim()||vista!=="todos")?`${visiveis.length} ${visiveis.length===1?"conversa":"conversas"}`:""}>
         {/* O "limpar" só existe com a gaveta aberta, longe do botão que se
@@ -15658,8 +15675,11 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
 
     <div style={{marginTop:10}}><EtapaIA lead={lead} acoes={acoes} isMobile={m}/></div>
 
-    {supervisor&&<div style={card}>
-      <div style={tituloCard}>Direcionar para um corretor</div>
+    {/* No autônomo o dono é o único corretor: não há para quem direcionar.
+        Sobra só o responsável, quando ele tem um atendente na conta. */}
+    {supervisor&&!(DONO_DA_CONTA&&(opcoesDono||[]).length<2)&&<div style={card}>
+      <div style={tituloCard}>{DONO_DA_CONTA?"Responsável":contaAutonoma()?"Passar para o corretor":"Direcionar para um corretor"}</div>
+      {!DONO_DA_CONTA&&<React.Fragment>
       <div style={subCard}>{catrNome&&<div>Catraca: {catrNome}</div>}
         {proximoDaVez?<div>Próxima da vez: {first(proximoDaVez.name)}</div>:!corretoresDisponiveis.length&&<div>Ninguém disponível agora. Marque alguém na catraca.</div>}</div>
       <Recomendacao leadId={lead.id} acoes={acoes} onDirecionar={(id)=>acoes.repassar(lead.id,id)}/>
@@ -15667,14 +15687,14 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
         <button onClick={()=>acoes.repassar(lead.id)} style={botaoVerde}>{proximoDaVez?`Passar para ${first(proximoDaVez.name)}`:"Passar para o corretor da vez"}</button>
         <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:8}}>
           {corretoresDisponiveis.map(c=><button key={c.id} onClick={()=>acoes.repassar(lead.id,c.id)} title={c.name} style={botaoClaro}>{first(c.name)}</button>)}
-        </div></React.Fragment>}
+        </div></React.Fragment>}</React.Fragment>}
       <select value={lead.assignedTo||""} disabled={movendo} onChange={e=>trocarDono(e.target.value)} aria-label="Responsável" style={{...sel,marginTop:9}}>
         {!lead.assignedTo&&<option value="">Na fila, sem responsável</option>}
         {lead.assignedTo&&!(opcoesDono||[]).some(o=>o.id===lead.assignedTo)&&<option value={lead.assignedTo}>{lead.assignedName||"—"}</option>}
         {(opcoesDono||[]).map(o=><option key={o.id} value={o.id}>Responsável: {o.name}</option>)}
       </select>
       {erroDono&&<div style={{color:C.hot,fontSize:10.5}}>{erroDono}</div>}
-      <CatracaDoLead lead={lead} acoes={acoes}/>
+      {!contaAutonoma()&&<CatracaDoLead lead={lead} acoes={acoes}/>}
     </div>}
     {!supervisor&&podeRepassarProprio&&<div style={card}><div style={tituloCard}>Direcionar para um corretor</div><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></div>}
 
@@ -16170,6 +16190,13 @@ const MOTIVO_ROBO={
   robo_encerrado:"A IA já saiu desta conversa.",
   lead_nao_encontrado:"Lead não encontrado.",
 };
+// No autônomo quem atende, confere e compra crédito é o próprio corretor.
+const MOTIVO_ROBO_AUTONOMO={
+  dentro_do_expediente:"Agora é o seu horário de atender: a IA fica quieta.",
+  ja_conferido:"Você já conferiu este atendimento: a IA saiu da conversa.",
+  sem_credito:"O crédito de IA acabou. Compre mais em Configurações → Autoatendimento.",
+};
+const motivoRobo=(m)=>(contaAutonoma()&&MOTIVO_ROBO_AUTONOMO[m])||MOTIVO_ROBO[m];
 /* O estado da IA de um lead, o mesmo para o cartão da ficha e o botão do topo
    da conversa (05/11/2026): desligar num lugar tem que aparecer no outro. Vale
    o que foi trocado aqui só enquanto o servidor não manda o lead de novo —
@@ -16212,7 +16239,7 @@ function RoboNoLead({lead,acoes,isMobile,compacto=false}){
       {e.responderia?"Ativo até você assumir"
         :e.motivo==="desligado"?"O atendimento automático está desligado na conta inteira (Configurações → Autoatendimento)."
         :!e.ligado?"Desligada neste lead."
-        :MOTIVO_ROBO[e.motivo]||"A IA não responderia agora."}</div>
+        :motivoRobo(e.motivo)||"A IA não responderia agora."}</div>
     {e.ultima_falha&&<div style={{background:C.hotSoft,color:C.hot,fontSize:11,borderRadius:8,padding:"6px 8px",marginTop:6,lineHeight:1.4}}>
       A última tentativa falhou ({fmtClock(e.ultima_falha.em)}): {e.ultima_falha.erro}</div>}
     {erro&&<div style={{color:C.hot,fontSize:11,marginTop:4}}>{erro}</div>}
@@ -16239,7 +16266,7 @@ function RoboNoLead({lead,acoes,isMobile,compacto=false}){
             conta desde 29/09/2026. */
         :<span>{e.motivo==="desligado"
           ?"O atendimento automático está desligado na conta inteira (Configurações → Autoatendimento)."
-          :MOTIVO_ROBO[e.motivo]||"A IA não responderia agora."}</span>}
+          :motivoRobo(e.motivo)||"A IA não responderia agora."}</span>}
     </div>
     {/* A IA tentou e falhou: a conversa ficou parada. Sem isto, a linha de
         cima diria "a IA responde" enquanto o cliente esperava sem resposta. */}
@@ -16814,6 +16841,8 @@ function BarraControleADM({lead,session,pessoas,acoes,isMobile,inline}){
     </div>
   </div>;
 
+  // No autônomo o lead já é do dono: "você assumiu" e "devolver" são coisa de equipe.
+  if(DONO_DA_CONTA&&meu) return null;
   // Uma linha neutra, como a do protótipo: "Em atendimento por X" e o botão ao lado.
   // Dentro da linha de botões (computador): sem caixa própria, como no protótipo.
   return <div style={inline?{display:"flex",alignItems:"center",gap:8,color:"#4a6250",fontSize:11,whiteSpace:"nowrap"}:{background:"#f8faf5",borderBottom:"1px solid #dce6d3",color:"#4a6250",fontSize:11,padding:"8px 12px",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",flexShrink:0}}>
@@ -17209,7 +17238,7 @@ function ComporADM({lead,session,acoes,isMobile,citando,setCitando,editando,setE
         onKeyDown={e=>{
           if(e.key==="Escape"&&editando){e.preventDefault();cancelarEdicao();return;}
           if(e.key==="Enter"&&!e.shiftKey&&!isMobile){e.preventDefault();editando?salvarEdicao():colados.length?enviarColados():enviar();}}}
-        rows={2} placeholder={colando?"Colando a imagem…":isMobile?"Escreva a mensagem…":"Responder como direção…  (Ctrl+V cola imagem)"}
+        rows={2} placeholder={colando?"Colando a imagem…":isMobile?"Escreva a mensagem…":contaAutonoma()?"Escreva a mensagem…  (Ctrl+V cola imagem)":"Responder como direção…  (Ctrl+V cola imagem)"}
         style={{flex:1,minWidth:0,fontSize:isMobile?16:13.5,borderRadius:10,border:"1px solid #dce5d4",padding:"10px 12px",outline:"none",resize:"none",color:C.ink,background:"#f5f8ef",fontFamily:FONT}}/>
       <BotaoAgendar ag={ag} desligado={!!editando||!!colados.length} isMobile={isMobile}/>
       <button onClick={()=>editando?salvarEdicao():colados.length?enviarColados():enviar()}
@@ -17224,7 +17253,7 @@ function ComporADM({lead,session,acoes,isMobile,citando,setCitando,editando,setE
         uma regra que o sistema deixou de ter. */}
     <div style={{color:C.faint,fontSize:10.5,marginTop:6,display:"flex",alignItems:"center",gap:5}}>
       <Icon n="msg" size={11} color={C.faint}/>
-      {lead.canal&&lead.canal.onde==="corretor"
+      {(lead.canal&&lead.canal.onde==="corretor")||DONO_DA_CONTA
         ?<React.Fragment>Mensagem <b style={{color:C.sub}}>&nbsp;sem assinatura</b>.</React.Fragment>
         :<React.Fragment>Assinada como <b style={{color:C.sub}}>&nbsp;{first(session.name)}</b>.</React.Fragment>}
       <BotaoSugestaoIA sg={sg}/>
@@ -17735,7 +17764,10 @@ function MinhaConta({session,acoes,isMobile,aoAtualizar,org,canais,reverCanais})
           acima das notificações porque é o que muda o dia dele. */}
       {podeGerir(session)&&!session.master&&!contaInterna()&&<CodigoDeAcesso acoes={acoes}/>}
       {/* Modo empreendimento: só o número da casa, sem WhatsApp pessoal. */}
-      {!contaEmpreendimento()&&<MeuWhatsapp acoes={acoes} session={session} isMobile={isMobile} canais={canais} aoMudar={reverCanais}/>}
+      {/* No autônomo o número DELE é o da conta, em Configurações → Conexão:
+          "Meu WhatsApp" seria um segundo número pessoal, coisa de equipe.
+          Quem já tinha um ligado continua vendo, para poder desligar. */}
+      {!contaEmpreendimento()&&!(contaAutonoma()&&!(canais&&canais.meu&&canais.meu.conectado))&&<MeuWhatsapp acoes={acoes} session={session} isMobile={isMobile} canais={canais} aoMudar={reverCanais}/>}
       <GoogleAgenda acoes={acoes} session={session} isMobile={isMobile}/>
       <Notificacoes acoes={acoes} isMobile={isMobile}/>
       </div>
@@ -17983,7 +18015,7 @@ function Notificacoes({acoes,isMobile}){
   if(estado.carregando) return <div style={caixa}>{titulo}{explica("Verificando…")}</div>;
   // Servidor sem as chaves configuradas: não adianta oferecer o botão.
   if(!estado.configurado) return <div style={caixa}>{titulo}
-    {explica("As notificações ainda não foram ligadas no servidor. Assim que a gestão configurar, o botão de ativar aparece aqui.")}</div>;
+    {explica("As notificações ainda não foram ligadas no servidor. Assim que o CETRO configurar, o botão de ativar aparece aqui.")}</div>;
   if(!suportado) return <div style={caixa}>{titulo}
     {explica("Este navegador não recebe notificações. Tente pelo Chrome (Android) ou pelo Safari com o site na tela de início (iPhone).")}</div>;
   // O caso que mais confunde: iPhone com o site aberto no Safari.
@@ -20174,7 +20206,7 @@ function ScoreEquipe({acoes,isMobile,periodo,tick,aoAbrirDetalhe,soIds,gestor}){
   return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:SOMBRA,padding:isMobile?13:16,marginBottom:16}}>
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4,flexWrap:"wrap"}}>
       <Icon n="award" size={16} color={C.greenMid}/>
-      <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>Score de performance e equipe</span>
+      <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>{contaAutonoma()?"Score de performance":"Score de performance e equipe"}</span>
       {d&&<button onClick={()=>setEscolher(x=>!x)} style={{border:`1px solid ${C.line}`,background:C.surface,color:C.sub,borderRadius:10,padding:"5px 10px",fontSize:12,fontWeight:600,cursor:"pointer"}}>Colunas ({visiveis.length})</button>}
       {d&&gestor&&<button onClick={()=>setConfig(true)} style={{border:`1px solid ${C.line}`,background:C.surface,color:C.sub,borderRadius:10,padding:"5px 10px",fontSize:12,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:5}}><Icon n="gear" size={13}/>Pontuação</button>}
     </div>
@@ -22798,17 +22830,17 @@ function Equipe({acoes,session,org,isMobile,versao}){
   </div>;
 
   const comEstrutura=!!(org&&org.tipo!=="autonomo");
-  const abas=[["pessoas","Pessoas"+(aguardando.length?` (${aguardando.length})`:"")],...(comEstrutura?[["estrutura","Estrutura"],["permissoes","Permissões"]].filter(([k])=>veParte("equipe."+k)):[]),["disp","Disponibilidade"]];
+  const abas=[["pessoas","Pessoas"+(aguardando.length?` (${aguardando.length})`:"")],...(comEstrutura?[["estrutura","Estrutura"],["permissoes","Permissões"]].filter(([k])=>veParte("equipe."+k)):[]),...(comEstrutura?[["disp","Disponibilidade"]]:[])];
   return <div style={{height:"100%",overflowY:"auto",padding:isMobile?14:"28px 32px"}}>
     <div style={{maxWidth:1200,margin:"0 auto"}}>
       <CabecalhoTela isMobile={isMobile} acoes={<React.Fragment>
-        <button onClick={copiar} style={BOTAO_SECUNDARIO}><Icon n="link" size={13}/>{copiado?"Link copiado!":"Convidar usuário"}</button>
+        <button onClick={copiar} style={BOTAO_SECUNDARIO}><Icon n="link" size={13}/>{copiado?"Link copiado!":comEstrutura?"Convidar usuário":"Convidar atendente"}</button>
         {comEstrutura&&mexeEstrutura&&<button onClick={()=>{setAba("estrutura");setPedirNivel(n=>n+1);}} style={BOTAO_PRIMARIO}>+ Criar nível / equipe</button>}
       </React.Fragment>}/>
       {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:14,clear:isMobile?undefined:"left"}}>{erro}</div>}
 
       <div style={{background:C.card,border:"1px solid #e0e7db",borderRadius:16,boxShadow:SOMBRA,padding:18,marginBottom:16}}>
-        <div style={{color:C.ink,fontSize:14,fontWeight:700,marginBottom:4,fontFamily:DISPLAY}}>Link de cadastro da equipe</div>
+        <div style={{color:C.ink,fontSize:14,fontWeight:700,marginBottom:4,fontFamily:DISPLAY}}>{comEstrutura?"Link de cadastro da equipe":"Link de cadastro do seu atendente"}</div>
         <div style={{display:"flex",gap:8,flexDirection:isMobile?"column":"row"}}>
           <div style={{flex:1,minWidth:0,background:"#f3f8f1",border:"1px solid #dce4db",borderRadius:10,padding:"10px 12px",fontSize:12,color:C.greenMid,wordBreak:"break-all",fontFamily:"ui-monospace,monospace"}}>{CADASTRO_URL}</div>
           <button onClick={copiar} style={{...BOTAO_PRIMARIO,justifyContent:"center",flexShrink:0}}>{copiado?"Copiado!":"Copiar convite"}</button>
@@ -22822,7 +22854,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
           aoMudar={async()=>{setUsers(await acoes.equipe());}}/>
       </div>}
 
-      <AbasLinha abas={abas} ativa={aba} aoMudar={setAba}/>
+      {abas.length>1&&<AbasLinha abas={abas} ativa={aba} aoMudar={setAba}/>}
 
       {aba==="estrutura"&&comEstrutura&&veParte("equipe.estrutura")&&<EstruturaDaEquipe isMobile={isMobile} ehGestor={mexeEstrutura} gerente={!ehDiretoria(session)} parte="niveis" pedirNovo={pedirNivel}/>}
       {aba==="permissoes"&&comEstrutura&&veParte("equipe.permissoes")&&<PermissoesDaEquipe isMobile={isMobile} ehGestor={mexePermissoes}/>}
@@ -22841,7 +22873,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
         <div style={{display:"flex",flexDirection:"column",gap:10}}>{aguardando.map(u=>cartao(u,true))}</div>
       </div>}
 
-      <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:10}}>Equipe ({resto.length})</div>
+      <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:10}}>{org&&org.tipo==="autonomo"?"Pessoas na conta":"Equipe"} ({resto.length})</div>
       {resto.length===0&&<div style={{color:C.faint,fontSize:13,textAlign:"center",padding:24}}>Ninguém cadastrado ainda.</div>}
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(auto-fill,minmax(340px,1fr))",gap:12,alignItems:"start"}}>
         {resto.map(u=>cartao(u,false,true))}
@@ -23086,7 +23118,7 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
     ["Funis e etapas","columns","Etapas, prazos e regras de cada funil.",()=>irParaAba("funis")],
     ["Mensagens automáticas","msg","Textos prontos da conversa.",()=>irParaAba("mensagens")],
     ...(contaInterna()?[]:[["Autoatendimento","spark","A IA que atende o cliente.",()=>irParaAba("robo")]]),
-    ["Conexão","link","O WhatsApp da imobiliária e dos corretores.",()=>irParaAba("conexao")],
+    ["Conexão","link",autonomo?"O seu WhatsApp.":"O WhatsApp da imobiliária e dos corretores.",()=>irParaAba("conexao")],
   ];
   return <div>
     {(erro||ok)&&<div style={{background:erro?C.hotSoft:C.greenSoft,color:erro?C.hot:C.greenDeep,fontSize:12.5,borderRadius:10,padding:"9px 12px",marginBottom:12}}>{erro||ok}</div>}
@@ -23362,7 +23394,7 @@ function AnunciosDoMeta({acoes,isMobile}){
     {!d&&!erro&&<div style={{color:C.faint,fontSize:13,padding:20,textAlign:"center"}}>Carregando…</div>}
     {d&&<React.Fragment>
       {escolha&&<div style={{...cartao,border:`2px solid ${AZUL_FACEBOOK}`}}>
-        <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700,marginBottom:4}}>Escolha a página da sua imobiliária</div>
+        <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700,marginBottom:4}}>Escolha a sua página</div>
         {escolha.paginas.length===0&&<div style={{color:C.sub,fontSize:12.5,lineHeight:1.55,background:C.amberSoft,borderRadius:10,padding:"10px 12px"}}>
           Nenhuma página apareceu. Entre com quem administra a página e deixe ela marcada na janela do Facebook.
         </div>}
@@ -23401,7 +23433,7 @@ function AnunciosDoMeta({acoes,isMobile}){
         {d.paginas.length===0?<React.Fragment>
           <ol style={{margin:"0 0 14px",paddingLeft:20,color:C.sub,fontSize:13,lineHeight:1.75}}>
             <li>Clique em <b>Continuar com o Facebook</b>.</li>
-            <li>Entre com o Facebook de quem <b>administra a página</b> da imobiliária.</li>
+            <li>Entre com o Facebook de quem <b>administra a página</b>.</li>
             <li>Na janela do Facebook, deixe a página marcada e clique em <b>Continuar</b> até o fim.</li>
             <li>De volta aqui, escolha a página. Pronto.</li>
           </ol>
@@ -24073,6 +24105,8 @@ const SUGESTOES_ENSINO=[
   "Pergunte primeiro se a pessoa quer comprar ou alugar.",
   "Para compra, pergunte (uma coisa por vez): renda da família, quanto tem de entrada, se tem restrição no CPF e em quanto tempo pretende comprar.",
 ];
+// No autônomo quem encontra o imóvel é o próprio corretor, não "a equipe".
+const sugestoesEnsino=()=>contaAutonoma()?SUGESTOES_ENSINO.map(t=>t.replace("a equipe encontra","o corretor encontra")):SUGESTOES_ENSINO;
 const DIAS_SEMANA=[[1,"seg"],[2,"ter"],[3,"qua"],[4,"qui"],[5,"sex"],[6,"sáb"],[0,"dom"]];
 function RoboConfig({acoes,session,isMobile}){
   const [cfg,setCfg]=useState(null);
@@ -24274,7 +24308,7 @@ function RoboConfig({acoes,session,isMobile}){
           Só aparece a que ainda não está escrita; o gestor escolhe as que valem. */}
       {ensino&&(()=>{
         const tem=new Set(ensino.map(e=>e.texto.trim()));
-        const faltam=SUGESTOES_ENSINO.filter(t=>!tem.has(t));
+        const faltam=sugestoesEnsino().filter(t=>!tem.has(t));
         if(!faltam.length) return null;
         return <div style={{marginBottom:10}}>
           <div style={{color:C.faint,fontSize:10.5,fontWeight:600,marginBottom:5}}>Sugestões</div>
@@ -24452,7 +24486,7 @@ function AcoesDaIA({cfg,aoSalvar,acoes,isMobile,cartao}){
         <span>Ao se despedir, salvar o resumo como observação do lead</span></label>
       <div style={sub}>Quando o cliente quer seguir, mover para</div>
       <select value={f.etapa_final} onChange={e=>mexe({etapa_final:e.target.value})} style={{fontSize:isMobile?16:12.5,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"9px 11px",color:C.ink,width:"100%",maxWidth:420}}>
-        <option value="">Não mover (a equipe move)</option>
+        <option value="">{contaAutonoma()?"Não mover (você move)":"Não mover (a equipe move)"}</option>
         {[...new Set(todasEtapas.map(e=>e.funil))].map(fn=><optgroup key={fn} label={fn}>{todasEtapas.filter(e=>e.funil===fn).map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>)}
       </select>
       <div style={{display:"flex",gap:8,alignItems:"center",marginTop:12,flexWrap:"wrap"}}>
@@ -25175,7 +25209,7 @@ function PainelGestao({acoes,session,isMobile,abrirConversa,irPara,org}){
               sub={f.pipeline_id
                 ?`${num(a.etapa_inicial.recebidos?Math.round(a.etapa_inicial.chegaram/a.etapa_inicial.recebidos*1000)/10:null,"%")} dos recebidos · o mesmo do funil abaixo`
                 :`dos ${a.etapa_inicial.recebidos} recebidos no funil ${a.etapa_inicial.funil}`}/>:null,
-            atendidos:<Metric key="atendidos" rot="Contatados" v={a.atendidos??"—"} sub={a.atendidos==null?null:`${num(a.taxa_atendimento,"%")} dos recebidos · ${comPessoa?"receberam mensagem de quem recebeu o lead":"receberam mensagem da equipe ou da IA"}`}/>,
+            atendidos:<Metric key="atendidos" rot="Contatados" v={a.atendidos??"—"} sub={a.atendidos==null?null:`${num(a.taxa_atendimento,"%")} dos recebidos · ${comPessoa?"receberam mensagem de quem recebeu o lead":contaAutonoma()?"receberam mensagem sua ou da IA":"receberam mensagem da equipe ou da IA"}`}/>,
             resposta:<Metric key="resposta" rot="Tempo da 1ª resposta" v={tempo(a.primeira_resposta_mediana_min)} sub="mediana"/>,
             responderam:<Metric key="responderam" rot="Responderam" v={num(a.taxa_resposta_cliente,"%")}
               sub={a.clientes_contatados?`${a.clientes_responderam} dos ${a.clientes_contatados} contatados escreveram de volta`:"ninguém contatado ainda"}/>,
@@ -26618,9 +26652,9 @@ function ConexaoConfig({acoes,session,isMobile}){
       </div>
 
       {confirmando&&<div style={{background:C.hotSoft,border:`1px solid ${C.hot}44`,borderRadius:11,padding:12,marginTop:12}}>
-        <div style={{color:C.hot,fontSize:12.5,fontWeight:700,marginBottom:3}}>Desconectar o WhatsApp da imobiliária?</div>
+        <div style={{color:C.hot,fontSize:12.5,fontWeight:700,marginBottom:3}}>Desconectar o {whatsCasa()}?</div>
         <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
-          <b>A equipe inteira</b> para de enviar e receber até o número ser conectado de novo. As conversas ficam guardadas. Escreva <b>DESCONECTAR</b> para confirmar.
+          <b>{contaAutonoma()?"Você":"A equipe inteira"}</b> para de enviar e receber até o número ser conectado de novo. As conversas ficam guardadas. Escreva <b>DESCONECTAR</b> para confirmar.
         </div>
         <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
           <input value={palavra} onChange={e=>setPalavra(e.target.value.toUpperCase())} placeholder="DESCONECTAR"
@@ -26725,7 +26759,7 @@ function ConexaoConfig({acoes,session,isMobile}){
       {avisoCred&&ligando===p.id&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,lineHeight:1.5,borderRadius:10,padding:"9px 11px",marginTop:11}}>{avisoCred}</div>}
 
       {ligando==="uazapi"&&p.id==="uazapi"&&<div style={{background:C.surface,border:`1px solid ${C.line}`,borderRadius:11,padding:12,marginTop:11}}>
-        <div style={{color:C.greenDeep,fontSize:12.5,fontWeight:700,marginBottom:3}}>Conectar a instância da sua imobiliária</div>
+        <div style={{color:C.greenDeep,fontSize:12.5,fontWeight:700,marginBottom:3}}>Conectar a instância {contaAutonoma()?"do seu WhatsApp":"da sua imobiliária"}</div>
         <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:10}}>
           Os dois campos estão no painel da Uazapi, na <b>sua</b> instância — o tutorial acima mostra onde.
           Use o <b>token da instância</b>, nunca o de administrador. Cada imobiliária precisa da própria instância:
@@ -26768,7 +26802,7 @@ function ConexaoConfig({acoes,session,isMobile}){
     {/* OS NÚMEROS DOS CORRETORES. Fica na mesma tela da conexão da casa porque
         é a mesma pergunta — "por quais números esta imobiliária fala" —, e
         porque é aqui que o gestor já vem quando o assunto é WhatsApp. */}
-    {!contaEmpreendimento()&&<NumerosDaEquipe acoes={acoes} isMobile={isMobile}/>/* empreendimento: só o número da casa */}
+    {!contaEmpreendimento()&&!contaAutonoma()&&<NumerosDaEquipe acoes={acoes} isMobile={isMobile}/>/* empreendimento e autônomo: só o número da casa */}
   </React.Fragment>;
 }
 
@@ -26906,11 +26940,11 @@ function NumerosDaEquipe({acoes,isMobile}){
 /* O passo a passo escrito para quem nunca ouviu falar de API. */
 function TutorialUazapi({webhook,site,copiar,copiado,isMobile}){
   const passos=[
-    ["Crie a conta na Uazapi",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e cadastre-se. É um serviço pago por instância (cada número conectado é uma instância), contratado pela imobiliária direto com eles — o CETRO não revende nem cobra por isso.</React.Fragment>],
-    ["Crie uma instância",<React.Fragment>No painel da Uazapi, crie uma instância para o número da imobiliária. Use um <b>número dedicado</b>, nunca o WhatsApp pessoal de alguém.</React.Fragment>],
-    ["Conecte o WhatsApp",<React.Fragment>A Uazapi mostra um <b>QR Code</b>. No celular do número da imobiliária, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> e leia o código, igual ao WhatsApp Web.</React.Fragment>],
+    ["Crie a conta na Uazapi",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e cadastre-se. É um serviço pago por instância (cada número conectado é uma instância), contratado {contaAutonoma()?"por você":"pela imobiliária"} direto com eles — o CETRO não revende nem cobra por isso.</React.Fragment>],
+    ["Crie uma instância",<React.Fragment>No painel da Uazapi, crie uma instância para {contaAutonoma()?"o seu número":"o número da imobiliária"}. Use um <b>número dedicado</b>, nunca o WhatsApp pessoal de alguém.</React.Fragment>],
+    ["Conecte o WhatsApp",<React.Fragment>A Uazapi mostra um <b>QR Code</b>. No celular {contaAutonoma()?"do seu número":"do número da imobiliária"}, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> e leia o código, igual ao WhatsApp Web.</React.Fragment>],
     ["Copie o endereço e o token",<React.Fragment>No painel, copie o <b>host</b> (algo como suaempresa.uazapi.com) e o <b>token da instância</b> — não o token de administrador. São essas duas informações que o CETRO precisa.</React.Fragment>],
-    ["Cole o host e o token aqui no CETRO",<React.Fragment>No botão <b>Conectar</b> desta tela. <b>Nunca mande o token em grupo</b> — ele dá acesso ao WhatsApp da imobiliária.</React.Fragment>],
+    ["Cole o host e o token aqui no CETRO",<React.Fragment>No botão <b>Conectar</b> desta tela. <b>Nunca mande o token em grupo</b> — ele dá acesso ao {whatsCasa()}.</React.Fragment>],
     ["O recebimento liga sozinho",<React.Fragment>Ao salvar, o CETRO configura o <b>webhook</b> da instância — é por ele que a resposta do cliente chega. Se o quadro "Recebimento das mensagens" avisar que não conseguiu, cole o endereço abaixo no campo <b>Webhook</b> da instância, no painel da Uazapi.</React.Fragment>],
   ];
   return <div style={{background:C.surface,borderRadius:12,padding:isMobile?12:14,marginTop:11}}>
@@ -26942,9 +26976,9 @@ function TutorialUazapi({webhook,site,copiar,copiado,isMobile}){
    empresa) e por isso não cabe reaproveitar o texto, só a moldura visual. */
 function TutorialMeta({webhook,site,copiar,copiado,isMobile}){
   const passos=[
-    ["Crie (ou use) um Gerenciador de Negócios",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e crie um Gerenciador de Negócios da sua imobiliária. A Meta pode pedir a <b>verificação da empresa</b> (CNPJ e documentos) — isso pode levar alguns dias, então vale começar antes de precisar.</React.Fragment>],
+    ["Crie (ou use) um Gerenciador de Negócios",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e crie um Gerenciador de Negócios {contaAutonoma()?"do seu negócio":"da sua imobiliária"}. A Meta pode pedir a <b>verificação da empresa</b> (CNPJ e documentos) — isso pode levar alguns dias, então vale começar antes de precisar.</React.Fragment>],
     ["Crie um aplicativo e adicione o WhatsApp",<React.Fragment>Dentro do Gerenciador, crie um <b>App</b> do tipo Empresa e adicione o produto <b>WhatsApp</b>. É lá que aparecem o <b>App Secret</b> e, depois de registrar o número, o <b>Phone Number ID</b> e o <b>WABA ID</b>.</React.Fragment>],
-    ["Registre o número da imobiliária",<React.Fragment>No produto WhatsApp, registre o número que vai atender. Ele precisa estar <b>livre</b> — não pode já estar em uso no WhatsApp comum ou no Business App, e a Meta explica na tela como liberar um número que já usa.</React.Fragment>],
+    [contaAutonoma()?"Registre o seu número":"Registre o número da imobiliária",<React.Fragment>No produto WhatsApp, registre o número que vai atender. Ele precisa estar <b>livre</b> — não pode já estar em uso no WhatsApp comum ou no Business App, e a Meta explica na tela como liberar um número que já usa.</React.Fragment>],
     ["Gere um token de acesso PERMANENTE",<React.Fragment>O token que a tela mostra de início dura só 24h e cai sozinho. Crie um <b>usuário do sistema</b> (System User) no Gerenciador de Negócios e gere para ele um token <b>permanente</b>, com a permissão <b>whatsapp_business_messaging</b>.</React.Fragment>],
     ["Cole o webhook e o Verify Token",<React.Fragment>Na configuração do WhatsApp do aplicativo, procure <b>Webhook</b> e cole os dois campos abaixo. Marque a inscrição no campo <b>messages</b> — sem isso a Meta não avisa o CRM quando o cliente responde.</React.Fragment>],
     ["Cole os quatro dados aqui no CETRO",<React.Fragment>Phone Number ID, WABA ID, o token permanente e o App Secret — os quatro ficam no painel do aplicativo, na configuração do WhatsApp.</React.Fragment>],
@@ -27567,6 +27601,8 @@ function IndicadoresSdr({acoes,periodo,tick,isMobile,abrirConversa}){
   /* Sem atendente e sem a IA atendendo no período, o quadro não tem o que
      medir. Antes ele sumia calado, e quem procurava achava que a função não
      existia (07/11/2026, VJ). Agora diz por quê, numa linha. */
+  // No autônomo sem atendente e sem IA no período, não há pré-atendimento a medir.
+  if((!d.por_pessoa||!d.por_pessoa.length)&&contaAutonoma()) return null;
   if(!d.por_pessoa||!d.por_pessoa.length) return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:16,boxShadow:SOMBRA,padding:isMobile?"12px 14px":"12px 18px",marginBottom:16,color:C.faint,fontSize:12,lineHeight:1.5}}>
     <span style={{color:C.ink,fontWeight:700}}>Indicadores do SDR:</span> {d.tem_atendente
       ?"nada no período escolhido."
@@ -28425,7 +28461,7 @@ function membrosDoNivel(est,id){
   return est.niveis.filter(n=>ids.has(n.id)).flatMap(n=>n.membros);
 }
 
-function SeletorDePessoas({valor,mudar,pessoas,comFila=true,estilo,isMobile,rotuloTodos="Toda a equipe"}){
+function SeletorDePessoas({valor,mudar,pessoas,comFila=true,estilo,isMobile,rotuloTodos=todaEquipe()}){
   const est=usarEstrutura();
   const [aberto,setAberto]=useState(false);
   const ref=useRef(null);
@@ -28594,7 +28630,7 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
       <div style={{padding:"14px 16px",borderBottom:`1px solid ${C.line}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{flex:1}}>
           <div style={{color:C.ink,fontSize:15,fontWeight:700}}>Metas de {mesLegivel(mes)}</div>
-          <div style={{color:C.faint,fontSize:11.5}}>{d&&!d.operacao?"Sua gerência e os corretores dela.":"A da operação vale para a imobiliária inteira. Cada corretor tem a própria."}</div>
+          <div style={{color:C.faint,fontSize:11.5}}>{d&&!d.operacao?"Sua gerência e os corretores dela.":contaAutonoma()?"As suas metas do mês.":"A da operação vale para a imobiliária inteira. Cada corretor tem a própria."}</div>
         </div>
         <button onClick={aoFechar} style={{border:"none",background:"transparent",color:C.faint,fontSize:22,cursor:"pointer",lineHeight:1}}>×</button>
       </div>

@@ -317,6 +317,21 @@ r = await chamar(tNaConta, "/config/ia");
 console.log(`   o master, dentro da mesma conta: ${r.status}`);
 assert.equal(r.status, 200, "o master continua vendo — é ele quem paga a conta da IA");
 
+console.log("21c. A comunicação é de corretor autônomo, não de imobiliária (11/12/2026)");
+/* A mensagem pronta do primeiro contato não fala em "time da imobiliária", e
+   o texto fixo que a IA usa com o cliente troca equipe/imobiliária pelo
+   corretor — sem tocar no que a conta escreveu. */
+r = await chamar(tBruno, "/config/mensagens");
+const prontas = (await r.json()).mensagens || [];
+assert.equal(r.status, 200);
+assert.ok(prontas.length, "a conta ganhou as mensagens prontas");
+assert.ok(!prontas.some(m => /imobili/i.test(m.corpo || "")), "nenhuma mensagem pronta fala em imobiliária");
+const { paraCorretor } = await import("../src/services/ia.js");
+const fixo = paraCorretor("anotar para a\nequipe, seguindo as ORIENTAÇÕES DA EQUIPE DESTA IMOBILIÁRIA. Diga que a equipe confirma. OS PRODUTOS DA IMOBILIÁRIA, descritos pela equipe.");
+assert.ok(!/equipe|imobili/i.test(fixo), "sobrou equipe/imobiliária: " + fixo);
+assert.match(fixo, /o corretor confirma/);
+console.log("   mensagens prontas e texto da IA falam como o corretor");
+
 console.log("22. E entra mesmo com a conta TRAVADA — é ele quem libera");
 /* A trava é o "não pagou, CRM travado". Se ela valesse para o master também,
    o único jeito de olhar uma conta travada seria destravá-la antes — ou seja,

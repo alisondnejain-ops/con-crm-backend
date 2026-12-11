@@ -4,6 +4,7 @@ import db from "./db.js";
 import { garantirPipelinePadrao } from "./services/pipelines.js";
 import { migrarCanais } from "./services/canais.js";
 import { hashToken, paraGravar } from "./services/segredo-whatsapp.js";
+import { PRIMEIRO_CONTATO_AUTONOMO, PRIMEIRO_CONTATO_IMOBILIARIA } from "./routes/config.routes.js";
 
 // Roda a cada start do servidor. Garante que a organização existe e que o código
 // da imobiliária é o do .env — assim, ao hospedar, o link de cadastro já funciona
@@ -17,6 +18,14 @@ export function bootstrap() {
       AND id IN (SELECT dono_user_id FROM orgs WHERE dono_user_id IS NOT NULL AND org_id = orgs.id)`).run().changes;
     if (n) console.log(`[bootstrap] ${n} titular(es) de conta liberado(s) da fila de aprovação`);
   } catch (e) { console.warn("[bootstrap] titulares em aprovação:", e.message); }
+
+  /* Corretor autônomo (11/12/2026): a mensagem pronta "Aqui é o time da
+     imobiliária" vira a do corretor. Só troca o texto que ninguém editou. */
+  try {
+    const n = db.prepare(`UPDATE mensagens_rapidas SET corpo = ? WHERE corpo = ?
+      AND org_id IN (SELECT id FROM orgs WHERE tipo = 'autonomo')`).run(PRIMEIRO_CONTATO_AUTONOMO, PRIMEIRO_CONTATO_IMOBILIARIA).changes;
+    if (n) console.log(`[bootstrap] ${n} mensagem(ns) pronta(s) de corretor autônomo ajustada(s)`);
+  } catch (e) { console.warn("[bootstrap] mensagens do autônomo:", e.message); }
 
   const code = String(process.env.ADM_CODE || "CONECTA-JAZ-2026").trim().toUpperCase();
   const name = process.env.ORG_NAME || "Conecta Imóveis";
