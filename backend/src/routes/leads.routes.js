@@ -21,7 +21,8 @@ import { sendText } from "../services/uazapi.js";
 import { numero as numeroBR } from "./produtos.routes.js";
 import { advanceStage } from "./messages.routes.js";
 import { cutucar, limparCutucada } from "../services/alerta.js";
-import { moverLead, transferenciasDoLead, aoFalarComOCliente } from "../services/movimento.js";
+import { moverLead, transferenciasDoLead, aoFalarComOCliente, resolverDestino } from "../services/movimento.js";
+import { precisaAprovacao, pedir as pedirEtapa, pedidoDoLead } from "../services/etapa-aprovacao.js";
 import { linhaDoTempo } from "../services/linha-do-tempo.js";
 import { tagsDoLead, tagsDeLeads, marcarTag, desmarcarTag } from "../services/tags.js";
 import { dispararGatilho } from "../services/automacoes.js";
@@ -1863,6 +1864,12 @@ r.patch("/:id/campos", (req, res) => {
 // palavra na conversa apenas recomenda (ver `sugerirEtapa`), e quem grava a
 // etapa é sempre uma pessoa — aqui, na confirmação da recomendação, ou no
 // registro da venda.
+r.get("/:id/etapa-pedido", (req, res) => {
+  const lead = db.prepare("SELECT * FROM leads WHERE id = ?").get(req.params.id);
+  if (!lead || !podeVer(req.user, lead)) return res.status(404).json({ error: "Lead não encontrado" });
+  res.json({ pedido: pedidoDoLead(lead.id) });
+});
+
 r.patch("/:id/stage", (req, res) => {
   const { stage, stage_id } = req.body || {};
   const lead = db.prepare("SELECT * FROM leads WHERE id = ?").get(req.params.id);
@@ -1880,6 +1887,10 @@ r.patch("/:id/stage", (req, res) => {
      Quem responde agora é o moverLead: ele resolve o destino no funil do lead,
      confere os campos que a etapa exige e roda a automação. Etapa que não
      existe volta como erro de destino. */
+  /* Avanço sem conversa pede aprovação da gestão (14/12/2026), quando a conta liga. */
+  const destinoPedido = resolverDestino(lead.org_id, lead, { para: stage || null, paraEtapaId: stage_id || null });
+  if (precisaAprovacao(req.user, lead, destinoPedido)) return res.status(202).json(pedirEtapa(req.user, lead, destinoPedido));
+
   const r1 = moverLead({ leadId: lead.id, para: stage || null, paraEtapaId: stage_id || null,
     motivo, userId: req.user.id });
 
@@ -1946,6 +1957,8 @@ r.post("/:id/sugestao-etapa", (req, res) => {
      "Venda" sem `sale_value`, a mesma venda-fantasma do arrasto no Kanban,
      só que por um caminho diferente. `moverLead` já sabe recusar isso — é a
      mesma trava, chamada do lugar certo desta vez. */
+  const destinoPedido = resolverDestino(lead.org_id, lead, { para, paraEtapaId: null });
+  if (precisaAprovacao(req.user, lead, destinoPedido)) { limpar(); return res.status(202).json(pedirEtapa(req.user, lead, destinoPedido)); }
   const r1 = moverLead({ leadId: lead.id, para, motivo: "mao", userId: req.user.id });
   if (r1.bloqueado) { limpar(); return res.status(422).json(r1); }
   limpar();

@@ -1991,6 +1991,9 @@ function ConCRM(){
         return {erro:e.message};
       }
     },
+    decidirPedidoEtapa:async(id,acao)=>{
+      const r=await api(`/etapa-pedidos/${id}/${acao}`,{method:"POST"});
+      await recarregar(); if(selRef.current) await abrir(selRef.current,true); return r; },
     renomearLead:salvaNoCampo((leadId,nome)=>api(`/leads/${leadId}/nome`,{method:"PATCH",body:{nome}})),
     // E-mail e imóvel de interesse (25/11/2026): o erro volta ao campo aberto.
     salvarEmail:async(leadId,email)=>{
@@ -12146,6 +12149,7 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
         </div>
       </div>}
     </div>
+    <div style={{paddingTop:8,flexShrink:0}}><PedidosDeEtapa acoes={acoes} openLead={openLead} session={session} isMobile={isMobile}/></div>
 
     <div onPointerMove={aoMover} onPointerUp={aoSoltar} onPointerCancel={aoSoltar}
     style={{flex:1,minHeight:0,overflowX:"auto",overflowY:"hidden",padding:isMobile?12:"12px 20px 14px",
@@ -12379,6 +12383,7 @@ function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,s
         {!etapaAtual&&<option value="">{l.status||"—"}</option>}
         {etapas.map(e=><option key={e.id||e.name} value={e.id||e.name}>{e.name}</option>)}
       </select>
+      <PedidoDeEtapa lead={l} acoes={acoes} session={session}/>
     </div>
 
     {!lead_semImovel()&&!l.venda&&<React.Fragment>
@@ -15641,6 +15646,55 @@ function SecaoFicha({titulo,aberta=false,children,semMolde}){
     {on&&<div style={{marginTop:7}}>{children}</div>}
   </div>;
 }
+/* PEDIDO DE MUDANÇA DE ETAPA (14/12/2026): com a opção ligada na conta, o
+   corretor que avança o lead sem ter falado com o cliente gera um pedido. O
+   corretor vê que está esperando; a gestão aprova ou recusa ali mesmo. */
+function PedidoDeEtapa({lead,acoes,session}){
+  const [p,setP]=useState(null); const [erro,setErro]=useState(""); const [indo,setIndo]=useState(false);
+  const supervisor=podeSupervisionar(session);
+  useEffect(()=>{ let vivo=true; setP(null); setErro("");
+    const ler=()=>api(`/leads/${lead.id}/etapa-pedido`).then(r=>vivo&&setP(r.pedido||null)).catch(()=>{});
+    ler(); const t=setInterval(ler,15000); return ()=>{vivo=false;clearInterval(t);}; },[lead.id,lead.status]);
+  if(!p) return null;
+  async function decidir(acao){ setIndo(true); setErro("");
+    try{ await acoes.decidirPedidoEtapa(p.id,acao); setP(null); }catch(e){ setErro(e.message); } finally{ setIndo(false); } }
+  const bt={fontSize:12,fontWeight:600,padding:"6px 11px",borderRadius:9,cursor:indo?"default":"pointer",fontFamily:FONT};
+  return <div style={{background:"#fff6e0",border:"1px solid #f0dca8",borderRadius:10,padding:"8px 10px",marginBottom:8,fontSize:12,color:"#7a5b12",lineHeight:1.45}}>
+    {supervisor
+      ?<React.Fragment><b>{first(p.pedido_por_nome||"")}</b> pediu para mover para <b>{p.para}</b> sem ter falado com o cliente.
+        <div style={{display:"flex",gap:6,marginTop:6}}>
+          <button disabled={indo} onClick={()=>decidir("aprovar")} style={{...bt,border:"none",background:C.greenDeep,color:"#fff"}}>Aprovar</button>
+          <button disabled={indo} onClick={()=>decidir("recusar")} style={{...bt,border:`1px solid ${C.line}`,background:C.card,color:C.sub}}>Recusar</button>
+        </div></React.Fragment>
+      :<React.Fragment>Aguardando o gestor aprovar a mudança para <b>{p.para}</b>.</React.Fragment>}
+    {erro&&<div style={{color:C.hot,marginTop:4}}>{erro}</div>}
+  </div>;
+}
+
+/* A fila de pedidos no alto do Funil, para a gestão (14/12/2026). */
+function PedidosDeEtapa({acoes,openLead,session,isMobile}){
+  const [lista,setLista]=useState([]); const [aberto,setAberto]=useState(false); const [erro,setErro]=useState("");
+  const supervisor=podeSupervisionar(session);
+  const ler=()=>api("/etapa-pedidos").then(r=>setLista(r.pedidos||[])).catch(()=>{});
+  useEffect(()=>{ if(!supervisor) return; ler(); const t=setInterval(ler,30000); return ()=>clearInterval(t); },[supervisor]);
+  if(!supervisor||!lista.length) return null;
+  async function decidir(id,acao){ setErro(""); try{ await acoes.decidirPedidoEtapa(id,acao); ler(); }catch(e){ setErro(e.message); ler(); } }
+  const bt={fontSize:11.5,fontWeight:600,padding:"5px 10px",borderRadius:9,cursor:"pointer",fontFamily:FONT};
+  return <div style={{margin:isMobile?"0 12px 8px":"0 20px 8px",background:"#fff6e0",border:"1px solid #f0dca8",borderRadius:11,padding:"8px 12px",fontSize:12.5,color:"#7a5b12"}}>
+    <button onClick={()=>setAberto(!aberto)} style={{border:"none",background:"none",padding:0,cursor:"pointer",color:"#7a5b12",fontSize:12.5,fontWeight:600,fontFamily:FONT}}>
+      {lista.length} {lista.length===1?"pedido de mudança de etapa esperando":"pedidos de mudança de etapa esperando"} · {aberto?"Fechar":"Ver"}</button>
+    {aberto&&<div style={{display:"flex",flexDirection:"column",gap:6,marginTop:8}}>
+      {lista.map(p=><div key={p.id} style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",background:C.card,borderRadius:9,padding:"7px 9px",color:C.ink}}>
+        <span style={{flex:"1 1 200px",minWidth:0}}><button onClick={()=>openLead&&openLead(p.lead_id)} style={{border:"none",background:"none",padding:0,cursor:"pointer",fontWeight:700,color:C.ink,fontFamily:FONT,fontSize:12.5}}>{p.lead_nome}</button>
+          <span style={{color:C.sub}}> · {first(p.pedido_por_nome||"")}: {p.de} → {p.para}</span></span>
+        <button onClick={()=>decidir(p.id,"aprovar")} style={{...bt,border:"none",background:C.greenDeep,color:"#fff"}}>Aprovar</button>
+        <button onClick={()=>decidir(p.id,"recusar")} style={{...bt,border:`1px solid ${C.line}`,background:C.card,color:C.sub}}>Recusar</button>
+      </div>)}
+      {erro&&<div style={{color:C.hot}}>{erro}</div>}
+    </div>}
+  </div>;
+}
+
 function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,minhaLinha,corretoresDisponiveis=[]}){
   const [completa,setCompleta]=useState(false);
   const [janela,setJanela]=useState(null); // "simulacao" | "venda" | "cadencia"
@@ -15720,6 +15774,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
       {etapas.map(x=><option key={x.id||x.name} value={x.id||x.name}>{x.name}</option>)}
     </select>
     <SugestaoDaConversa lead={lead} acoes={acoes} isMobile={m}/>
+    <PedidoDeEtapa lead={lead} acoes={acoes} session={session}/>
 
     <div style={{marginTop:10}}><EtapaIA lead={lead} acoes={acoes} isMobile={m}/></div>
 
@@ -23159,9 +23214,11 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
   const [fim,setFim]=useState(""); const [fimSalvo,setFimSalvo]=useState(null);
   const [pais,setPais]=useState(null);
   const [leitura,setLeitura]=useState(null);
+  const [aprov,setAprov]=useState(null);
   const [erro,setErro]=useState(""); const [ok,setOk]=useState("");
   useEffect(()=>{
     api("/distribution/leitura").then(setLeitura).catch(()=>{});
+    if(!autonomo) api("/etapa-pedidos").then(r=>setAprov({ligada:!!r.ligada})).catch(()=>{});
     if(!autonomo) acoes.prazoVencido().then(setPrazo).catch(e=>setErro(e.message));
     acoes.semResposta().then(x=>{setEspera(String(x.minutos));setEsperaSalva(x.minutos);}).catch(()=>{});
     acoes.expediente().then(x=>{setFim(x.fim||"");setFimSalvo(x.fim||"");}).catch(()=>{});
@@ -23231,6 +23288,13 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
           Tarefa marcada para o futuro segura o lead.
         </div>
       </div>}
+    </div>}
+
+    {!autonomo&&aprov&&<div style={cartao}>
+      <div style={titulo}>Avanço de etapa sem conversa</div>
+      <div style={sub}>Quando o corretor avançar o lead sem ter falado com o cliente, o gestor aprova antes.</div>
+      <button onClick={async()=>{setErro("");try{setAprov(await api("/etapa-pedidos/config",{method:"PATCH",body:{ligada:!aprov.ligada}}));aviso("Salvo.");}catch(e){setErro(e.message);}}}
+        style={botao(true)}>{aprov.ligada?"Ligado · desligar":"Desligado · ligar"}</button>
     </div>}
 
     <div style={cartao}>

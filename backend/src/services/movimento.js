@@ -42,7 +42,7 @@ import { QUEM_RECEBE } from "./rodizio.js";
 
    O nome existe porque é o que todo o código de hoje usa; o id é o caminho
    novo. Os dois chegam aqui e saem como a mesma etapa. */
-function resolverDestino(orgId, lead, { para, paraEtapaId }) {
+export function resolverDestino(orgId, lead, { para, paraEtapaId }) {
   if (paraEtapaId) return etapaPorId(orgId, paraEtapaId);
   const pipelineId = lead.pipeline_id || pipelinePadrao(orgId)?.id;
   return pipelineId ? etapaPorNome(orgId, pipelineId, para) : null;
