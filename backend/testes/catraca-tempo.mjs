@@ -172,5 +172,27 @@ await caso("8. 'Passa ao gerente': vai para o responsável do nível do corretor
   db.prepare("UPDATE users SET nivel_id = NULL WHERE id = ?").run(marina);
 });
 
+await caso("9. Conversa pelo celular, etapa na mão ou observação do dono seguram o lead; a IA não", async () => {
+  db.prepare("UPDATE users SET available = 1 WHERE id IN (?,?)").run(rafael, bruno);
+  const t = Date.now() + 4000;
+  const msg = (leadId, de, nome, quando) => db.prepare(`INSERT INTO messages (id,lead_id,direction,body,from_user_id,from_name,created_at)
+    VALUES (?,?,?,?,?,?,?)`).run("m_" + randomUUID(), leadId, "out", "Oi", de, nome, quando);
+  const pelaCelular = lead("Pelo celular", marina, t);
+  msg(pelaCelular, null, null, t + 60000);
+  const naMao = lead("Etapa na mão", marina, t);
+  db.prepare("INSERT INTO lead_etapas (id,org_id,lead_id,de,para,motivo,user_id,created_at) VALUES (?,?,?,?,?,?,?,?)")
+    .run("e_" + randomUUID(), org, naMao, "Lead", "Atendimento", "mao", marina, t + 60000);
+  const comObs = lead("Com observação", marina, t);
+  db.prepare("INSERT INTO observacoes (id,org_id,lead_id,texto,autor_id,created_at) VALUES (?,?,?,?,?,?)")
+    .run("o_" + randomUUID(), org, comObs, "Cliente busca oportunidade", marina, t + 60000);
+  const soIA = lead("Só a IA falou", marina, t);
+  msg(soIA, null, "Atendimento automático", t + 60000);
+  await agirSemResposta(org, Date.now() + 60 * M);
+  assert.equal(donoDe(pelaCelular).assigned_to, marina, "mensagem digitada no WhatsApp conta");
+  assert.equal(donoDe(naMao).assigned_to, marina, "etapa mudada na mão pelo dono conta");
+  assert.equal(donoDe(comObs).assigned_to, marina, "observação do dono conta");
+  assert.notEqual(donoDe(soIA).assigned_to, marina, "mensagem da IA não conta como o corretor ter pegado");
+});
+
 console.log(falhas ? `\n${falhas} falha(s).` : "\nTudo certo.");
 process.exit(falhas ? 1 : 0);
