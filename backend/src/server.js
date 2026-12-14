@@ -16,6 +16,7 @@ import distRoutes from "./routes/distribution.routes.js";
 import msgRoutes from "./routes/messages.routes.js";
 import anexoDownloadRoutes from "./routes/anexo-download.routes.js";
 import tarefasRoutes, { tarefasPorId } from "./routes/tarefas.routes.js";
+import etapaPedidosRoutes from "./routes/etapa-pedidos.routes.js";
 import leadImoveisRoutes from "./routes/lead-imoveis.routes.js";
 import leadAnexosRoutes from "./routes/lead-anexos.routes.js";
 import metaWebhook from "./routes/meta.webhook.js";
@@ -405,6 +406,7 @@ app.use("/pipelines", cobrando, pipelinesRoutes);
 app.use("/canais", cobrando, canaisRoutes);
 app.use("/painel", cobrando, painelRoutes);
 app.use("/tags", cobrando, tagsRoutes);
+app.use("/etapa-pedidos", cobrando, etapaPedidosRoutes);
 app.use("/estrutura", cobrando, estruturaRoutes);
 app.use("/triagem", cobrando, triagemRoutes); // números novos: é lead ou é pessoal?
 app.use("/lotes", cobrando, lotesRoutes); // espelho de lotes da conta de empreendimento (services/lotes.js)

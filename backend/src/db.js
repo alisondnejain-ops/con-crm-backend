@@ -3207,3 +3207,26 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_acesso_alvo ON acesso_regras(org_id, alvo_
     db.prepare("INSERT OR REPLACE INTO config_plataforma (chave, valor, atualizado_em) VALUES ('na_catraca_por_pessoa', '1', ?)").run(Date.now());
   }
 }
+
+/* AVANÇO DE ETAPA SEM CONVERSA PEDE APROVAÇÃO (14/12/2026, pedido do Ali):
+   o corretor que avança o lead sem ter falado com o cliente não move na hora;
+   gera um pedido que a gestão aprova ou recusa. Nulo = desligado (a conta
+   escolhe em Configurações → Atendimento). Ver services/etapa-aprovacao.js. */
+{
+  const colsOrg = db.prepare("PRAGMA table_info(orgs)").all().map(c => c.name);
+  if (!colsOrg.includes("etapa_aprovacao")) db.exec("ALTER TABLE orgs ADD COLUMN etapa_aprovacao INTEGER");
+  db.exec(`CREATE TABLE IF NOT EXISTS etapa_pedidos (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL,
+    lead_id TEXT NOT NULL,
+    de_stage_id TEXT,
+    para_stage_id TEXT NOT NULL,
+    pedido_por TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pendente',   -- pendente | aprovado | recusado | vencido
+    decidido_por TEXT,
+    decidido_em INTEGER,
+    created_at INTEGER NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_etapa_pedidos ON etapa_pedidos(org_id, status, created_at)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_etapa_pedidos_lead ON etapa_pedidos(lead_id, status)");
+}
