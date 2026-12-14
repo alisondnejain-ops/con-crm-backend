@@ -627,8 +627,20 @@ export const transferenciasDoLead = (leadId) => db.prepare(`
 export function aoFalarComOCliente(leadId, userId) {
   try {
     if (!userId) return null;
-    const lead = db.prepare("SELECT id, org_id, stage_id, assigned_to FROM leads WHERE id = ?").get(leadId);
+    const lead = db.prepare("SELECT id, org_id, stage_id, assigned_to, assigned_at, created_at FROM leads WHERE id = ?").get(leadId);
     if (!lead || !lead.stage_id || lead.assigned_to !== userId) return null;
+    /* SÓ O PRIMEIRO CONTATO (14/12/2026, Chiabai: leads avançando sozinhos).
+       A regra dizia "pela primeira vez", mas movia a CADA mensagem do dono
+       com o lead naquela etapa: o lead que a gestão devolvia à etapa voltava
+       a avançar na mensagem seguinte, e duas etapas seguidas com a regra
+       empurravam o lead uma etapa por mensagem. Agora vale só o primeiro
+       contato do dono desde que recebeu o lead (a mensagem ou ligação que
+       acabou de acontecer é a única). */
+    const desde = lead.assigned_at || lead.created_at || 0;
+    const contatos =
+      db.prepare("SELECT COUNT(*) AS n FROM messages WHERE lead_id = ? AND direction = 'out' AND from_user_id = ? AND created_at >= ?").get(leadId, userId, desde).n +
+      db.prepare("SELECT COUNT(*) AS n FROM ligacoes WHERE lead_id = ? AND user_id = ? AND created_at >= ?").get(leadId, userId, desde).n;
+    if (contatos > 1) return null;
     const etapa = db.prepare("SELECT automation_config FROM pipeline_stages WHERE id = ?").get(lead.stage_id);
     let cfg = {};
     try { cfg = JSON.parse(etapa?.automation_config || "{}") || {}; } catch (e) { cfg = {}; }
