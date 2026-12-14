@@ -126,6 +126,11 @@ await caso("4. Ao pegar o lead na etapa, ele vai para a etapa escolhida", async 
   const x = await api("u_m_l2", "POST", `/leads/${L}/messages`, { text: "Oi, tudo bem?" });
   assert.equal(x.status, 200, JSON.stringify(x.body));
   assert.equal(db.prepare("SELECT stage_id FROM leads WHERE id = ?").get(L).stage_id, etapaAt.id);
+  // Devolvido à etapa pela gestão, a mensagem seguinte do dono NÃO move de novo:
+  // a regra é só o primeiro contato (14/12/2026).
+  db.prepare("UPDATE leads SET stage_id = ?, stage = ? WHERE id = ?").run(etapaLead.id, etapaLead.name, L);
+  await api("u_m_l2", "POST", `/leads/${L}/messages`, { text: "Segunda mensagem" });
+  assert.equal(db.prepare("SELECT stage_id FROM leads WHERE id = ?").get(L).stage_id, etapaLead.id, "a segunda mensagem moveu o lead de novo");
   // Outra pessoa (a gestão) escrevendo não move.
   const L2 = lead("u_m_l2");
   await api("u_g_l2", "POST", `/leads/${L2}/messages`, { text: "Oi" });
