@@ -10,6 +10,11 @@
    - "Pegar" é falar com o cliente: mensagem escrita por ele (não disparo,
      automação nem IA — essas não têm autor) ou ligação registrada por ele.
      Abrir a conversa não conta: não há como saber se alguém leu.
+     TAMBÉM CONTAM (14/12/2026, Chiabai: lead rodando com o atendimento em
+     andamento): a mensagem digitada direto no WhatsApp (chega sem autor —
+     "Enviada pelo WhatsApp"), a etapa mudada na mão pelo dono e a observação
+     escrita por ele. O corretor que conversava pelo celular e mexia na ficha
+     perdia o lead como se ninguém tivesse falado com o cliente.
    - Só corretor membro da catraca. Lead entregue a dedo a quem não é da
      catraca não é tirado: foi escolha de alguém, não da roda.
    - VOLTA É UMA VOLTA COMPLETA NA RODA (18/11/2026, pedido do Fernando):
@@ -32,6 +37,8 @@ import { filaDaCatraca, marcarQueRecebeuNoLead, gerenteDe } from "./catracas.js"
 import { avisar } from "./push.js";
 import { etapasDoComercial } from "./marcos.js";
 import { QUEM_RECEBE } from "./rodizio.js";
+import { semDisparo } from "./marca-disparo.js";
+import { ASSINATURA_ROBO } from "./robo.js";
 
 const SEM_LIMITE = 1000000000; // marca "já avisou" do aguardar/notificar e o "sem limite"
 const membrosAtivos = `(SELECT COUNT(*) FROM catraca_membros cm JOIN users uu ON uu.id = cm.user_id
@@ -50,9 +57,15 @@ export function semRespostaParaAgir(orgId, agora = Date.now(), limite = 50) {
       AND COALESCE(l.catraca_voltas, 0) < CASE WHEN COALESCE(c.max_voltas, 0) <= 0 THEN ${SEM_LIMITE}
         ELSE c.max_voltas * MAX(1, ${membrosAtivos}) END
       AND NOT EXISTS (SELECT 1 FROM messages x WHERE x.lead_id = l.id AND x.direction = 'out'
-        AND x.from_user_id = l.assigned_to AND x.created_at >= l.assigned_at)
+        AND x.created_at >= l.assigned_at
+        AND (x.from_user_id = l.assigned_to
+          OR (x.from_user_id IS NULL AND ${semDisparo("x.")} AND COALESCE(x.from_name, '') <> '${ASSINATURA_ROBO}')))
       AND NOT EXISTS (SELECT 1 FROM ligacoes g WHERE g.lead_id = l.id
         AND g.user_id = l.assigned_to AND g.created_at >= l.assigned_at)
+      AND NOT EXISTS (SELECT 1 FROM lead_etapas e WHERE e.lead_id = l.id
+        AND e.user_id = l.assigned_to AND e.motivo = 'mao' AND e.created_at >= l.assigned_at)
+      AND NOT EXISTS (SELECT 1 FROM observacoes o WHERE o.lead_id = l.id
+        AND o.autor_id = l.assigned_to AND o.created_at >= l.assigned_at)
     LIMIT ?`).all(orgId, agora, limite);
   /* SÓ A FILA DO PRIMEIRO ATENDIMENTO (07/11/2026, pedido do Fernando): o
      tempo para pegar vale para o lead numa etapa de ENTRADA do comercial
