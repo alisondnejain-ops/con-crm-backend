@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="theme-color" content="#0B2E24"/>
+<title>Correspondente Caixa Aqui — CETRO</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect width='200' height='200' rx='46' fill='%2310906E'/><g transform='translate(28 28) scale(.72)'><path d='M173.13 60.74A83 83 0 1 1 139.26 26.87A28.5 28.5 0 0 0 116.98 58.33A45 45 0 1 0 141.67 83.02A28.5 28.5 0 0 0 173.13 60.74Z' fill='%23FFFFFF'/><circle cx='145.25' cy='54.75' r='19.5' fill='%23E0563A'/></g></svg>"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#F4F6F5;font-family:'Inter',sans-serif;color:#14181F;
+       display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{width:100%;max-width:900px;background:#fff;border:1px solid #E6E9E7;border-radius:24px;overflow:hidden;
+        box-shadow:0 20px 60px rgba(0,0,0,.10);display:grid;grid-template-columns:1fr 1fr}
+  .side{background:#0A3D30;color:#fff;padding:36px;display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+  .logo{display:flex;align-items:center;gap:10px}
+  .assinatura{display:block;height:30px;width:auto}
+  .tag{font-size:10px;letter-spacing:.6px;color:rgba(255,255,255,.55);margin-top:6px}
+  .side h1{font-family:'Sora',sans-serif;font-size:25px;line-height:1.15;margin:0 0 12px}
+  .side p{color:rgba(255,255,255,.72);font-size:13.5px;line-height:1.65;margin:0}
+  .steps{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-direction:column;gap:9px}
+  .steps li{color:rgba(255,255,255,.72);font-size:12.5px;display:flex;gap:9px;align-items:flex-start}
+  .steps b{color:#7FD8BC;font-weight:600;flex-shrink:0}
+  .form{padding:36px}
+  .form h2{font-family:'Sora',sans-serif;font-size:20px;margin:0 0 4px}
+  .form .lead{color:#5A6472;font-size:13px;margin:0 0 22px;line-height:1.55}
+  label{display:block;font-size:12px;font-weight:600;color:#5A6472;margin:0 0 5px}
+  input{width:100%;font-family:inherit;font-size:15px;color:#14181F;background:#F4F6F5;
+        border:1px solid #E6E9E7;border-radius:12px;padding:13px 14px;outline:none}
+  .tel-linha{display:flex;gap:8px}
+  .tel-linha select{flex:0 0 112px;width:112px;min-width:0;font-family:inherit;font-size:14px;color:#14181F;background:#F4F6F5;
+        border:1px solid #E6E9E7;border-radius:12px;padding:13px 6px;outline:none}
+  .tel-linha input{flex:1;min-width:0}
+  input:focus{border-color:#0E8F6E;background:#fff}
+  .field{margin-bottom:15px}
+  .hint{font-size:11.5px;color:#8A93A0;margin-top:5px;line-height:1.45}
+  button{width:100%;font-family:inherit;font-size:15px;font-weight:600;color:#fff;background:#0E8F6E;
+         border:none;border-radius:12px;padding:14px;cursor:pointer;margin-top:6px}
+  button:disabled{background:#A9BDB6;cursor:default}
+  button.ghost{background:#fff;color:#0C6B52;border:1px solid #CFE3DA;margin-top:9px}
+  .msg{font-size:13px;border-radius:12px;padding:12px 14px;margin-bottom:16px;line-height:1.5;display:none}
+  .msg.err{display:block;color:#B0463A;background:#FBE7E1}
+  .rodape{margin-top:20px;padding-top:16px;border-top:1px solid #E6E9E7;font-size:12px;color:#8A93A0;line-height:1.6}
+  .rodape a{color:#0C6B52;font-weight:600;text-decoration:none}
+  /* ----- tela do fim: o código da imobiliária ----- */
+  .done .ico{width:66px;height:66px;border-radius:20px;background:#E5F2EC;display:flex;align-items:center;
+             justify-content:center;margin:0 auto 18px}
+  .done h2{text-align:center;margin-bottom:8px}
+  .done .lead{text-align:center}
+  .codigo{background:#0A3D30;border-radius:16px;padding:18px;text-align:center;margin:0 0 8px}
+  .codigo .rot{color:rgba(255,255,255,.55);font-size:10.5px;letter-spacing:.7px;text-transform:uppercase;margin-bottom:7px}
+  .codigo .val{font-family:'IBM Plex Mono',monospace;font-weight:600;color:#7FD8BC;font-size:20px;word-break:break-all;line-height:1.25}
+  .linkbox{background:#F4F6F5;border:1px dashed #0E8F6E;border-radius:12px;padding:12px;
+           font-size:12px;word-break:break-all;color:#0C6B52;text-align:left;margin-bottom:8px}
+  .passos{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-direction:column;gap:11px}
+  .passos li{display:flex;gap:10px;font-size:13px;color:#5A6472;line-height:1.5;align-items:flex-start}
+  .passos .n{flex-shrink:0;width:21px;height:21px;border-radius:50%;background:#E5F2EC;color:#0C6B52;
+             font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .escolha{display:flex;gap:8px}
+  .escolha button{margin:0;flex:1;background:#F4F6F5;color:#5A6472;border:1px solid #E6E9E7;font-size:13.5px;padding:12px 8px}
+  .escolha button.sel{background:#E5F2EC;color:#0C6B52;border-color:#0E8F6E}
+  .presente{background:#F0FAF6;border:1px solid #BFE3D8;border-radius:12px;padding:12px 14px;margin:0 0 18px;font-size:12.5px;color:#4A5A55;line-height:1.55}
+  @media(max-width:780px){
+    body{padding:0;align-items:stretch}
+    .card{grid-template-columns:1fr;border:none;border-radius:0;box-shadow:none;min-height:100vh}
+    .side{padding:26px 22px;gap:18px}
+    .side h1{font-size:21px}
+    .steps{display:none}
+    .form{padding:26px 22px 40px}
+  }
+</style>
+<script src="/telefone-pais.js"></script>
+<script>
+  // Mesmo motivo da página de cadastro: estas páginas são servidas do backend e
+  // do domínio próprio, então o endereço da API não pode ser relativo.
+  var API = (window.CON_CRM_API || "https://con-crm-backend-production.up.railway.app").replace(/\/$/, "");
+</script>
+</head>
+<body>
+<div class="card">
+  <div class="side">
+    <div class="logo">
+      <div>
+        <svg class="assinatura" role="img" aria-label="CETRO" width="134" height="30" xmlns="http://www.w3.org/2000/svg" viewBox="0 -790 4200 940"><g transform="translate(-132.56 -922.56) scale(6.0256)"><path d="M166.33 58.97A78 78 0 1 1 141.03 33.67A21.5 21.5 0 0 0 123.79 56.02A50 50 0 1 0 143.98 76.21A21.5 21.5 0 0 0 166.33 58.97Z" fill="#FFFFFF"/><circle cx="145.25" cy="54.75" r="14.5" fill="#E0563A"/></g><text x="1171.5" y="0" fill="#FFFFFF" font-family="Manrope,Sora,Arial,sans-serif" font-weight="800" font-size="760" letter-spacing="60">CETRO</text></svg>
+        <div class="tag">PARA CORRESPONDENTE CAIXA AQUI</div>
+      </div>
+    </div>
+    <div>
+      <h1>Consórcio, consignado e financiamento num lugar só.</h1>
+      <p>Cada lead no funil do produto certo, o WhatsApp da equipe dentro do CRM e o relatório de cada consultor.</p>
+      <ul class="steps">
+        <li><b>1.</b> Cadastre o correspondente aqui ao lado.</li>
+        <li><b>2.</b> Crie sua senha. Os funis de consórcio, consignado e financiamento já vêm prontos.</li>
+        <li><b>3.</b> Conecte o WhatsApp e comece a atender. São 3 meses grátis, sem cartão.</li>
+      </ul>
+    </div>
+    <div style="color:rgba(255,255,255,.45);font-size:11px">CETRO · plataforma de atendimento</div>
+  </div>
+
+  <div class="form">
+    <div id="formView">
+      <h2>Cadastrar meu correspondente</h2>
+      <p class="lead">3 meses grátis. Não pedimos cartão.</p>
+      <div class="msg" id="msg"></div>
+      <div class="field">
+        <label>Como você trabalha</label>
+        <div class="escolha" id="tipo">
+          <button type="button" data-v="imobiliaria" class="sel">Empresa com equipe</button>
+          <button type="button" data-v="autonomo">Sozinho(a)</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="marca">Nome do correspondente</label>
+        <input id="marca" autocomplete="organization" placeholder="Ex.: Crédito Fácil CCA"/>
+      </div>
+      <div class="field">
+        <label for="name">Seu nome completo</label>
+        <input id="name" autocomplete="name"/>
+      </div>
+      <div class="field">
+        <label for="email">Seu e-mail</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"/>
+      </div>
+      <div class="field">
+        <label for="phone">Seu WhatsApp</label>
+        <div class="tel-linha"><select id="pais" aria-label="País do número"></select><input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(87) 9 9999-9999" maxlength="20"/></div>
+      </div>
+      <button id="go">Começar meus 3 meses grátis</button>
+      <div class="rodape">Já tem conta? <a href="/app">Entrar no CETRO</a></div>
+    </div>
+
+    <div id="doneView" style="display:none" class="done">
+      <div class="ico">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0E8F6E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <h2 id="doneTitulo">Conta criada</h2>
+      <p class="lead">Crie sua senha para entrar. Os 3 meses grátis começam nesse momento.</p>
+      <div class="presente"><b style="color:#0C6B52">Já vem pronto:</b> funis de consórcio, consignado, financiamento habitacional e serviços, os campos de cada produto e as mensagens do dia a dia.</div>
+      <a id="senha" href="#"><button>Criar minha senha</button></a>
+      <p class="hint" id="emailAviso" style="text-align:center;margin-top:12px"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var msg = document.getElementById("msg"), btn = document.getElementById("go");
+  function erro(texto, html){ msg.className = "msg err"; if (html) msg.innerHTML = texto; else msg.textContent = texto; msg.scrollIntoView({block:"nearest"}); }
+  var tipo = "imobiliaria";
+  document.querySelectorAll("#tipo button").forEach(function(b){
+    b.addEventListener("click", function(){
+      tipo = b.getAttribute("data-v");
+      document.querySelectorAll("#tipo button").forEach(function(x){ x.className = x === b ? "sel" : ""; });
+    });
+  });
+  var phone = document.getElementById("phone");
+  var tel = window.ligarTelefone ? ligarTelefone(phone, document.getElementById("pais"), API)
+    : { pais: function(){ return "BR"; }, conferir: function(){ return phone.value.replace(/\D/g,"").length < 10 ? "Confira o WhatsApp: informe DDD + número." : ""; } };
+
+  async function enviar(){
+    var body = {
+      vertical: "cca", tipo: tipo,
+      marca: document.getElementById("marca").value.trim(),
+      nome: document.getElementById("name").value.trim(),
+      email: document.getElementById("email").value.trim(),
+      telefone: phone.value.trim(),
+      pais: tel.pais()
+    };
+    if (!body.marca || !body.nome || !body.email || !body.telefone) return erro("Preencha todos os campos para continuar.");
+    if (tel.conferir()) return erro(tel.conferir());
+    btn.disabled = true; btn.textContent = "Criando…";
+    try {
+      var res = await fetch(API + "/publico/comecar", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+      var data = await res.json();
+      if (!res.ok) {
+        if (data.ja_tem_conta) return erro((data.error || "Esse e-mail já tem conta.") + ' <a href="/app" style="color:#0C6B52;font-weight:600">Entrar</a>', true);
+        return erro(data.error || "Não foi possível criar a conta agora.");
+      }
+      document.getElementById("formView").style.display = "none";
+      document.getElementById("doneView").style.display = "block";
+      document.getElementById("doneTitulo").textContent = body.marca + " está criado";
+      document.getElementById("senha").href = data.link;
+      document.getElementById("emailAviso").textContent = data.email_enviado ? "Também mandamos o link para " + data.email + "." : "";
+    } catch (e) {
+      erro("Sem conexão com o servidor. Tente de novo em instantes.");
+    } finally {
+      btn.disabled = false; btn.textContent = "Começar meus 3 meses grátis";
+    }
+  }
+  btn.addEventListener("click", enviar);
+})();
+</script>
+</body>
+</html>

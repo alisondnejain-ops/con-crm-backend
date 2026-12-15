@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { TRIAL_DIAS } from "../services/assinatura.js";
+import { TRIAL_DIAS_CCA } from "../services/kit-cca.js";
 import bcrypt from "bcryptjs";
 import { randomUUID, randomBytes } from "crypto";
 import db from "../db.js";
@@ -65,7 +66,7 @@ function senhaNasOutrasContas(userId, { derrubar = false } = {}) {
 }
 
 function orgDoUsuario(user) {
-  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento FROM orgs WHERE id = ?").get(user.org_id);
+  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento,correspondente FROM orgs WHERE id = ?").get(user.org_id);
   /* `tipo` vem junto porque decide o MENU: a conta de corretor autônomo não
      mostra catraca — fila de distribuição com uma pessoa não é fila. */
   /* As ferramentas (`recursos`) decidem o menu: Marketing só aparece com a
@@ -81,6 +82,8 @@ function orgDoUsuario(user) {
     // Gestores e gerentes na catraca (services/rodizio.js → QUEM_RECEBE): decide quem aparece na disponibilidade.
     // Modo empreendimento (services/lotes.js): troca Imóveis/Plantão/Site pelo espelho de lotes.
     empreendimento: !!o.empreendimento,
+    // Correspondente Caixa Aqui (services/kit-cca.js): tira Imóveis e o site, "Corretor(a)" vira "Consultor(a)".
+    correspondente: !!o.correspondente,
     // Transcrição de áudio e leitura de foto disponíveis (services/leitura-midia.js): decide se a conversa mostra os botões.
     leitura_midia: { audio: transcricaoConfigurada(), imagem: leituraDeImagemConfigurada() }, ...marcaDaOrg(o) };
 }
@@ -418,8 +421,12 @@ r.post("/set-password", (req, res) => {
      Só o FUNDADOR dispara: quem entra depois é o atendente dele, e o teste da
      casa não recomeça porque chegou mais alguém. */
   if (fundador) {
-    const casa = db.prepare("SELECT id, tipo, trial_ate, exige_cartao FROM orgs WHERE id = ?").get(u.org_id);
-    if (casa && casa.tipo === "autonomo" && !casa.trial_ate && !casa.exige_cartao) {
+    const casa = db.prepare("SELECT id, tipo, trial_ate, exige_cartao, correspondente FROM orgs WHERE id = ?").get(u.org_id);
+    // Correspondente Caixa Aqui (15/12/2026): 90 dias, empresa ou autônomo, sem cartão.
+    if (casa && casa.correspondente && !casa.trial_ate && !casa.exige_cartao) {
+      db.prepare("UPDATE orgs SET trial_ate = ? WHERE id = ?").run(Date.now() + TRIAL_DIAS_CCA * 86400000, casa.id);
+      console.log(`[cca] teste de ${TRIAL_DIAS_CCA} dias começou para ${u.name}`);
+    } else if (casa && casa.tipo === "autonomo" && !casa.trial_ate && !casa.exige_cartao) {
       const ate = Date.now() + TRIAL_DIAS * 86400000;
       db.prepare("UPDATE orgs SET trial_ate = ? WHERE id = ?").run(ate, casa.id);
       console.log(`[autonomo] teste de ${TRIAL_DIAS} dias começou para ${u.name}`);

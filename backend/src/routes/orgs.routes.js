@@ -65,6 +65,7 @@ import { chavesDaMidia } from "../services/fotos-imovel.js";
 import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/leitura-midia.js";
 import { ligarModo as ligarModoEmpreendimento } from "../services/lotes.js";
 import { aplicarKitReserva } from "../services/kit-reserva.js";
+import { aplicarKitCca, ligarCorrespondente } from "../services/kit-cca.js";
 
 function resumo(req, org) {
   const n = (sql, ...a) => db.prepare(sql).get(...a)?.n ?? 0;
@@ -126,6 +127,7 @@ function resumo(req, org) {
     fila_por_etapa: !!org.fila_por_etapa,
     parceira: !!org.parceira,
     empreendimento: !!org.empreendimento,
+    correspondente: !!org.correspondente,
     so_formulario: !!org.so_formulario,
     leitura_midia: { audio: transcricaoConfigurada(), imagem: leituraDeImagemConfigurada() },
     boleto: { liberado: !!org.boleto_liberado, liberado_em: org.boleto_liberado_em || null,
@@ -733,6 +735,7 @@ r.post("/:id/empreendimento", (req, res) => {
   if (!org) return res.status(404).json({ error: "Conta não encontrada." });
   if (org.tipo === TIPO_INTERNO) return res.status(409).json({ error: "O ambiente interno do CETRO não vende empreendimento." });
   if (typeof req.body?.ligado !== "boolean") return res.status(400).json({ error: "Diga se o modo fica ligado ou não." });
+  if (req.body.ligado && org.correspondente) return res.status(409).json({ error: "Esta conta está no modo correspondente. Desligue-o antes." });
   ligarModoEmpreendimento(org.id, req.body.ligado);
   console.log(`[master] ${req.user.name} ${req.body.ligado ? "ligou" : "desligou"} o modo empreendimento de ${org.name}`);
   res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
@@ -748,6 +751,26 @@ r.post("/:id/empreendimento/kit-reserva", (req, res) => {
   } catch (e) {
     console.error("[kit-reserva]", e);
     res.status(500).json({ error: "Não consegui aplicar o pacote: " + e.message });
+  }
+});
+
+/* MODO CORRESPONDENTE CAIXA AQUI (15/12/2026, services/kit-cca.js): ligar
+   aplica o pacote da CCA (funis, campos, etiquetas, mensagens, orientações),
+   que não duplica nem sobrescreve nada. Desligar só tira o modo: o que o
+   pacote criou fica, porque já pode ter leads dentro. */
+r.post("/:id/correspondente", (req, res) => {
+  const org = db.prepare("SELECT * FROM orgs WHERE id = ?").get(req.params.id);
+  if (!org) return res.status(404).json({ error: "Conta não encontrada." });
+  if (org.tipo === TIPO_INTERNO) return res.status(409).json({ error: "O ambiente interno do CETRO não é correspondente." });
+  if (org.empreendimento && req.body?.ligado) return res.status(409).json({ error: "Esta conta está no modo empreendimento. Desligue-o antes." });
+  if (typeof req.body?.ligado !== "boolean") return res.status(400).json({ error: "Diga se o modo fica ligado ou não." });
+  try {
+    const feito = req.body.ligado ? aplicarKitCca(org.id, req.user) : (ligarCorrespondente(org.id, false), null);
+    console.log(`[master] ${req.user.name} ${req.body.ligado ? "ligou" : "desligou"} o modo correspondente de ${org.name}`);
+    res.json({ ok: true, feito, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
+  } catch (e) {
+    console.error("[kit-cca]", e);
+    res.status(500).json({ error: "Não consegui ligar o modo correspondente: " + e.message });
   }
 });
 

@@ -49,6 +49,7 @@ import bcrypt from "bcryptjs";
 import * as pagarme from "../services/pagarme.js";
 import { pagarmePadrao } from "../services/cobranca.js";
 import { assinarPlanoNoPagarme } from "./assinatura.routes.js";
+import { aplicarKitCca, TRIAL_DIAS_CCA } from "../services/kit-cca.js";
 
 const r = Router();
 
@@ -182,6 +183,12 @@ r.post("/publico/comecar", async (req, res) => {
      qualquer outra coisa mantém o autônomo, que é o padrão desde sempre. */
   const tipo = String(req.body?.tipo || "").trim() === "imobiliaria" ? "imobiliaria" : "autonomo";
 
+  /* O CORRESPONDENTE CAIXA AQUI (15/12/2026, página /correspondente): 3 meses
+     grátis SEM cartão (decisão do Ali) e o pacote da CCA aplicado na hora. O
+     plano não é escolhido aqui: no fim dos 90 dias a conta escolhe pela tela
+     de assinatura de sempre. */
+  const cca = String(req.body?.vertical || "").trim() === "cca";
+
   /* O PLANO ESCOLHIDO é conferido contra a tabela do servidor, e nada além do
      id vem do cliente — preço, ciclo e forma de cobrança saem daqui. É a regra
      de 27/08/2026 valendo num caminho novo, e aqui ela pesa mais: do outro lado
@@ -196,7 +203,7 @@ r.post("/publico/comecar", async (req, res) => {
      descobre uma porta que não toca campainha. Então o cadastro segue sem a
      escolha, o log grita, e a resposta diz `plano_reconhecido: false` para a
      página perguntar de novo em vez de fingir que anotou. */
-  const planoPedido = String(req.body?.plano || "").trim();
+  const planoPedido = cca ? "" : String(req.body?.plano || "").trim();
   const plano = planoPedido ? planoDaFamilia(planoPedido, tipo) : null;
   if (planoPedido && !plano)
     console.error(`[publico] plano desconhecido vindo do site: "${planoPedido}" para tipo "${tipo}" — cadastro seguiu sem ele`);
@@ -225,9 +232,9 @@ r.post("/publico/comecar", async (req, res) => {
        o plano CONTRATADO, gravado quando o Asaas confirma a cobrança, e é ele
        que manda no vencimento. Gravar a intenção lá diria que a conta tem plano
        contratado durante os 14 dias de teste. Ver o comentário em `db.js`. */
-    db.prepare(`INSERT INTO orgs (id,name,adm_code,wa_number,wa_connected,distribution_ptr,created_at,tipo,plano_escolhido,exige_cartao)
-      VALUES (?,?,?,'',0,0,?,?,?,1)`)
-      .run(orgId, marca, codigoLivre(marca), agora, tipo, plano ? plano.id : null);
+    db.prepare(`INSERT INTO orgs (id,name,adm_code,wa_number,wa_connected,distribution_ptr,created_at,tipo,plano_escolhido,exige_cartao,correspondente)
+      VALUES (?,?,?,'',0,0,?,?,?,?,?)`)
+      .run(orgId, marca, codigoLivre(marca), agora, tipo, plano ? plano.id : null, cca ? 0 : 1, cca ? 1 : null);
     /* Conta que existe mas nunca foi ativada (pendente, recusada) é
        reaproveitada: quem tentou uma vez e não terminou não pode ficar preso
        para sempre sem conseguir se cadastrar de novo. */
@@ -260,6 +267,10 @@ r.post("/publico/comecar", async (req, res) => {
     db.prepare("UPDATE orgs SET dono_user_id = ? WHERE id = ?").run(userId, orgId);
   });
   criar();
+  if (cca) {
+    try { aplicarKitCca(orgId, { id: userId }); }
+    catch (e) { console.error("[publico] pacote da CCA não aplicado:", e.message); }
+  }
 
   /* O TESTE NÃO COMEÇA NEM AQUI, NEM NO `set-password` (mudou em 22/09/2026).
 
@@ -279,7 +290,7 @@ r.post("/publico/comecar", async (req, res) => {
       enviado = !!(await sendMail({ to: email, subject, html })).sent;
     } catch (e) { console.error("[publico] e-mail não saiu:", e.message); }
   }
-  console.log(`[publico] conta de teste criada pelo site: ${nome} <${email}> — ${tipo}`
+  console.log(`[publico] conta de teste criada pelo site: ${nome} <${email}> — ${tipo}${cca ? " (CCA)" : ""}`
     + `${plano ? `, plano pretendido ${plano.id}` : ", sem plano escolhido"} — link: ${link}`);
 
   /* O LINK VOLTA NA RESPOSTA, e não só no e-mail.
@@ -290,7 +301,7 @@ r.post("/publico/comecar", async (req, res) => {
      depende de um e-mail chegar é um cadastro que falha em silêncio para uma
      parte das pessoas, e essa parte nunca reclama: ela desiste. */
   res.status(201).json({
-    ok: true, nome, email, link, email_enviado: enviado, dias: TRIAL_DIAS,
+    ok: true, nome, email, link, email_enviado: enviado, dias: cca ? TRIAL_DIAS_CCA : TRIAL_DIAS, correspondente: cca,
     tipo,
     plano: plano ? { id: plano.id, nome: plano.nome, mensal: plano.mensal } : null,
     /* Só é `false` quando o site MANDOU um plano e ele não foi reconhecido —

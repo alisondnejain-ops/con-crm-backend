@@ -833,8 +833,9 @@ export function sugerirEtapa(leadId) {
        "visita" → Agendamento). No ambiente interno do CETRO elas apontariam
        para etapas que o funil dele não tem. */
     // A conta de empreendimento (services/lotes.js) tem o funil da venda de lote, sem Pasta nem Aprovação.
-    const o = db.prepare("SELECT tipo, empreendimento FROM orgs WHERE id = ?").get(lead.org_id);
-    if (o?.tipo === "interna" || o?.empreendimento) return;
+    // O correspondente (services/kit-cca.js) tem funis de crédito: as palavras são do funil imobiliário.
+    const o = db.prepare("SELECT tipo, empreendimento, correspondente FROM orgs WHERE id = ?").get(lead.org_id);
+    if (o?.tipo === "interna" || o?.empreendimento || o?.correspondente) return;
     const msgs = db.prepare("SELECT direction,body FROM messages WHERE lead_id = ? ORDER BY created_at ASC").all(leadId);
     const sugerida = inferStage(lead.stage, msgs);
     /* `inferStage` só anda para a frente, então "igual à atual" quer dizer que
