@@ -132,6 +132,12 @@ const liberou=(chave,acao="consultar")=>!!(TABELA_FERR&&TABELA_FERR[chave]&&TABE
    "Enviar imóvel") e entra o espelho de lotes. Ligado pelo master. */
 let EMPREENDIMENTO=false;
 const contaEmpreendimento=()=>EMPREENDIMENTO;
+/* CORRESPONDENTE CAIXA AQUI (15/12/2026, services/kit-cca.js): a conta vende
+   crédito (consórcio, consignado, financiamento), não imóvel. Saem Imóveis e o
+   Cetrolab, e o "Corretor(a)" vira "Consultor(a)". Ligado pelo cadastro
+   /correspondente ou pelo master no hub. */
+let CORRESPONDENTE=false;
+const contaCorrespondente=()=>CORRESPONDENTE;
 /* O CRACHÁ É DA ABA, NÃO DO NAVEGADOR (17/11/2026, relato do Ali: "entro na
    VJ e aparecem os funis da Conecta"). Ficava só no localStorage, que é UM
    para todas as abas: o master com a VJ numa aba e a Conecta na outra
@@ -1750,6 +1756,7 @@ function ConCRM(){
   DIRETORIA=ehDiretoria(session);
   FILA_POR_ETAPA=!!(org&&org.fila_por_etapa);
   EMPREENDIMENTO=!!(org&&org.empreendimento);
+  CORRESPONDENTE=!!(org&&org.correspondente);
   LEITURA_MIDIA=(org&&org.leitura_midia)||{audio:false,imagem:false};
   if(org&&org.id!==PAIS_CONTA_DE){ PAIS_CONTA_DE=org.id; PAIS_CONTA=org.pais_padrao||"BR"; }
   const isMobileRaiz=useIsMobile();
@@ -2481,6 +2488,7 @@ function ConCRM(){
     definirParceira:(id,ligado)=>api(`/orgs/${id}/parceira`,{method:"POST",body:{ligado}}),
     // Modo empreendimento e espelho de lotes (services/lotes.js, services/kit-reserva.js).
     definirEmpreendimento:(id,ligado)=>api(`/orgs/${id}/empreendimento`,{method:"POST",body:{ligado}}),
+    definirCorrespondente:(id,ligado)=>api(`/orgs/${id}/correspondente`,{method:"POST",body:{ligado}}),
     aplicarKitReserva:(id)=>api(`/orgs/${id}/empreendimento/kit-reserva`,{method:"POST",body:{}}),
     // Só leads do formulário (11/11/2026, services/so-formulario.js).
     definirSoFormulario:(id,ligado)=>api(`/orgs/${id}/so-formulario`,{method:"POST",body:{ligado}}),
@@ -5585,6 +5593,7 @@ function BotaoFerramentasHub({conta,acoes,aoMudar,compacto,curto}){
             uma vez (funil, ficha, orientações, mensagens, tags, fluxo e os 60
             lotes da planilha); aplicar de novo não duplica nada. */}
         {conta.tipo!=="autonomo"&&<QuadroEmpreendimento conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>}
+        <QuadroCorrespondente conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         <QuadroSoFormulario conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         {/* A FILA PELA PRIMEIRA ETAPA (11/11/2026, pedido do Fernando para a
             VJ): a régua nova dos indicadores do SDR e da fila da Catraca.
@@ -5985,7 +5994,7 @@ function HubContas({acoes,session,aoEntrar,aoSair,isMobile}){
               <div style={{background:C.greenSoft,width:38,height:38,borderRadius:11,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                 <Icon n="pin" size={18} color={C.greenDeep}/></div>
               <div style={{flex:1,minWidth:0}}>
-                <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15.5,fontWeight:700,lineHeight:1.2}}>{c.nome}</div>
+                <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15.5,fontWeight:700,lineHeight:1.2}}>{c.nome}{c.correspondente&&<span style={{marginLeft:7,background:C.greenSoft,color:C.greenDeep,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700,fontFamily:FONT,verticalAlign:"middle"}}>CCA</span>}</div>
                 <div style={{color:C.faint,fontSize:10.5,fontFamily:MONO,marginTop:2}}>{c.codigo}</div>
               </div>
               {c.assinatura.cobranca&&<span style={{background:CORES[c.assinatura.status]+"18",color:CORES[c.assinatura.status],
@@ -6186,7 +6195,7 @@ function Autonomos({acoes,isMobile,contas,aoMudar,aoEntrar}){
         return <div key={c.id} style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,
           padding:"12px 13px",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
           <div style={{flex:1,minWidth:160}}>
-            <div style={{color:C.ink,fontSize:13.5,fontWeight:600}}>{c.nome}</div>
+            <div style={{color:C.ink,fontSize:13.5,fontWeight:600}}>{c.nome}{c.correspondente&&<span style={{marginLeft:7,background:C.greenSoft,color:C.greenDeep,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700}}>CCA</span>}</div>
             <div style={{color:C.faint,fontSize:11,fontFamily:MONO}}>{c.codigo} · {c.leads} lead(s)</div>
           </div>
           <span style={{background:st.bg,color:st.c,fontSize:10.5,fontWeight:700,padding:"3px 10px",borderRadius:999}}>
@@ -9102,6 +9111,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
     /* CONTA DE EMPREENDIMENTO (11/11/2026): vende UM produto, não um catálogo.
        Saem Imóveis, Plantão e o site; entra Lotes, logo depois do Funil. */
     .filter(item=>!(org&&org.empreendimento&&(item[0]==="imoveis"||item[0]==="plantao"||item[0]==="cetrolab")))
+    // Correspondente Caixa Aqui: vende crédito, não imóvel. Saem Imóveis (com os portais) e o site.
+    .filter(item=>!(org&&org.correspondente&&(item[0]==="imoveis"||item[0]==="cetrolab")))
     .flatMap(item=>org&&org.empreendimento&&item[0]==="funil"?[item,["lotes","pin","Lotes","Principal"]]:[item])
     .concat(org&&org.tipo==="interna"?[["suporte","boia","Suporte","Principal"]]:[])
     /* Disparos e Fluxos só existem para a conta que o CETRO liberou; sem a
@@ -9272,11 +9283,11 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
         {/* Catálogo aberto a todos: é o que tira a equipe do grupo de WhatsApp. */}
         {view==="lotes"&&org&&org.empreendimento&&<TelaLotes acoes={acoes} session={session} isMobile={isMobile} leads={leads} abrirConversa={openLead}/>}
         {view==="plantao"&&!contaInterna()&&!contaEmpreendimento()&&<Plantao {...{acoes,session,pessoas,isMobile,podeEditar:supervisor||liberou("plantao.escala","editar")}}/>}
-        {view==="imoveis"&&!contaInterna()&&!contaEmpreendimento()&&<Imoveis {...{acoes,session,pessoas,equipeToda,isMobile,supervisor}}/>}
+        {view==="imoveis"&&!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<Imoveis {...{acoes,session,pessoas,equipeToda,isMobile,supervisor}}/>}
         {/* CETROLAB (12/10/2026): o site da imobiliária saiu de Imóveis e virou
             ferramenta própria — tudo do site num lugar só, e é por aqui que os
             modelos novos entram. Só gestor, como a tela antiga. */}
-        {view==="cetrolab"&&(podeGerir(session)||liberou("cetrolab"))&&!contaInterna()&&!contaEmpreendimento()&&<TelaSite acoes={acoes} isMobile={isMobile} irPara={setView}/>}
+        {view==="cetrolab"&&(podeGerir(session)||liberou("cetrolab"))&&!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<TelaSite acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {view==="suporte"&&contaInterna()&&<div style={molduraMkt(isMobile)}><SuporteNoHub isMobile={isMobile} equipe/></div>}
         {/* Minha conta é igual para os três papéis. */}
         {view==="conta"&&<MinhaConta {...{session,acoes,isMobile,org,canais,reverCanais}}/>}
@@ -10231,7 +10242,7 @@ function FaixaMensagensProntas({lead,acoes,session,versao,onEscolher,onEnviarImo
     {erroArq&&<span style={{color:C.hot,fontSize:11.5,width:"100%"}}>{erroArq}</span>}
   </div>}
   <div style={{display:"flex",gap:6,marginBottom:8,overflowX:"auto",paddingBottom:4}}>
-    {!contaInterna()&&!contaEmpreendimento()&&<button onClick={onEnviarImovel} style={{fontSize:11,fontWeight:600,padding:"6px 10px",borderRadius:9,border:"1px solid #dce5d4",cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:4,color:"#2c4a35",background:"#fff",flexShrink:0,fontFamily:FONT}}>Enviar imóvel</button>}
+    {!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<button onClick={onEnviarImovel} style={{fontSize:11,fontWeight:600,padding:"6px 10px",borderRadius:9,border:"1px solid #dce5d4",cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:4,color:"#2c4a35",background:"#fff",flexShrink:0,fontFamily:FONT}}>Enviar imóvel</button>}
     {daEtapa.length>0&&rotulo(`${lead.status}:`)}
     {daEtapa.map(m=>chip(m,true))}
     {daEtapa.length>0&&gerais.length>0&&rotulo("Gerais:")}
@@ -15726,7 +15737,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
     try{ await api("/distribution/transfer",{method:"POST",body:{lead_id:lead.id,user_id:id}}); await acoes.abrir(lead.id,true); }
     catch(e){ setErroDono(e.message||"Não consegui transferir."); } finally{ setMovendo(false); }
   }
-  const semImovel=contaInterna()||contaEmpreendimento();
+  const semImovel=contaInterna()||contaEmpreendimento()||contaCorrespondente();
   const temCampos=usarCamposPersonalizados(acoes,session).some(c=>c.show_on_lead_profile);
   const cartao={border:"1px solid #e0e7db",borderRadius:12,background:"#fff",padding:"10px 11px",marginTop:10};
 
@@ -16846,7 +16857,7 @@ function QualificacaoDoLead({lead,acoes,session}){
     {!contaInterna()&&<FichaDoCliente lead={lead} acoes={acoes}/>}
     {/* O valor do negócio que está sendo conversado (30/10/2026). Soma no
         cabeçalho das colunas do Funil; venda continua sendo "Registrar venda". */}
-    {!contaInterna()&&!contaEmpreendimento()&&<div style={{marginTop:10}}><ImovelDeInteresse lead={lead} acoes={acoes}/></div>}
+    {!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<div style={{marginTop:10}}><ImovelDeInteresse lead={lead} acoes={acoes}/></div>}
     {!lead.venda&&<div style={{marginTop:10}}>
       <CampoQual rotulo="Valor em negociação" valor={lead.negociacao?fmtMoeda(lead.negociacao):"—"} icone="trend"
         onSalvar={(novo)=>acoes.salvarNegociacao(lead.id,novo)}/></div>}
@@ -20388,7 +20399,7 @@ function Recomendacao({leadId,acoes,onDirecionar,isMobile}){
   </div>;
 }
 
-const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":"Corretor(a)";
+const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":(CORRESPONDENTE?"Consultor(a)":"Corretor(a)");
 
 /* ===== ENVIAR IMÓVEL PARA O LEAD =====
    O corretor escolhe o produto e o que vai junto. A localização fica DESMARCADA
@@ -29279,6 +29290,38 @@ function QuadroSoFormulario({conta,acoes,aoMudar,ocupado,setOcupado}){
       {feito.retirados} contato(s) retirado(s). A cópia de cada um ficou guardada.</div>}
   </div>;
 }
+/* MODO CORRESPONDENTE CAIXA AQUI (15/12/2026, services/kit-cca.js): ligar
+   aplica o pacote da CCA, que não duplica nada. Desligar só tira o modo. */
+function QuadroCorrespondente({conta,acoes,aoMudar,ocupado,setOcupado}){
+  const [feito,setFeito]=useState(null);
+  const ligado=!!conta.correspondente;
+  const definir=async(v)=>{ if(v===ligado) return;
+    if(!v&&!window.confirm("Desligar o modo correspondente? Imóveis e o site voltam ao menu; os funis e campos da CCA ficam.")) return;
+    setOcupado("cca"+v); setFeito(null);
+    try{ const r=await acoes.definirCorrespondente(conta.id,v); if(r&&r.feito) setFeito(r.feito); await aoMudar(); }catch(e){ window.alert(e.message); } finally{ setOcupado(""); } };
+  return <div style={{border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginTop:10}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:3}}>
+      <span style={{flex:1,color:C.ink,fontSize:13,fontWeight:700}}>Correspondente Caixa Aqui</span>
+      <span style={{background:ligado?C.greenSoft:C.surface,color:ligado?C.greenDeep:C.faint,
+        borderRadius:999,padding:"3px 9px",fontSize:10.5,fontWeight:700}}>{ligado?"CCA":"imóveis"}</span>
+    </div>
+    <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
+      Ligar tira Imóveis e o site e cria os funis de consórcio, consignado, financiamento e serviços, com campos, etiquetas, mensagens e orientações da IA.
+    </div>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+      {[[false,"Imóveis"],[true,"Ligar modo correspondente"]].map(([v,t])=>{const sel=ligado===v;
+        return <button key={t} disabled={!!ocupado} onClick={()=>definir(v)}
+          style={{flex:"1 1 auto",background:sel?C.greenSoft:C.surface,color:sel?C.greenDeep:C.sub,
+            border:`1px solid ${sel?C.green+"55":C.line}`,borderRadius:10,padding:"9px 10px",fontSize:12,fontWeight:600,cursor:sel?"default":"pointer"}}>
+          {ocupado==="cca"+v?"…":t}</button>;})}
+    </div>
+    {feito&&<div style={{marginTop:8,background:C.greenSoft,color:C.greenDeep,borderRadius:10,padding:"8px 10px",fontSize:11.5,lineHeight:1.5}}>
+      Pacote aplicado. Funis: {feito.funis} · Campos: {feito.campos} · Etiquetas: {feito.tags} · Mensagens: {feito.mensagens} · Orientações: {feito.orientacoes}
+      {(feito.avisos||[]).length?<div style={{color:C.hot,marginTop:4}}>{feito.avisos.join(" ")}</div>:null}
+    </div>}
+  </div>;
+}
+
 function QuadroEmpreendimento({conta,acoes,aoMudar,ocupado,setOcupado}){
   const [feito,setFeito]=useState(null);
   const ligado=!!conta.empreendimento;

@@ -2638,6 +2638,8 @@ db.exec("CREATE INDEX IF NOT EXISTS idx_acessos_master_org ON acessos_master(org
   /* Só leads do formulário (11/11/2026, services/so-formulario.js): número que
      escreve sem ter vindo de um formulário não entra no CRM. Nulo = como sempre. */
   if (!o.includes("so_formulario")) db.exec("ALTER TABLE orgs ADD COLUMN so_formulario INTEGER");
+  // Correspondente Caixa Aqui (15/12/2026, services/kit-cca.js): nulo = conta de imóveis, como sempre.
+  if (!o.includes("correspondente")) db.exec("ALTER TABLE orgs ADD COLUMN correspondente INTEGER");
   // Ler áudios e fotos do cliente automaticamente (services/leitura-midia.js). Nulo = sim.
   if (!o.includes("ler_midia")) db.exec("ALTER TABLE orgs ADD COLUMN ler_midia INTEGER");
   /* A IA abre a conversa com o lead de formulário (12/11/2026, services/robo.js →
