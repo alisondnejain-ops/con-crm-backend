@@ -83,6 +83,9 @@ function resumo(req, org) {
     pendentes: n(`SELECT COUNT(*) n FROM users u WHERE u.org_id = ? AND u.status IN ('pendente','aguardando_aprovacao')${semMaster("u")}`, org.id),
     leads: n("SELECT COUNT(*) n FROM leads WHERE org_id = ?", org.id),
     na_fila: n("SELECT COUNT(*) n FROM leads WHERE org_id = ? AND assigned_to IS NULL", org.id),
+    // Imóveis cujo captador veio de um arquivo e não está ligado a ninguém da
+    // equipe: ninguém além da gestão consegue editar esses imóveis.
+    captadores_sem_conta: n("SELECT COUNT(*) n FROM produtos WHERE org_id = ? AND captador_id IS NULL AND captador_nome IS NOT NULL AND captador_nome <> ''", org.id),
     whatsapp: !!org.wa_connected,
     /* A marca entra no resumo porque é ele que o master recebe ao ENTRAR numa
        imobiliária. Sem isso o master trabalharia com a cor da casa anterior. */

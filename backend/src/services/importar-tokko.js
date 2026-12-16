@@ -331,10 +331,26 @@ export function ligarCaptadores(orgId) {
   const nomes = db.prepare("SELECT DISTINCT captador_nome n FROM produtos WHERE org_id=? AND captador_id IS NULL AND captador_nome IS NOT NULL AND captador_nome <> ''").all(orgId).map(r => r.n);
   let ligados = 0;
   const upd = db.prepare("UPDATE produtos SET captador_id=? WHERE org_id=? AND captador_id IS NULL AND captador_nome=?");
+  const sobra = [];
   for (const nome of nomes) {
     const u = porInteiro.get(semAcento(nome)) || (chaveCurta(nome) && porCurto.get(chaveCurta(nome))) || null;
-    if (u) ligados += upd.run(u.id, orgId, nome).changes;
+    if (u) ligados += upd.run(u.id, orgId, nome).changes; else sobra.push(nome);
   }
+  /* Terceira tentativa: um nome contido no outro, com o mesmo primeiro nome
+     ("Augusto" na equipe e "Augusto Cabral" no Tokko). Só liga quando há UMA
+     pessoa possível para o nome e esse nome é o ÚNICO que cairia nessa pessoa:
+     dois captadores do arquivo nunca viram a mesma conta por palpite. */
+  const palavras = (n) => semAcento(n).split(" ").filter(Boolean);
+  const contido = (a, b) => a.every(w => b.includes(w));
+  const escolha = new Map();
+  for (const nome of sobra) {
+    const pn = palavras(nome); if (!pn.length) continue;
+    const cand = equipe.filter(u => { const pu = palavras(u.name); return pu.length && pu[0] === pn[0] && (contido(pu, pn) || contido(pn, pu)); });
+    if (cand.length === 1) escolha.set(nome, cand[0]);
+  }
+  const vezes = new Map();
+  for (const u of escolha.values()) vezes.set(u.id, (vezes.get(u.id) || 0) + 1);
+  for (const [nome, u] of escolha) if (vezes.get(u.id) === 1) ligados += upd.run(u.id, orgId, nome).changes;
   return ligados;
 }
 /* Os nomes de captador que ainda não têm conta ligada, com quantos imóveis. */
