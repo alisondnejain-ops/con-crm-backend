@@ -223,7 +223,7 @@ r.post("/captadores/ligar", (req, res) => {
   res.json({ ...x, captadores: captadoresSemConta(req.user.org_id) });
 });
 // Uma vez a cada start: liga sozinho os nomes que batem com alguém da equipe (contas já importadas).
-setTimeout(() => { try { for (const o of db.prepare("SELECT DISTINCT org_id FROM produtos WHERE captador_id IS NULL AND captador_nome IS NOT NULL").all()) ligarCaptadores(o.org_id); } catch (e) { console.warn("[captadores]", e.message); } }, 5000).unref?.();
+setTimeout(() => { try { for (const o of db.prepare("SELECT DISTINCT org_id FROM produtos WHERE captador_id IS NOT NULL OR captador_nome IS NOT NULL").all()) ligarCaptadores(o.org_id); } catch (e) { console.warn("[captadores]", e.message); } }, 5000).unref?.();
 
 r.get("/opcoes", (req, res) => {
   const lista = (campo) => db.prepare(`SELECT DISTINCT ${campo} v FROM produtos WHERE org_id=? AND ${campo} IS NOT NULL AND ${campo} <> '' ORDER BY ${campo}`)
