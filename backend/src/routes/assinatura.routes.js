@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import { planosParaTela, planoPorId, planoDaFamilia, planosDe, mesesPagos } from "../services/planos.js";
 import { RECURSOS, ehRecurso, recursosDaOrg, situacaoDoRecurso, registrarContratacao, avulsoDaAssinatura,
   avulsoPago, avulsoCancelado } from "../services/recursos.js";
-import { cobrancasDaAssinatura } from "../services/asaas.js";
+import { cobrancasDaAssinatura, cobrancasDoCliente } from "../services/asaas.js";
 import * as pagarme from "../services/pagarme.js";
 import { provedorDe } from "../services/cobranca.js";
 import { situacaoDosCreditos, novaCompra, marcarCobranca, compraPorCobranca, compraPorPedido, confirmarCompra,
@@ -131,9 +131,17 @@ r.post("/webhooks/asaas", async (req, res) => {
 
     // Com uma imobiliária só, o evento é dela. Quando abrir para várias, a
     // busca passa a ser pelo asaas_subscription_id — por isso ele já é gravado.
-    const org = assinatura
+    /* O PLANO ANUAL NÃO TEM ASSINATURA (16/12/2026, o Eleandro pagou o anual
+       e a conta continuou em atraso): ele é um parcelamento (`/payments`), e
+       a cobrança chega sem `subscription`. Sem esta segunda busca, o aviso de
+       pago caía no consolo de "imobiliária única" e, com mais de uma conta,
+       era ignorado. O cliente do Asaas é um por conta (`asaas_customer_id`);
+       proposta, crédito, ferramenta e boleto já foram separados acima. */
+    const cliente = req.body?.payment?.customer || null;
+    const org = (assinatura
       ? db.prepare("SELECT * FROM orgs WHERE asaas_subscription_id = ?").get(assinatura)
-      : null;
+      : null)
+      || (cliente ? db.prepare("SELECT * FROM orgs WHERE asaas_customer_id = ?").get(cliente) : null);
     /* Sem o id da assinatura, só dá para adivinhar quando existe UMA
        imobiliária. Com várias, creditar o pagamento na primeira da lista
        liberaria a conta errada e deixaria quem pagou bloqueado. */
@@ -229,6 +237,41 @@ async function tentarConfirmarCartao(org) {
   }
 }
 
+/* SEGUNDA CHANCE PARA O PAGAMENTO DO PLANO (16/12/2026). O webhook do Asaas
+   não reenvia o aviso que já respondemos com 200 — e o do plano anual era
+   ignorado (ver o webhook). Quando a conta aparece em atraso, travada ou
+   esperando o pagamento, a tela pergunta ao Asaas as cobranças PAGAS deste
+   cliente e credita as do plano que ainda não estão no histórico.
+
+   Só entra cobrança do PLANO: a da assinatura da conta, ou uma parcela de
+   parcelamento com "Plano" na descrição (é como o plano anual é criado).
+   Proposta, boleto, ferramenta e crédito de IA têm o próprio caminho e ficam
+   de fora. No máximo uma consulta a cada 5 minutos por conta; nunca lança. */
+const ultimaConferencia = new Map();
+async function conferirPagamentosDoPlano(org) {
+  if (!org || !org.asaas_customer_id || !asaasConfigurado() || provedorDe(org) !== "asaas") return;
+  const st = situacao(org.id).status;
+  if (!["atrasado", "bloqueado", "vencendo", "aguardando_cartao", "liberado"].includes(st)) return;
+  const agora = Date.now();
+  if (agora - (ultimaConferencia.get(org.id) || 0) < 5 * 60000) return;
+  ultimaConferencia.set(org.id, agora);
+  try {
+    const lista = (await cobrancasDoCliente(org.asaas_customer_id))?.data || [];
+    for (const p of lista) {
+      if (!["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status)) continue;
+      const doPlano = (org.asaas_subscription_id && p.subscription === org.asaas_subscription_id)
+        || (p.installment && !p.subscription && /Plano /.test(p.description || ""));
+      if (!doPlano) continue;
+      if (propostaPorAsaas(p.id, p.installment) || boletoPorCobranca("asaas", p.id) || compraPorCobranca("asaas", p.id)) continue;
+      const pagoEm = Date.parse(p.clientPaymentDate || p.paymentDate || p.confirmedDate || "") || agora;
+      registrarPagamento(org.id, { valor: p.value, origem: "asaas", asaasId: p.id, quando: pagoEm,
+        meses: mesesPagos(org.plano_id, p.value) });
+    }
+  } catch (e) {
+    console.warn(`[asaas] não consegui conferir os pagamentos de "${org.name}": ${e.message}`);
+  }
+}
+
 // Situação da assinatura. Todo mundo consulta: é o que desenha a tarja de
 // aviso e a tela de bloqueio, e o corretor precisa saber por que parou.
 // Quem não é o dono recebe só o estado — sem valor, plano ou link.
@@ -237,6 +280,7 @@ r.get("/assinatura", authRequired, async (req, res) => {
   const orgAtual = db.prepare("SELECT * FROM orgs WHERE id = ?").get(req.user.org_id);
   if (orgAtual && orgAtual.exige_cartao && !orgAtual.cartao_confirmado_em)
     await tentarConfirmarCartao(orgAtual);
+  await conferirPagamentosDoPlano(orgAtual);
   const s = situacao(req.user.org_id, { dono });
   /* `valor_mensal` vem separado do `valor` da situação, e é de propósito.
 
