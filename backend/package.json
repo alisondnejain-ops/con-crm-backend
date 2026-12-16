@@ -131,6 +131,7 @@
     "teste:ferramentas": "node testes/ferramentas.mjs",
     "teste:pagarme": "node testes/pagarme.mjs",
     "teste:boleto": "node testes/boleto.mjs",
+    "teste:anual-asaas": "node testes/anual-asaas.mjs",
     "teste:ambiente-interno": "node testes/ambiente-interno.mjs",
     "teste:respondido": "node testes/respondido-nao-e-novo.mjs",
     "teste:defeitos-fernando": "node testes/defeitos-fernando.mjs",

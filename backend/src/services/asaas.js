@@ -145,6 +145,11 @@ export const lerPagamento = (pagamentoId) => chamar(`/payments/${pagamentoId}`);
 export const apagarPagamentoAsaas = (pagamentoId) => chamar(`/payments/${pagamentoId}`, { metodo: "DELETE" });
 export const apagarParcelamentoAsaas = (parcelamentoId) => chamar(`/installments/${parcelamentoId}`, { metodo: "DELETE" });
 
+/* As cobranças de um cliente (16/12/2026): é por aqui que a parcela do plano
+   ANUAL é reencontrada, porque ela não tem assinatura (ver o webhook). */
+export const cobrancasDoCliente = (clienteId) =>
+  chamar(`/payments?customer=${encodeURIComponent(clienteId)}&limit=100`);
+
 export const cobrancasDaAssinatura = (assinaturaId) =>
   chamar(`/subscriptions/${assinaturaId}/payments`);
 
