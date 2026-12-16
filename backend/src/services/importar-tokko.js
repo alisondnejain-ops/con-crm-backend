@@ -321,7 +321,24 @@ export function importar(orgId, user, lidos) {
    primeiro e último nome — e só quando UMA pessoa da equipe bate. Na dúvida,
    não liga: a gestão escolhe em "Ligar captadores". */
 const chaveCurta = (n) => { const p = semAcento(n).split(" ").filter(Boolean); return p.length >= 2 ? `${p[0]} ${p[p.length - 1]}` : null; };
+/* Captador ligado a uma conta que não está mais ativa (removida, recusada,
+   apagada, ou conta refeita): o imóvel ficava preso a ela e ninguém além da
+   gestão editava. Passa para a conta ativa da mesma pessoa nesta imobiliária
+   (mesmo e-mail); sem ela, solta o imóvel com o nome escrito, para as
+   tentativas por nome abaixo e o "Ligar captadores" acharem. */
+function soltarCaptadoresInativos(orgId) {
+  const presos = db.prepare(`SELECT DISTINCT p.captador_id id FROM produtos p
+    LEFT JOIN users u ON u.id = p.captador_id AND u.org_id = p.org_id
+    WHERE p.org_id=? AND p.captador_id IS NOT NULL AND (u.id IS NULL OR u.status <> 'ativo' OR COALESCE(u.master,0)=1)`).all(orgId);
+  for (const { id } of presos) {
+    const velho = db.prepare("SELECT name, email FROM users WHERE id=?").get(id);
+    const novo = velho?.email ? db.prepare("SELECT id, name FROM users WHERE org_id=? AND status='ativo' AND COALESCE(master,0)=0 AND lower(email)=lower(?)").get(orgId, velho.email) : null;
+    if (novo) db.prepare("UPDATE produtos SET captador_id=?, captador_nome=? WHERE org_id=? AND captador_id=?").run(novo.id, novo.name, orgId, id);
+    else db.prepare("UPDATE produtos SET captador_id=NULL, captador_nome=COALESCE(NULLIF(captador_nome,''), ?) WHERE org_id=? AND captador_id=?").run(velho?.name || null, orgId, id);
+  }
+}
 export function ligarCaptadores(orgId) {
+  soltarCaptadoresInativos(orgId);
   const equipe = db.prepare("SELECT id, name FROM users WHERE org_id=? AND status='ativo' AND COALESCE(master,0)=0").all(orgId);
   const porInteiro = new Map(), porCurto = new Map();
   for (const u of equipe) {

@@ -135,6 +135,16 @@ await caso("8b. Nome curto na equipe (Augusto) liga com o nome completo do arqui
   assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:41'").get().captador_id, null, "dois nomes do arquivo para o mesmo Bruno: fica para a gestão");
   assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:42'").get().captador_id, null);
 });
+await caso("8c. Imóvel preso a uma conta removida passa para a conta nova da mesma pessoa e ela edita", async () => {
+  const velho = novo("Carlos Mota", "carlos-velho@t.com", "corretor");
+  const x = `<?xml version="1.0" encoding="UTF-8"?><properties>${imovel({ id: "50", status: "2", produtor: "CARLOS MOTA" })}</properties>`;
+  r = await enviar(G, x, false); assert.equal(r.body.criados, 1);
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:50'").get().captador_id, velho);
+  db.prepare("UPDATE users SET status='removido' WHERE id=?").run(velho);
+  const nova = novo("Carlos Mota", "carlos@t.com", "corretor");
+  await get(G, "/produtos/captadores/sem-conta");
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:50'").get().captador_id, nova, "saiu da conta removida e ligou na conta ativa");
+});
 await caso("9. O código do imóvel é o que veio no arquivo (reference_code), no site e na busca por código", async () => {
   await fetch(`${BASE}/site`, { method: "PATCH", headers: { authorization: "Bearer " + G, "content-type": "application/json" }, body: JSON.stringify({ ligado: true, whatsapp: "(27) 99999-0000", slug: "imob-t" }) });
   const html = await (await fetch(`${BASE}/imoveis/imob-t?busca=1&codigo=ap30`)).text();
