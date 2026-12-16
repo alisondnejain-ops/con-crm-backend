@@ -145,6 +145,15 @@ await caso("8c. Imóvel preso a uma conta removida passa para a conta nova da me
   await get(G, "/produtos/captadores/sem-conta");
   assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:50'").get().captador_id, nova, "saiu da conta removida e ligou na conta ativa");
 });
+await caso("8d. Duas contas com o mesmo nome: remover a duplicada pela Equipe passa os imóveis para a que ficou, e ela edita", async () => {
+  const a1 = novo("Augusto Cabral", "aug1@t.com", "corretor"), a2 = novo("Augusto Cabral", "aug2@t.com", "corretor");
+  const x = `<?xml version="1.0" encoding="UTF-8"?><properties>${imovel({ id: "60", status: "2", produtor: "Augusto Cabral" })}</properties>`;
+  r = await enviar(G, x, false); assert.equal(r.body.criados, 1);
+  { const c = db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:60'").get().captador_id; assert.equal(c, null, "dois iguais: na dúvida, não liga (ligou em " + db.prepare("SELECT name,email FROM users WHERE id=?").get(c)?.email + ")"); }
+  const rm = await fetch(`${BASE}/auth/users/${a1}/remover`, { method: "POST", headers: { authorization: "Bearer " + G, "content-type": "application/json" }, body: JSON.stringify({ destino_leads: a2 }) });
+  assert.equal(rm.status, 200);
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:60'").get().captador_id, a2, "ficou com a conta que sobrou");
+});
 await caso("9. O código do imóvel é o que veio no arquivo (reference_code), no site e na busca por código", async () => {
   await fetch(`${BASE}/site`, { method: "PATCH", headers: { authorization: "Bearer " + G, "content-type": "application/json" }, body: JSON.stringify({ ligado: true, whatsapp: "(27) 99999-0000", slug: "imob-t" }) });
   const html = await (await fetch(`${BASE}/imoveis/imob-t?busca=1&codigo=ap30`)).text();
