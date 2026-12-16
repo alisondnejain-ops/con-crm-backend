@@ -126,6 +126,15 @@ await caso("8. Captador com nome diferente: liga por primeiro e último nome; o 
   const ed = await fetch(`${BASE}/produtos/${id}`, { method: "PATCH", headers: { authorization: "Bearer " + M, "content-type": "application/json" }, body: JSON.stringify({ ...atual, titulo: "Editado pela Marina" }) });
   assert.equal(ed.status, 200, "a captadora edita o imóvel importado");
 });
+await caso("8b. Nome curto na equipe (Augusto) liga com o nome completo do arquivo (Augusto Cabral); dois Brunos não viram um só", async () => {
+  const augusto = novo("Augusto", "aug@t.com", "corretor");
+  novo("Bruno", "bru@t.com", "corretor");
+  const x = `<?xml version="1.0" encoding="UTF-8"?><properties>${imovel({ id: "40", status: "2", produtor: "AUGUSTO CABRAL" })}${imovel({ id: "41", status: "2", produtor: "Bruno Lima" })}${imovel({ id: "42", status: "2", produtor: "Bruno Alves" })}</properties>`;
+  r = await enviar(G, x, false); assert.equal(r.body.criados, 3);
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:40'").get().captador_id, augusto, "Augusto = Augusto Cabral");
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:41'").get().captador_id, null, "dois nomes do arquivo para o mesmo Bruno: fica para a gestão");
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:42'").get().captador_id, null);
+});
 await caso("9. O código do imóvel é o que veio no arquivo (reference_code), no site e na busca por código", async () => {
   await fetch(`${BASE}/site`, { method: "PATCH", headers: { authorization: "Bearer " + G, "content-type": "application/json" }, body: JSON.stringify({ ligado: true, whatsapp: "(27) 99999-0000", slug: "imob-t" }) });
   const html = await (await fetch(`${BASE}/imoveis/imob-t?busca=1&codigo=ap30`)).text();

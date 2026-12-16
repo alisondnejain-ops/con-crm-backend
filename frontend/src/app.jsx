@@ -5994,7 +5994,7 @@ function HubContas({acoes,session,aoEntrar,aoSair,isMobile}){
               <div style={{background:C.greenSoft,width:38,height:38,borderRadius:11,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                 <Icon n="pin" size={18} color={C.greenDeep}/></div>
               <div style={{flex:1,minWidth:0}}>
-                <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15.5,fontWeight:700,lineHeight:1.2}}>{c.nome}{c.correspondente&&<span style={{marginLeft:7,background:C.greenSoft,color:C.greenDeep,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700,fontFamily:FONT,verticalAlign:"middle"}}>CCA</span>}</div>
+                <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15.5,fontWeight:700,lineHeight:1.2}}>{c.nome}{c.correspondente&&<span style={{marginLeft:7,background:C.greenSoft,color:C.greenDeep,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700,fontFamily:FONT,verticalAlign:"middle"}}>CCA</span>}{c.captadores_sem_conta>0&&<span title="Imóveis com captador sem conta ligada: só a gestão edita. A gestão liga em Imóveis → Ligar captadores." style={{marginLeft:7,background:C.amberSoft,color:C.amber,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700,verticalAlign:"middle"}}>{c.captadores_sem_conta} imóv. sem captador</span>}</div>
                 <div style={{color:C.faint,fontSize:10.5,fontFamily:MONO,marginTop:2}}>{c.codigo}</div>
               </div>
               {c.assinatura.cobranca&&<span style={{background:CORES[c.assinatura.status]+"18",color:CORES[c.assinatura.status],
@@ -6195,7 +6195,7 @@ function Autonomos({acoes,isMobile,contas,aoMudar,aoEntrar}){
         return <div key={c.id} style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,
           padding:"12px 13px",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
           <div style={{flex:1,minWidth:160}}>
-            <div style={{color:C.ink,fontSize:13.5,fontWeight:600}}>{c.nome}{c.correspondente&&<span style={{marginLeft:7,background:C.greenSoft,color:C.greenDeep,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700}}>CCA</span>}</div>
+            <div style={{color:C.ink,fontSize:13.5,fontWeight:600}}>{c.nome}{c.correspondente&&<span style={{marginLeft:7,background:C.greenSoft,color:C.greenDeep,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700}}>CCA</span>}{c.captadores_sem_conta>0&&<span title="Imóveis com captador sem conta ligada: só a gestão edita. A gestão liga em Imóveis → Ligar captadores." style={{marginLeft:7,background:C.amberSoft,color:C.amber,borderRadius:999,padding:"2px 7px",fontSize:10,fontWeight:700,verticalAlign:"middle"}}>{c.captadores_sem_conta} imóv. sem captador</span>}</div>
             <div style={{color:C.faint,fontSize:11,fontFamily:MONO}}>{c.codigo} · {c.leads} lead(s)</div>
           </div>
           <span style={{background:st.bg,color:st.c,fontSize:10.5,fontWeight:700,padding:"3px 10px",borderRadius:999}}>
