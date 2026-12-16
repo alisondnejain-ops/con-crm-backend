@@ -19,6 +19,7 @@ import { podeTentar, zerarTentativas, faltamSegundos, ipDe, semSegredo, mascarar
 import { mapaDeRecursos } from "../services/recursos.js";
 import { tabelaLibera, pessoasNoAlcance, alcanceDe, gerenciaDe } from "../services/acesso.js";
 import { codigoAtual, acessosDaConta, encerrarAcessos, contaPedeCodigo, ACESSO_HORAS, ACESSO_LIVRE_HORAS, acessoLivre, usadoHoje, implantacaoAtiva } from "../services/acesso-master.js";
+import { ligarCaptadores } from "../services/importar-tokko.js";
 import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/leitura-midia.js";
 
 const r = Router();
@@ -1139,6 +1140,11 @@ r.post("/users/:id/remover", authRequired, roles("adm", "sdr"), (req, res) => {
      O gestor clicava no botao, via o nome sumir da tela e ia dormir tranquilo.
      E o pior caso deste sistema: quem sai brigado sai com a base na mao. */
   encerrarSessoes(u.id);
+  /* Os imóveis que essa conta captou saem dela na hora: vão para a conta
+     ativa da mesma pessoa (mesmo e-mail ou o mesmo nome, sem ambiguidade);
+     sem par, ficam com o nome escrito para "Ligar captadores". É o que une
+     uma conta duplicada à que ficou (16/12/2026, o Augusto da Chiabai). */
+  try { ligarCaptadores(req.user.org_id); } catch (e) { console.warn("[captadores]", e.message); }
 
   res.json({ ok: true, nome: u.name, leads_movidos: abertos, destino: destino ? destino.name : "fila da catraca",
     aviso_acesso: "O acesso dela ao CRM foi encerrado imediatamente, em todos os aparelhos." });

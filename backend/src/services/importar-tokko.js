@@ -228,7 +228,10 @@ export async function lerBackup(texto, { todos = false } = {}) {
    texto — o histórico de quem captou não se perde. */
 function captadoresDaConta(orgId) {
   const mapa = new Map();
-  for (const u of db.prepare("SELECT id,name FROM users WHERE org_id=? AND status='ativo'").all(orgId)) mapa.set(semAcento(u.name), u);
+  // Duas contas com o mesmo nome: não escolhe uma ao acaso (ligava na última, 16/12/2026).
+  for (const u of db.prepare("SELECT id,name FROM users WHERE org_id=? AND status='ativo' AND COALESCE(master,0)=0").all(orgId)) {
+    const k = semAcento(u.name); mapa.set(k, mapa.has(k) ? null : u);
+  }
   return mapa;
 }
 
@@ -237,7 +240,7 @@ export function previa(orgId, lidos) {
   const equipe = captadoresDaConta(orgId);
   const novos = lidos.imoveis.filter(p => !ja.has("tokko:" + p.tokko_id));
   const cont = (f) => { const c = {}; for (const p of novos) { const k = f(p) || "—"; c[k] = (c[k] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1]); };
-  const captadores = cont(p => p.captador_nome).map(([nome, n]) => ({ nome, imoveis: n, na_equipe: equipe.has(semAcento(nome)) ? equipe.get(semAcento(nome)).name : null }));
+  const captadores = cont(p => p.captador_nome).map(([nome, n]) => ({ nome, imoveis: n, na_equipe: equipe.get(semAcento(nome))?.name || null }));
   return {
     no_arquivo: lidos.total,
     entram: novos.length,
