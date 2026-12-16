@@ -371,6 +371,22 @@ export function ligarCaptadores(orgId) {
   const vezes = new Map();
   for (const u of escolha.values()) vezes.set(u.id, (vezes.get(u.id) || 0) + 1);
   for (const [nome, u] of escolha) if (vezes.get(u.id) === 1) ligados += upd.run(u.id, orgId, nome).changes;
+  /* Quarta tentativa: só o primeiro nome (16/12/2026, "Augusto Cabral" no
+     Tokko e "Augusto Caliari" na equipe, que são a mesma pessoa). Liga só
+     quando o primeiro nome é de UMA pessoa da equipe, de UM nome que sobrou
+     do arquivo, e essa pessoa ainda não é captadora de imóvel com outro
+     nome do arquivo (aí seria outra pessoa com o mesmo primeiro nome). */
+  const resto = sobra.filter(n => !(escolha.has(n) && vezes.get(escolha.get(n).id) === 1));
+  const primeiro = (n) => palavras(n)[0] || "";
+  for (const nome of resto) {
+    const fw = primeiro(nome); if (!fw) continue;
+    if (new Set(resto.filter(n => primeiro(n) === fw).map(semAcento)).size !== 1) continue;
+    const cand = equipe.filter(u => primeiro(u.name) === fw);
+    if (cand.length !== 1) continue;
+    const outro = db.prepare("SELECT 1 FROM produtos WHERE org_id=? AND captador_id=? AND importado_de LIKE 'tokko:%' AND captador_nome IS NOT NULL AND lower(captador_nome) <> lower(?) LIMIT 1").get(orgId, cand[0].id, nome);
+    if (outro) continue;
+    ligados += upd.run(cand[0].id, orgId, nome).changes;
+  }
   return ligados;
 }
 /* Os nomes de captador que ainda não têm conta ligada, com quantos imóveis. */

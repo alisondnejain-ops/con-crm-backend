@@ -154,6 +154,17 @@ await caso("8d. Duas contas com o mesmo nome: remover a duplicada pela Equipe pa
   assert.equal(rm.status, 200);
   assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:60'").get().captador_id, a2, "ficou com a conta que sobrou");
 });
+await caso("8e. Só o primeiro nome bate (Augusto Caliari na equipe, Augusto Cabral no arquivo): liga quando é a única pessoa dos dois lados", async () => {
+  db.prepare("UPDATE users SET status='removido' WHERE name LIKE 'Augusto%'").run();
+  const caliari = novo("Augusto Caliari", "caliari@t.com", "corretor");
+  novo("Rafael Souza", "raf@t.com", "corretor"); novo("Rafael Lima", "raf2@t.com", "corretor");
+  const x = `<?xml version="1.0" encoding="UTF-8"?><properties>${imovel({ id: "70", status: "2", produtor: "Augusto Cabral" })}${imovel({ id: "71", status: "2", produtor: "Rafael Dias" })}</properties>`;
+  r = await enviar(G, x, false); assert.equal(r.body.criados, 2);
+  await get(G, "/produtos/captadores/sem-conta");
+  const id = db.prepare("SELECT id, captador_id FROM produtos WHERE importado_de='tokko:70'").get();
+  assert.equal(id.captador_id, caliari, "Augusto Cabral -> Augusto Caliari");
+  assert.equal(db.prepare("SELECT captador_id FROM produtos WHERE importado_de='tokko:71'").get().captador_id, null, "dois Rafaéis na equipe: não liga");
+});
 await caso("9. O código do imóvel é o que veio no arquivo (reference_code), no site e na busca por código", async () => {
   await fetch(`${BASE}/site`, { method: "PATCH", headers: { authorization: "Bearer " + G, "content-type": "application/json" }, body: JSON.stringify({ ligado: true, whatsapp: "(27) 99999-0000", slug: "imob-t" }) });
   const html = await (await fetch(`${BASE}/imoveis/imob-t?busca=1&codigo=ap30`)).text();
