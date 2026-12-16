@@ -909,10 +909,13 @@ r.post("/esqueci-senha", async (req, res) => {
      resposta; o e-mail só vai para o dono do endereço. Mantém o tipo do
      convite (o fundador continua fundador; quem precisa de aprovação continua
      precisando). */
-  if (u && u.status === "pendente" && !u.pass_hash && u.invite_tipo !== "redefinicao") {
+  if (u && u.status === "pendente" && !u.pass_hash) {
     const token = newToken();
-    db.prepare("UPDATE users SET invite_token=NULL, invite_hash=?, invite_expires=? WHERE id=?")
-      .run(resumoDeConvite(token), Date.now() + 7 * 86400000, u.id);
+    /* Um "Nova senha" gerado antes da correção deixou o tipo como
+       redefinição: volta a ser convite, senão a pessoa nunca ativa. */
+    const tipo = u.invite_tipo && u.invite_tipo !== "redefinicao" ? u.invite_tipo : "convite";
+    db.prepare("UPDATE users SET invite_token=NULL, invite_hash=?, invite_expires=?, invite_tipo=? WHERE id=?")
+      .run(resumoDeConvite(token), Date.now() + 7 * 86400000, tipo, u.id);
     const link = `${siteUrl(req)}/definir-senha?token=${token}`;
     const org = db.prepare("SELECT name FROM orgs WHERE id = ?").get(u.org_id);
     let saiu = false;
@@ -985,10 +988,17 @@ r.post("/users/:id/redefinir-senha", authRequired, roles("adm"), async (req, res
   if (u.status === "removido" || u.status === "recusado")
     return res.status(409).json({ error: "Essa pessoa não está mais na equipe. Aprove o cadastro antes." });
 
+  /* QUEM NUNCA DEFINIU SENHA RECEBE O CONVITE, NÃO UMA REDEFINIÇÃO
+     (16/12/2026, a Janaína da Chiabai). A redefinição não mexe no status:
+     criada a senha por ela, a pessoa continuava "pendente" e não entrava —
+     e o "Esqueci minha senha" deixava de reenviar o convite. Mantém o tipo do
+     convite que ela tinha (quem precisa de aprovação continua precisando). */
+  const nuncaAtivou = u.status === "pendente" && !u.pass_hash;
+  const tipo = nuncaAtivou ? (u.invite_tipo && u.invite_tipo !== "redefinicao" ? u.invite_tipo : "convite") : "redefinicao";
   const token = newToken();
-  const expires = Date.now() + REDEFINICAO_HORAS * 3600000;
-  db.prepare("UPDATE users SET invite_hash=?, invite_expires=?, invite_tipo='redefinicao' WHERE id=?")
-    .run(resumoDeConvite(token), expires, u.id);
+  const expires = Date.now() + (nuncaAtivou ? 7 * 86400000 : REDEFINICAO_HORAS * 3600000);
+  db.prepare("UPDATE users SET invite_token=NULL, invite_hash=?, invite_expires=?, invite_tipo=? WHERE id=?")
+    .run(resumoDeConvite(token), expires, tipo, u.id);
 
   const link = `${siteUrl(req)}/definir-senha?token=${token}`;
   /* Manda por e-mail SE estiver configurado, e devolve o link de qualquer
@@ -997,13 +1007,15 @@ r.post("/users/:id/redefinir-senha", authRequired, roles("adm"), async (req, res
   let enviado = false;
   if (mailConfigured()) {
     try {
-      const { subject, html } = inviteEmail({ name: u.name, link, orgName: "sua imobiliária" });
-      const out = await sendMail({ to: u.email, subject: subject.replace(/convite/i, "nova senha"), html });
+      const org = db.prepare("SELECT name FROM orgs WHERE id = ?").get(u.org_id);
+      const { subject, html } = inviteEmail({ name: u.name, link, orgName: org ? org.name : "sua imobiliária" });
+      const out = await sendMail({ to: u.email, subject: nuncaAtivou ? subject : subject.replace(/convite/i, "nova senha"), html });
       enviado = !!out.sent;
+      if (!out.sent) console.error(`[senha] o e-mail para ${mascararEmail(u.email)} NÃO saiu: ${out.reason}`);
     } catch (e) { console.error("[senha] não consegui enviar o e-mail:", e.message); }
   }
   console.log(`[senha] link de nova senha gerado para ${mascararEmail(u.email)} — ${semSegredo(link)}`);
-  res.json({ ok: true, nome: u.name, email: u.email, link, email_enviado: enviado, horas: REDEFINICAO_HORAS });
+  res.json({ ok: true, nome: u.name, email: u.email, link, email_enviado: enviado, horas: nuncaAtivou ? 7 * 24 : REDEFINICAO_HORAS });
 });
 
 r.post("/users/:id/recusar", authRequired, roles("adm", "sdr"), (req, res) => {

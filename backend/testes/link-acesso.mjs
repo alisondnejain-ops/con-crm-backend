@@ -101,5 +101,21 @@ const sp = await pedir("/auth/set-password", { token: tokenDe(c.d.link), passwor
 assert.equal(sp.status, 200); assert.ok(sp.d.token, "o dono entra direto: " + JSON.stringify(sp.d));
 console.log("✓ 6. O titular entra direto, sem esperar aprovação");
 
+// 7. Corretora da equipe que nunca confirmou: o "Nova senha" do gestor gera o
+//    convite (não a redefinição) e ela entra ativa ao criar a senha.
+const reg = await pedir("/auth/register", { name: "Janaina Teste", email: "janaina@teste.com", phone: "87991112222", adm_code: "T-1" });
+assert.equal(reg.status, 200, JSON.stringify(reg.d));
+const jid = db.prepare("SELECT id FROM users WHERE email = ?").get("janaina@teste.com").id;
+db.prepare("UPDATE users SET invite_tipo='redefinicao' WHERE id=?").run(jid); // o estado deixado pelo botão antigo
+const nsj = await pedir(`/auth/users/${jid}/redefinir-senha`, {}, M);
+assert.equal(nsj.status, 200, JSON.stringify(nsj.d));
+assert.equal(nsj.d.horas, 7 * 24, "convite vale 7 dias");
+assert.equal(db.prepare("SELECT invite_tipo FROM users WHERE id=?").get(jid).invite_tipo, "convite");
+const spj = await pedir("/auth/set-password", { token: tokenDe(nsj.d.link), password: "senha123" });
+assert.equal(spj.status, 200, JSON.stringify(spj.d));
+// Igual ao convite de sempre: sai de "pendente" e vai para a aprovação da gestão.
+assert.equal(db.prepare("SELECT status FROM users WHERE id=?").get(jid).status, "aguardando_aprovacao");
+console.log("✓ 7. Nova senha do gestor para quem nunca confirmou vira convite e confirma o cadastro");
+
 console.log("\nTudo certo ✅");
 fim(0);

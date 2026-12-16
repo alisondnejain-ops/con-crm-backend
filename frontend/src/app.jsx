@@ -22458,7 +22458,7 @@ function PainelRemocao({alvo,candidatos,onConfirmar,onCancelar,isMobile}){
 function LinkNovaSenha({dados,isMobile,aoFechar}){
   const [copiado,setCopiado]=useState(false);
   const copiar=()=>{
-    const texto=`Oi, ${first(dados.nome)}! Para criar uma senha nova no CETRO, abra este link: ${dados.link}`;
+    const texto=`Oi, ${first(dados.nome)}! Para criar a sua senha no CETRO, abra este link: ${dados.link}`;
     const pronto=()=>{setCopiado(true);setTimeout(()=>setCopiado(false),2500);};
     // O clipboard moderno só existe em HTTPS; o método antigo cobre o resto.
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(pronto).catch(()=>{});
@@ -22467,13 +22467,13 @@ function LinkNovaSenha({dados,isMobile,aoFechar}){
   };
   return <div style={{background:C.greenSoft,border:`1px solid ${C.green}44`,borderRadius:12,padding:12,marginTop:10}}>
     <div style={{color:C.greenDeep,fontSize:12.5,fontWeight:700,marginBottom:3}}>
-      Link de nova senha para {first(dados.nome)}
+      Link de senha para {first(dados.nome)}
     </div>
     <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
       {dados.email_enviado
         ?<React.Fragment>Também foi por e-mail para <b>{dados.email}</b>. </React.Fragment>
-        :<React.Fragment>O e-mail ainda não está ligado, então <b>mande você mesmo</b> no WhatsApp. </React.Fragment>}
-      Vale por <b>{dados.horas} horas</b> e só pode ser usado uma vez.
+        :<React.Fragment>O e-mail não saiu, então <b>mande você mesmo</b> no WhatsApp. </React.Fragment>}
+      Vale por <b>{dados.horas>=48?`${Math.round(dados.horas/24)} dias`:`${dados.horas} horas`}</b> e só pode ser usado uma vez.
     </div>
     <div style={{display:"flex",gap:8,flexDirection:isMobile?"column":"row"}}>
       <div style={{flex:1,minWidth:0,background:C.card,border:`1px solid ${C.line}`,borderRadius:10,
