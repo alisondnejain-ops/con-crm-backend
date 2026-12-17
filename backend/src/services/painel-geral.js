@@ -378,8 +378,9 @@ export function visaoGeral(orgId, filtros = {}) {
      degrau não tem nenhuma das duas. */
   const funilAtividade = passos.map((p, i) => ({
     ...p,
-    taxa_sequencial: i === 0 ? null : pct(p.valor, passos[i - 1].valor),
-    taxa_sobre_leads: i === 0 ? null : pct(p.valor, passos[0].valor),
+    // Etapa de cima com zero: não há base, e a tela escreve "—" em vez de 0%.
+    taxa_sequencial: i === 0 || !passos[i - 1].valor ? null : pct(p.valor, passos[i - 1].valor),
+    taxa_sobre_leads: i === 0 || !passos[0].valor ? null : pct(p.valor, passos[0].valor),
   }));
 
   return {

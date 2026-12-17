@@ -28546,8 +28546,9 @@ function FunilAtividadeViz({passos,isMobile}){
               <span style={{color:"#fff",fontFamily:MONO,fontSize:12,fontWeight:700}}>{p.valor}</span>
             </div>
           </div>
-          <div style={{width:isMobile?44:56,flexShrink:0,textAlign:"right",fontSize:10.5,color:C.faint,fontFamily:MONO,lineHeight:1.35}}>
-            {i===0?"base":<span title={`${pctBR(p.taxa_sequencial)} do passo anterior · ${pctBR(p.taxa_sobre_leads)} dos leads trabalhados`}>{pctBR(p.taxa_sobre_leads)}</span>}
+          <div style={{width:isMobile?50:64,flexShrink:0,textAlign:"right",fontSize:10.5,color:C.faint,fontFamily:MONO,lineHeight:1.35}}>
+            {i===0?"base":<span title={`${pctBR(p.taxa_sequencial)} da etapa anterior (${passos[i-1].nome}) · ${pctBR(p.taxa_sobre_leads)} dos leads trabalhados`}>
+              <span style={{color:C.ink,fontWeight:700}}>{pctBR(p.taxa_sequencial)}</span><br/><span style={{fontSize:9.5}}>{pctBR(p.taxa_sobre_leads)} total</span></span>}
           </div>
         </div>;
       })}
