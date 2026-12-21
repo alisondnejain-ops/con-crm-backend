@@ -98,7 +98,7 @@ export async function agirSemResposta(orgId, agora = Date.now()) {
        dele nos relatórios (motivo "ao_gerente"). Uma vez só: o gerente não é
        membro da catraca, então a regra não age de novo. */
     if (l.tempo_acao === "gerente") {
-      const g = gerenteDe(orgId, l.assigned_to);
+      const g = gerenteDe(orgId, l.assigned_to, { lead: true });
       if (!g || !trocarResponsavel(l, g, null, "ao_gerente", { manterFunil: true })) continue;
       feitos.push({ lead_id: l.id, de: l.assigned_to, para: g });
       avisar(g, { titulo: "Lead da sua equipe para você", corpo: `${l.name} estava com ${l.dono_nome}, que não falou com o cliente em ${l.tempo_resposta_min} min (catraca ${l.catraca_nome}). Agora está com você.`, tipo: "transferencia", leadId: l.id }).catch(() => {});

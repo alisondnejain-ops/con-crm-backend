@@ -154,7 +154,7 @@ export async function agirNosVencidos(orgId, agora = Date.now()) {
       if (destino === l.assigned_to) destino = null;
     } else if (l.acao === "gerente") {
       // O gerente do corretor (05/12/2026). Conta como perda do corretor.
-      destino = gerenteDe(orgId, l.assigned_to);
+      destino = gerenteDe(orgId, l.assigned_to, { lead: true });
     }
     if (!destino) continue;
     const ehGerente = l.acao === "gerente";

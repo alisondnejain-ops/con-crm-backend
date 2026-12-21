@@ -42,6 +42,21 @@ caso("3. O gestor da conta (lead repetido, destino 'gestor' da catraca) é quem 
   assert.equal(gerenteDe(org, ana), gerA, "o gerente da Ana continua sendo o dela");
   assert.equal(gerenteDe(org, caio), gerB);
 });
+caso("3b. O diretor não recebe LEAD sozinho (21/12/2026): sai da conta quando o lead vai para alguém", () => {
+  assert.equal(gestorDaConta(org, { lead: true }), null, "só gerentes restritos e o diretor: o lead fica na fila");
+  const solto = novo(org, "Zeca", "corretor");
+  assert.notEqual(gerenteDe(org, solto, { lead: true }), dir, "corretor sem nível não sobe até o diretor");
+  const nTopo = nivel(org, "Diretoria", dir);
+  db.prepare("UPDATE estrutura_niveis SET pai_id=? WHERE id=?").run(nTopo, nA);
+  db.prepare("UPDATE estrutura_niveis SET responsavel_id=NULL WHERE id=?").run(nA);
+  assert.equal(gerenteDe(org, ana), dir, "para avisar, continua subindo até a diretoria");
+  assert.notEqual(gerenteDe(org, ana, { lead: true }), dir, "para entregar o lead, o diretor é pulado");
+  db.prepare("UPDATE users SET na_catraca=1 WHERE id=?").run(dir);
+  assert.equal(gerenteDe(org, ana, { lead: true }), dir, "com a chave Entra na catraca, ele volta a receber");
+  assert.equal(gestorDaConta(org, { lead: true }), dir);
+  db.prepare("UPDATE users SET na_catraca=NULL WHERE id=?").run(dir);
+  db.prepare("UPDATE estrutura_niveis SET responsavel_id=?, pai_id=NULL WHERE id=?").run(gerA, nA);
+});
 caso("4. Conta sem diretor: nada muda (todos os gestores veem a casa)", () => {
   const o2 = conta("Sem diretoria");
   const g1 = novo(o2, "G1", "adm"), g2 = novo(o2, "G2", "adm"), c = novo(o2, "C", "corretor");

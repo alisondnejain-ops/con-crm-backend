@@ -44,32 +44,45 @@ export const REPETIDOS = ["atual", "origem", "gestor", "etapa"];
 /* O primeiro gestor ativo — de preferência um que vê a operação inteira
    (diretoria ou gestor sem restrição): o gerente de uma gerência não recebe
    lead nem aviso da casa toda (08/12/2026). */
-export function gestorDaConta(orgId) {
+export function gestorDaConta(orgId, { lead = false } = {}) {
   const ids = db.prepare(`SELECT id FROM users u WHERE u.org_id = ? AND u.role = 'adm' AND u.status = 'ativo'${semMaster("u")}
     ORDER BY u.created_at`).all(orgId).map(u => u.id);
+  /* O DIRETOR NÃO RECEBE LEAD SOZINHO (21/12/2026, pedido do Ali: o diretor da
+     Chiabai recebia os leads do domingo, quando ninguém estava disponível).
+     Quando a pergunta é "para quem vai ESTE LEAD" (`lead`), o diretor sai da
+     conta, a menos que a diretoria tenha ligado a chave "Entra na catraca"
+     para ele; e o gerente que vê só a equipe dele também não recebe o lead da
+     casa. Sem ninguém, devolve nulo e quem chama deixa o lead onde estava ou na
+     fila. Para AVISAR (sem `lead`), continua como sempre. */
+  if (lead) return ids.find(id => !foraDoAtendimento(orgId, id) && !ehGerenteRestrito(orgId, id)) || null;
   return ids.find(id => !ehGerenteRestrito(orgId, id)) || ids[0] || null;
+}
+function foraDoAtendimento(orgId, id) {
+  const u = db.prepare("SELECT cargo, na_catraca FROM users WHERE id = ? AND org_id = ?").get(id, orgId);
+  return !!u && u.cargo === "diretor" && u.na_catraca !== 1;
 }
 /* O GERENTE DO CORRETOR (05/12/2026, pedido do Ali): o responsável do nível
    em que a pessoa está na Estrutura; nível sem responsável (ou em que ela
    mesma é a responsável) sobe para o de cima. Sem Estrutura, o gestor da
-   conta, como sempre. Nunca devolve a própria pessoa. */
-export function gerenteDe(orgId, userId) {
+   conta, como sempre. Nunca devolve a própria pessoa. Com `lead` (o lead vai
+   para ele), um responsável que é diretor sem a chave da catraca é pulado. */
+export function gerenteDe(orgId, userId, { lead = false } = {}) {
   const u = db.prepare("SELECT nivel_id FROM users WHERE id = ? AND org_id = ?").get(userId, orgId);
   let nivel = u?.nivel_id || null;
   for (let i = 0; nivel && i < 20; i++) {
     const n = db.prepare("SELECT pai_id, responsavel_id FROM estrutura_niveis WHERE id = ? AND org_id = ?").get(nivel, orgId);
     if (!n) break;
-    if (n.responsavel_id && n.responsavel_id !== userId
+    if (n.responsavel_id && n.responsavel_id !== userId && !(lead && foraDoAtendimento(orgId, n.responsavel_id))
       && db.prepare("SELECT 1 FROM users WHERE id = ? AND org_id = ? AND status = 'ativo'").get(n.responsavel_id, orgId)) return n.responsavel_id;
     nivel = n.pai_id;
   }
-  const g = gestorDaConta(orgId);
+  const g = gestorDaConta(orgId, { lead });
   return g && g !== userId ? g : null;
 }
 function reservaDaCatraca(orgId, c, padrao) {
   const f = (c && c.fallback) || padrao;
   if (f === "fila") return { userId: null, fila: true, via: "fila" };
-  if (f === "gestor") return { userId: gestorDaConta(orgId), via: "gestor" };
+  if (f === "gestor") return { userId: gestorDaConta(orgId, { lead: true }), via: "gestor" };
   if (f === "atendente") return { userId: proximoAtendente(orgId), via: "atendente" };
   return { userId: pegarProximo(orgId), via: "principal" };
 }
