@@ -28,7 +28,7 @@ export function aplicarRepetido(orgId, lead, canal, extras = {}) {
     const c = catracasDoLeadNovo(orgId, canal, extras)[0];
     if (!c || !c.repetido || c.repetido === "atual") return null;
     // A gestão do lead que voltou é a do corretor que está com ele (o gerente dele); sem dono, a da casa.
-    const gestor = (lead.assigned_to && gerenteDe(orgId, lead.assigned_to)) || gestorDaConta(orgId);
+    const gestor = (lead.assigned_to && gerenteDe(orgId, lead.assigned_to, { lead: true })) || gestorDaConta(orgId, { lead: true });
     const avisarGestor = (texto) => { if (gestor) avisar(gestor, { titulo: "Lead voltou", corpo: texto, tipo: "transferencia", leadId: lead.id }).catch(() => {}); };
     if (c.repetido === "gestor") {
       if (!gestor || lead.assigned_to === gestor) return null;
