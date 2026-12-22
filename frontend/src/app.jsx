@@ -8412,6 +8412,10 @@ function NuvemDeSuporte({isMobile,irPara,view,nome}){
      precisa (05/10/2026, pedido do Ali — "para o suporte ser mais ágil"). O
      resumo da triagem da IA, quando existe, já vem escrito para conferir. */
   const [formulario,setFormulario]=useState(null);
+  /* Fechar a bolha (22/12/2026, pedido do Ali: no notebook ela cobria o
+     Enviar do Atender). Fica fechada até a página ser recarregada; não é
+     guardada no aparelho, para o suporte não sumir de vez sem ninguém lembrar. */
+  const [escondida,setEscondida]=useState(false);
   const barra=usarAlturaDaBarra();
 
   const carregar=(ler)=>api("/suporte"+(ler?"?ler=1":"")).then(r=>{setD(r);setNaoLidas(ler?0:r.nao_lidas||0);return r;});
@@ -8463,14 +8467,21 @@ function NuvemDeSuporte({isMobile,irPara,view,nome}){
   return <React.Fragment>
     {/* No celular, na conversa, a bolha cobria as mensagens prontas e o
         botão de enviar; ali o suporte fica nas outras telas. */}
-    {!aberta&&!(isMobile&&(view==="atendimento"||view==="conversas"))&&<button onClick={()=>setAberta(true)} aria-label="Suporte" title="Precisa de ajuda? Fale com o suporte"
-      style={{position:"fixed",right:isMobile?12:20,bottom:embaixo,zIndex:isMobile?15:70,width:isMobile?48:52,height:isMobile?48:52,borderRadius:"50%",
-        border:"none",background:C.greenDeep,color:"#fff",cursor:"pointer",boxShadow:"0 8px 24px rgba(10,61,48,.28)",
-        display:"flex",alignItems:"center",justifyContent:"center"}}>
-      <Icon n="msg" size={isMobile?21:22}/>
-      {naoLidas>0&&<span style={{position:"absolute",top:-3,right:-3,minWidth:19,height:19,borderRadius:999,background:C.hot,color:"#fff",
-        fontSize:11,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 5px",border:"2px solid #fff"}}>{naoLidas}</span>}
-    </button>}
+    {!aberta&&!escondida&&!(isMobile&&(view==="atendimento"||view==="conversas"))&&<div style={{position:"fixed",right:isMobile?12:20,bottom:embaixo,zIndex:isMobile?15:70}}>
+      <button onClick={()=>setAberta(true)} aria-label="Suporte" title="Precisa de ajuda? Fale com o suporte"
+        style={{position:"relative",width:isMobile?48:52,height:isMobile?48:52,borderRadius:"50%",
+          border:"none",background:C.greenDeep,color:"#fff",cursor:"pointer",boxShadow:"0 8px 24px rgba(10,61,48,.28)",
+          display:"flex",alignItems:"center",justifyContent:"center"}}>
+        <Icon n="msg" size={isMobile?21:22}/>
+        {naoLidas>0&&<span style={{position:"absolute",top:-3,right:-3,minWidth:19,height:19,borderRadius:999,background:C.hot,color:"#fff",
+          fontSize:11,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 5px",border:"2px solid #fff"}}>{naoLidas}</span>}
+      </button>
+      <button onClick={()=>setEscondida(true)} aria-label="Fechar o botão de suporte" title="Fechar (volta ao recarregar a página)"
+        style={{position:"absolute",top:-6,left:-6,width:22,height:22,borderRadius:"50%",border:`1px solid ${C.line}`,background:"#fff",
+          color:C.sub,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",padding:0,boxShadow:"0 2px 6px rgba(0,0,0,.15)"}}>
+        <Icon n="x" size={12}/>
+      </button>
+    </div>}
     {aberta&&<div className={isMobile?"tela-cheia":undefined} style={{position:"fixed",zIndex:85,display:"flex",flexDirection:"column",background:C.surface,overflow:"hidden",
       ...(isMobile?{inset:0,height:"100dvh"}:{right:20,bottom:20,width:370,height:"min(560px, calc(100dvh - 40px))",borderRadius:16,
         border:`1px solid ${C.line}`,boxShadow:"0 18px 50px rgba(0,0,0,.18)"})}}>
