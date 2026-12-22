@@ -50,6 +50,7 @@ import * as pagarme from "../services/pagarme.js";
 import { pagarmePadrao } from "../services/cobranca.js";
 import { assinarPlanoNoPagarme } from "./assinatura.routes.js";
 import { aplicarKitCca, TRIAL_DIAS_CCA } from "../services/kit-cca.js";
+import { aplicarKitNegocio, ramoDe, TRIAL_DIAS_NEGOCIO } from "../services/kit-negocio.js";
 
 const r = Router();
 
@@ -181,7 +182,14 @@ r.post("/publico/comecar", async (req, res) => {
      descuido descobriria isso na hora de cadastrar o segundo corretor, com a
      equipe olhando. Por isso só o valor exato "imobiliaria" muda o tipo;
      qualquer outra coisa mantém o autônomo, que é o padrão desde sempre. */
-  const tipo = String(req.body?.tipo || "").trim() === "imobiliaria" ? "imobiliaria" : "autonomo";
+  /* OUTRO RAMO (22/12/2026, página /negocio): uma clínica, uma loja… A conta
+     é sempre uma EMPRESA (recepção, consultoras e gestor), sem cartão no
+     cadastro, e quem a monta é a conversa com o assistente na primeira
+     entrada. O ramo é obrigatório: é dele que a conversa parte. */
+  const negocio = String(req.body?.vertical || "").trim() === "negocio";
+  const ramo = negocio ? ramoDe(req.body?.ramo) : null;
+  if (negocio && !ramo) return res.status(400).json({ error: "Diga qual é o ramo do seu negócio (ex.: clínica de estética)." });
+  const tipo = negocio || String(req.body?.tipo || "").trim() === "imobiliaria" ? "imobiliaria" : "autonomo";
 
   /* O CORRESPONDENTE CAIXA AQUI (15/12/2026, página /correspondente): 3 meses
      grátis SEM cartão (decisão do Ali) e o pacote da CCA aplicado na hora. O
@@ -203,7 +211,7 @@ r.post("/publico/comecar", async (req, res) => {
      descobre uma porta que não toca campainha. Então o cadastro segue sem a
      escolha, o log grita, e a resposta diz `plano_reconhecido: false` para a
      página perguntar de novo em vez de fingir que anotou. */
-  const planoPedido = cca ? "" : String(req.body?.plano || "").trim();
+  const planoPedido = cca || negocio ? "" : String(req.body?.plano || "").trim();
   const plano = planoPedido ? planoDaFamilia(planoPedido, tipo) : null;
   if (planoPedido && !plano)
     console.error(`[publico] plano desconhecido vindo do site: "${planoPedido}" para tipo "${tipo}" — cadastro seguiu sem ele`);
@@ -234,7 +242,7 @@ r.post("/publico/comecar", async (req, res) => {
        contratado durante os 14 dias de teste. Ver o comentário em `db.js`. */
     db.prepare(`INSERT INTO orgs (id,name,adm_code,wa_number,wa_connected,distribution_ptr,created_at,tipo,plano_escolhido,exige_cartao,correspondente)
       VALUES (?,?,?,'',0,0,?,?,?,?,?)`)
-      .run(orgId, marca, codigoLivre(marca), agora, tipo, plano ? plano.id : null, cca ? 0 : 1, cca ? 1 : null);
+      .run(orgId, marca, codigoLivre(marca), agora, tipo, plano ? plano.id : null, cca || negocio ? 0 : 1, cca ? 1 : null);
     /* Conta que existe mas nunca foi ativada (pendente, recusada) é
        reaproveitada: quem tentou uma vez e não terminou não pode ficar preso
        para sempre sem conseguir se cadastrar de novo. */
@@ -271,6 +279,10 @@ r.post("/publico/comecar", async (req, res) => {
     try { aplicarKitCca(orgId, { id: userId }); }
     catch (e) { console.error("[publico] pacote da CCA não aplicado:", e.message); }
   }
+  if (negocio) {
+    try { aplicarKitNegocio(orgId, ramo, { id: userId }); }
+    catch (e) { console.error("[publico] pacote de outro ramo não aplicado:", e.message); }
+  }
 
   /* O TESTE NÃO COMEÇA NEM AQUI, NEM NO `set-password` (mudou em 22/09/2026).
 
@@ -290,7 +302,7 @@ r.post("/publico/comecar", async (req, res) => {
       enviado = !!(await sendMail({ to: email, subject, html })).sent;
     } catch (e) { console.error("[publico] e-mail não saiu:", e.message); }
   }
-  console.log(`[publico] conta de teste criada pelo site: ${nome} <${email}> — ${tipo}${cca ? " (CCA)" : ""}`
+  console.log(`[publico] conta de teste criada pelo site: ${nome} <${email}> — ${tipo}${cca ? " (CCA)" : ""}${negocio ? ` (outro ramo: ${ramo})` : ""}`
     + `${plano ? `, plano pretendido ${plano.id}` : ", sem plano escolhido"} — link: ${link}`);
 
   /* O LINK VOLTA NA RESPOSTA, e não só no e-mail.
@@ -301,7 +313,7 @@ r.post("/publico/comecar", async (req, res) => {
      depende de um e-mail chegar é um cadastro que falha em silêncio para uma
      parte das pessoas, e essa parte nunca reclama: ela desiste. */
   res.status(201).json({
-    ok: true, nome, email, link, email_enviado: enviado, dias: cca ? TRIAL_DIAS_CCA : TRIAL_DIAS, correspondente: cca,
+    ok: true, nome, email, link, email_enviado: enviado, dias: cca ? TRIAL_DIAS_CCA : negocio ? TRIAL_DIAS_NEGOCIO : TRIAL_DIAS, correspondente: cca, negocio: ramo,
     tipo,
     plano: plano ? { id: plano.id, nome: plano.nome, mensal: plano.mensal } : null,
     /* Só é `false` quando o site MANDOU um plano e ele não foi reconhecido —

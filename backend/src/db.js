@@ -2640,6 +2640,14 @@ db.exec("CREATE INDEX IF NOT EXISTS idx_acessos_master_org ON acessos_master(org
   if (!o.includes("so_formulario")) db.exec("ALTER TABLE orgs ADD COLUMN so_formulario INTEGER");
   // Correspondente Caixa Aqui (15/12/2026, services/kit-cca.js): nulo = conta de imóveis, como sempre.
   if (!o.includes("correspondente")) db.exec("ALTER TABLE orgs ADD COLUMN correspondente INTEGER");
+  /* Conta de OUTRO RAMO (22/12/2026, services/kit-negocio.js): o texto é o ramo
+     que o dono escreveu no cadastro ("Clínica de estética"). Nulo = imobiliária,
+     como sempre. `negocio_montado_em` marca quando a conversa de montagem com o
+     assistente terminou. `painel_kpis` é o padrão do Painel para a conta toda
+     (a escolha de cada pessoa, em users.painel_kpis, continua valendo por cima). */
+  if (!o.includes("negocio")) db.exec("ALTER TABLE orgs ADD COLUMN negocio TEXT");
+  if (!o.includes("negocio_montado_em")) db.exec("ALTER TABLE orgs ADD COLUMN negocio_montado_em INTEGER");
+  if (!o.includes("painel_kpis")) db.exec("ALTER TABLE orgs ADD COLUMN painel_kpis TEXT");
   // Ler áudios e fotos do cliente automaticamente (services/leitura-midia.js). Nulo = sim.
   if (!o.includes("ler_midia")) db.exec("ALTER TABLE orgs ADD COLUMN ler_midia INTEGER");
   /* A IA abre a conversa com o lead de formulário (12/11/2026, services/robo.js →

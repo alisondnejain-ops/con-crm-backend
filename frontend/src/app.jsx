@@ -138,6 +138,14 @@ const contaEmpreendimento=()=>EMPREENDIMENTO;
    /correspondente ou pelo master no hub. */
 let CORRESPONDENTE=false;
 const contaCorrespondente=()=>CORRESPONDENTE;
+/* CONTA DE OUTRO RAMO (22/12/2026, services/kit-negocio.js): uma clínica, uma
+   loja… Saem Imóveis, Plantão, a simulação de financiamento e o que fala de
+   imóvel; "Corretor(a)" vira "Consultor(a)". NEGOCIO guarda o ramo escrito no
+   cadastro. PAINEL_PADRAO são os indicadores que a conta escolheu (a montagem
+   com o assistente grava). */
+let NEGOCIO=null;
+const contaNegocio=()=>!!NEGOCIO;
+let PAINEL_PADRAO=null;
 /* O CRACHÁ É DA ABA, NÃO DO NAVEGADOR (17/11/2026, relato do Ali: "entro na
    VJ e aparecem os funis da Conecta"). Ficava só no localStorage, que é UM
    para todas as abas: o master com a VJ numa aba e a Conecta na outra
@@ -1757,6 +1765,8 @@ function ConCRM(){
   FILA_POR_ETAPA=!!(org&&org.fila_por_etapa);
   EMPREENDIMENTO=!!(org&&org.empreendimento);
   CORRESPONDENTE=!!(org&&org.correspondente);
+  NEGOCIO=(org&&org.negocio)||null;
+  PAINEL_PADRAO=(org&&Array.isArray(org.painel_kpis)&&org.painel_kpis.length)?org.painel_kpis:null;
   LEITURA_MIDIA=(org&&org.leitura_midia)||{audio:false,imagem:false};
   if(org&&org.id!==PAIS_CONTA_DE){ PAIS_CONTA_DE=org.id; PAIS_CONTA=org.pais_padrao||"BR"; }
   const isMobileRaiz=useIsMobile();
@@ -8249,7 +8259,7 @@ function AnexosEscolhidos({lista,tirar,preparando}){
 }
 
 /* O PAINEL DO ASSISTENTE: folha à direita no computador, tela cheia no celular. */
-function PainelAssistente({aoFechar,isMobile,irPara,menu,aoMudarMenu}){
+function PainelAssistente({aoFechar,isMobile,irPara,menu,aoMudarMenu,inicial}){
   const [d,setD]=useState(null);
   const [texto,setTexto]=useState("");
   const [ocupado,setOcupado]=useState(false);
@@ -8263,6 +8273,14 @@ function PainelAssistente({aoFechar,isMobile,irPara,menu,aoMudarMenu}){
   const arquivoRef=useRef(null);
   useEffect(()=>{ api("/assistente").then(setD).catch(e=>setErro(e.message)); },[]);
   const itens=(d&&d.itens)||[];
+  /* A MONTAGEM DA CONTA DE OUTRO RAMO (22/12/2026): na primeira entrada, a
+     conversa começa sozinha com o ramo do negócio, e o assistente faz as
+     perguntas. Só numa conversa vazia, e uma vez. */
+  const inicialFeito=useRef(false);
+  useEffect(()=>{
+    if(!inicial||inicialFeito.current||!d||d.modo!=="config"||!d.disponivel||itens.length) return;
+    inicialFeito.current=true; enviar(inicial);
+  },[d,inicial]);
   const lista=usarRolagemNoFim(itens.length+(pendente?1:0)+(ocupado?1:0)+(continuando?1:0));
   // Quem decide se a pessoa manda arquivo é o servidor (`d.anexos`): só o gestor.
   const podeAnexar=!!(d&&d.anexos);
@@ -8288,8 +8306,8 @@ function PainelAssistente({aoFechar,isMobile,irPara,menu,aoMudarMenu}){
     const fs=[...(e.clipboardData?.items||[])].filter(i=>i.kind==="file").map(i=>i.getAsFile()).filter(Boolean);
     if(fs.length){ e.preventDefault(); juntar(fs); }
   }:undefined;
-  async function enviar(){
-    const t=texto.trim(); if((!t&&!anexos.length)||ocupado||continuando||preparando) return;
+  async function enviar(forcado){
+    const t=(typeof forcado==="string"?forcado:texto).trim(); if((!t&&!anexos.length)||ocupado||continuando||preparando) return;
     const indo=anexos;
     setTexto(""); setErro(""); setNavegar(null); setOcupado(true);
     setPendente({texto:t,anexos:indo.map(a=>({nome:a.nome,tipo:a.quadros?"video":"",quadros:a.quadros?a.quadros.length:0}))});
@@ -8887,6 +8905,16 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   // conversas abertas buscarem a lista nova sem recarregar a página.
   const [versaoMsgs,setVersaoMsgs]=useState(0);
   const [assistenteAberto,setAssistenteAberto]=useState(false);
+  /* Conta de outro ramo ainda não montada: o assistente abre sozinho na
+     entrada do gestor, uma vez por aba, já com o ramo como primeira mensagem. */
+  const [montagem,setMontagem]=useState(null);
+  useEffect(()=>{
+    if(!org||!org.negocio||org.negocio_montado||!podeGerir(session)||session.master) return;
+    const k="conhub:montagem:"+org.id;
+    try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,"1"); }catch(e){}
+    setMontagem(`Acabei de criar a conta. Meu negócio é: ${org.negocio}. Quero montar o CETRO do meu jeito.`);
+    setAssistenteAberto(true);
+  },[org&&org.id]);
   /* Chamados de suporte esperando a equipe — o número ao lado de "Suporte" no
      menu do ambiente interno. Confere de 30 em 30s, só com a aba visível. */
   const [suporteEsperando,setSuporteEsperando]=useState(0);
@@ -9124,6 +9152,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
     .filter(item=>!(org&&org.empreendimento&&(item[0]==="imoveis"||item[0]==="plantao"||item[0]==="cetrolab")))
     // Correspondente Caixa Aqui: vende crédito, não imóvel. Saem Imóveis (com os portais) e o site.
     .filter(item=>!(org&&org.correspondente&&(item[0]==="imoveis"||item[0]==="cetrolab")))
+    // Conta de outro ramo (services/kit-negocio.js): saem Imóveis (com os portais) e Plantão.
+    .filter(item=>!(org&&org.negocio&&(item[0]==="imoveis"||item[0]==="plantao")))
     .flatMap(item=>org&&org.empreendimento&&item[0]==="funil"?[item,["lotes","pin","Lotes","Principal"]]:[item])
     .concat(org&&org.tipo==="interna"?[["suporte","boia","Suporte","Principal"]]:[])
     /* Disparos e Fluxos só existem para a conta que o CETRO liberou; sem a
@@ -9293,8 +9323,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
         {(podeGerir(session)||liberou("marketing.redes"))&&view==="redes"&&org&&org.marketing_liberado&&<RedesSociais acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {/* Catálogo aberto a todos: é o que tira a equipe do grupo de WhatsApp. */}
         {view==="lotes"&&org&&org.empreendimento&&<TelaLotes acoes={acoes} session={session} isMobile={isMobile} leads={leads} abrirConversa={openLead}/>}
-        {view==="plantao"&&!contaInterna()&&!contaEmpreendimento()&&<Plantao {...{acoes,session,pessoas,isMobile,podeEditar:supervisor||liberou("plantao.escala","editar")}}/>}
-        {view==="imoveis"&&!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<Imoveis {...{acoes,session,pessoas,equipeToda,isMobile,supervisor}}/>}
+        {view==="plantao"&&!contaInterna()&&!contaEmpreendimento()&&!contaNegocio()&&<Plantao {...{acoes,session,pessoas,isMobile,podeEditar:supervisor||liberou("plantao.escala","editar")}}/>}
+        {view==="imoveis"&&!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&!contaNegocio()&&<Imoveis {...{acoes,session,pessoas,equipeToda,isMobile,supervisor}}/>}
         {/* CETROLAB (12/10/2026): o site da imobiliária saiu de Imóveis e virou
             ferramenta própria — tudo do site num lugar só, e é por aqui que os
             modelos novos entram. Só gestor, como a tela antiga. */}
@@ -9310,7 +9340,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
       </div>
     </main>
     {isMobile&&<NavCelular nav={NAV} view={view} setView={setView} aviso={aviso} marca={marcaDe(org)}/>}
-    {assistenteAberto&&<PainelAssistente aoFechar={()=>setAssistenteAberto(false)} isMobile={isMobile} irPara={setView}
+    {assistenteAberto&&<PainelAssistente aoFechar={()=>{setAssistenteAberto(false);setMontagem(null);}} isMobile={isMobile} irPara={setView} inicial={montagem}
       menu={NAV.map(i=>({id:i[0],rotulo:i[2],secao:i[3]||"Principal"}))}
       aoMudarMenu={mudarMenuOrdem}/>}
     {/* O master não ganha a nuvem: o suporte é ele. */}
@@ -10253,7 +10283,7 @@ function FaixaMensagensProntas({lead,acoes,session,versao,onEscolher,onEnviarImo
     {erroArq&&<span style={{color:C.hot,fontSize:11.5,width:"100%"}}>{erroArq}</span>}
   </div>}
   <div style={{display:"flex",gap:6,marginBottom:8,overflowX:"auto",paddingBottom:4}}>
-    {!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<button onClick={onEnviarImovel} style={{fontSize:11,fontWeight:600,padding:"6px 10px",borderRadius:9,border:"1px solid #dce5d4",cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:4,color:"#2c4a35",background:"#fff",flexShrink:0,fontFamily:FONT}}>Enviar imóvel</button>}
+    {!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&!contaNegocio()&&<button onClick={onEnviarImovel} style={{fontSize:11,fontWeight:600,padding:"6px 10px",borderRadius:9,border:"1px solid #dce5d4",cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:4,color:"#2c4a35",background:"#fff",flexShrink:0,fontFamily:FONT}}>Enviar imóvel</button>}
     {daEtapa.length>0&&rotulo(`${lead.status}:`)}
     {daEtapa.map(m=>chip(m,true))}
     {daEtapa.length>0&&gerais.length>0&&rotulo("Gerais:")}
@@ -15748,7 +15778,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
     try{ await api("/distribution/transfer",{method:"POST",body:{lead_id:lead.id,user_id:id}}); await acoes.abrir(lead.id,true); }
     catch(e){ setErroDono(e.message||"Não consegui transferir."); } finally{ setMovendo(false); }
   }
-  const semImovel=contaInterna()||contaEmpreendimento()||contaCorrespondente();
+  const semImovel=contaInterna()||contaEmpreendimento()||contaCorrespondente()||contaNegocio();
   const temCampos=usarCamposPersonalizados(acoes,session).some(c=>c.show_on_lead_profile);
   const cartao={border:"1px solid #e0e7db",borderRadius:12,background:"#fff",padding:"10px 11px",marginTop:10};
 
@@ -16868,7 +16898,7 @@ function QualificacaoDoLead({lead,acoes,session}){
     {!contaInterna()&&<FichaDoCliente lead={lead} acoes={acoes}/>}
     {/* O valor do negócio que está sendo conversado (30/10/2026). Soma no
         cabeçalho das colunas do Funil; venda continua sendo "Registrar venda". */}
-    {!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<div style={{marginTop:10}}><ImovelDeInteresse lead={lead} acoes={acoes}/></div>}
+    {!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&!contaNegocio()&&<div style={{marginTop:10}}><ImovelDeInteresse lead={lead} acoes={acoes}/></div>}
     {!lead.venda&&<div style={{marginTop:10}}>
       <CampoQual rotulo="Valor em negociação" valor={lead.negociacao?fmtMoeda(lead.negociacao):"—"} icone="trend"
         onSalvar={(novo)=>acoes.salvarNegociacao(lead.id,novo)}/></div>}
@@ -16886,7 +16916,7 @@ function SimulacaoEVenda({lead,acoes,aoSimular}){
   const [vendaAberta,setVendaAberta]=useState(false);
   const cheia=!!lead.venda||vendaAberta;
   return <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"stretch",marginTop:14}}>
-    {!contaInterna()&&!contaEmpreendimento()&&<button onClick={aoSimular}
+    {!contaInterna()&&!contaEmpreendimento()&&!contaNegocio()&&<button onClick={aoSimular}
       style={{flex:"1 1 100px",border:`1px solid ${C.green}55`,background:C.greenSoft,color:C.greenDeep,
         borderRadius:11,padding:"10px",fontSize:12.5,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
       <Icon n="chart" size={14}/> Simulação
@@ -20410,7 +20440,7 @@ function Recomendacao({leadId,acoes,onDirecionar,isMobile}){
   </div>;
 }
 
-const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":(CORRESPONDENTE?"Consultor(a)":"Corretor(a)");
+const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":(CORRESPONDENTE||NEGOCIO?"Consultor(a)":"Corretor(a)");
 
 /* ===== ENVIAR IMÓVEL PARA O LEAD =====
    O corretor escolhe o produto e o que vai junto. A localização fica DESMARCADA
@@ -28304,7 +28334,8 @@ function PainelCartao({titulo,sub,chip,acao,children,isMobile,estilo}){
 
 function LinhaKpis({kpis,isMobile,escolha}){
   const interna=contaInterna();
-  const rotulo=(c)=>interna?({vgv:"Valor vendido",visitas:"Demonstrações feitas",agendamentos:"Demonstrações agendadas"}[c.k]||c.label):c.label;
+  const rotulo=(c)=>interna?({vgv:"Valor vendido",visitas:"Demonstrações feitas",agendamentos:"Demonstrações agendadas"}[c.k]||c.label)
+    :contaNegocio()?({vgv:"Valor vendido",vgc:"Comissão",visitas:"Atendimentos realizados"}[c.k]||c.label):c.label;
   const lista=(escolha&&escolha.length?escolha:KPIS_PADRAO)
     .map(k=>KPIS_CATALOGO.find(c=>c.k===k)).filter(c=>c&&kpis[c.k]&&!(interna&&c.k==="vgc"));
   const cards=lista.map((c,i)=>{
@@ -28398,7 +28429,8 @@ function ProximosPassos({d,openLead,isMobile}){
    imóvel nem VGV — há demonstração do sistema e valor vendido. */
 const ROTULOS_INTERNOS={visitas_agendadas:"Demonstrações agendadas",visitas_realizadas:"Demonstrações feitas",vgv:"Valor vendido",
   visita_agendada:"Demonstração agendada",visita_realizada:"Demonstração feita"};
-const rotuloDaConta=(chave,padrao)=>contaInterna()?(ROTULOS_INTERNOS[chave]||padrao):padrao;
+const ROTULOS_NEGOCIO={vgv:"Valor vendido",visitas_realizadas:"Atendimentos realizados",visita_realizada:"Atendimento realizado"};
+const rotuloDaConta=(chave,padrao)=>contaInterna()?(ROTULOS_INTERNOS[chave]||padrao):contaNegocio()?(ROTULOS_NEGOCIO[chave]||padrao):padrao;
 const CAMPOS_META=[["trabalhados","Leads trabalhados"],["ligacoes","Ligações"],["contatos","Pessoas faladas"],
   ["qualificados","Qualificados"],["visitas_agendadas","Agendamentos"],["visitas_realizadas","Visitas"],
   ["propostas","Propostas"],["vendas","Vendas (qtd.)"],["vgv","Vendas (VGV)"]];
@@ -28832,7 +28864,7 @@ function Dashboard({acoes,pessoas,fila,setView,openLead,isMobile,sozinho,session
   const [erroGeral,setErroGeral]=useState("");
   const [metasModal,setMetasModal]=useState(false);
   const [proximos,setProximos]=useState(null);
-  const [escolha,setEscolha]=useState(()=>KPIS_ESCOLHA||(session&&session.painel_kpis)||null);
+  const [escolha,setEscolha]=useState(()=>KPIS_ESCOLHA||(session&&session.painel_kpis)||PAINEL_PADRAO||null);
   const [escolhendo,setEscolhendo]=useState(false);
   useEffect(()=>{
     let vivo=true;
