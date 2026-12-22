@@ -17,6 +17,7 @@ import { registrar } from "../services/iauso.js";
 import { transcreverAudio, transcricaoConfigurada } from "../services/leitura-midia.js";
 import db from "../db.js";
 import { authRequired, soMaster, ehDonoAutonomo } from "../auth.js";
+import { marcarMontado } from "../services/kit-negocio.js";
 import { daEquipeConHub } from "../services/interno.js";
 import {
   conversar, conversaAtual, novaConversa, itensDa, disponibilidade,
@@ -30,7 +31,7 @@ import {
 } from "../services/suporte.js";
 import { montarAnexos } from "../services/assistente-anexos.js";
 
-const orgDe = (orgId) => db.prepare("SELECT id, name, tipo FROM orgs WHERE id = ?").get(orgId);
+const orgDe = (orgId) => db.prepare("SELECT id, name, tipo, negocio, negocio_montado_em FROM orgs WHERE id = ?").get(orgId);
 const textoDoCorpo = (req) => String(req.body?.texto || "").trim().slice(0, 4000);
 
 /* ===== O ASSISTENTE =====
@@ -48,6 +49,14 @@ assistente.get("/", (req, res) => {
   // `parou`: o último trabalho ficou no meio — a tela oferece continuar.
   res.json({ ...disponibilidade(req.user, modo), modo, itens: itensDa(c), parou: !!(c && c.pendente),
     teto_texto: TETO_TEXTO[modo], anexos: modo === "config" });
+});
+
+/* A montagem da conta de outro ramo terminou (services/kit-negocio.js). Só quem
+   administra a conta; quem chama é a ferramenta concluir_montagem. */
+assistente.post("/montagem/concluir", (req, res) => {
+  if (!configura(req.user)) return res.status(403).json({ error: "Só quem administra a conta conclui a montagem." });
+  marcarMontado(req.user.org_id);
+  res.json({ ok: true });
 });
 
 assistente.post("/nova", (req, res) => {

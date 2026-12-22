@@ -322,6 +322,10 @@ app.get("/comecar", paginaComecar);
 app.get("/teste-gratis", paginaComecar);
 // Cadastro do Correspondente Caixa Aqui (15/12/2026): 90 dias grátis, sem cartão (services/kit-cca.js).
 app.get("/correspondente", (req, res) => servirPagina("correspondente.html", req, res, "Pagina de cadastro nao encontrada."));
+// Cadastro de empresa de outro ramo (22/12/2026): a conta é montada na conversa com o assistente (services/kit-negocio.js).
+const paginaNegocio = (req, res) => servirPagina("negocio.html", req, res, "Pagina de cadastro nao encontrada.");
+app.get("/negocio", paginaNegocio);
+app.get("/comecar-negocio", paginaNegocio);
 app.get("/proposta/:codigo", (req, res) => {
   res.set("X-Robots-Tag", "noindex, nofollow");
   servirPagina("proposta.html", req, res, "Pagina da proposta nao encontrada.");

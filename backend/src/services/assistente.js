@@ -368,6 +368,8 @@ export const FERRAMENTAS_CONFIG = [
       prazo_minutos: { type: ["integer", "null"] },
       inicio_comercial: { type: "boolean" },
       conta_como_conversao: { type: "boolean" },
+      marco: { type: ["string", "null"], enum: ["qualificado", "agendado", "visita", "proposta", "nenhum", null],
+        description: "como a etapa conta nos relatórios: qualificado, agendado, visita (atendimento realizado), proposta; nenhum = não conta; null = pelo nome da etapa" },
       campos_obrigatorios: { type: "array", items: { type: "string" }, description: "chaves dos campos (de ver_campos) exigidos para entrar na etapa" },
       ao_chegar: { type: "object", additionalProperties: false, description: "O que acontece quando um lead chega na etapa. Só o que vier aqui muda; o resto da regra fica como está.",
         properties: {
@@ -404,6 +406,11 @@ export const FERRAMENTAS_CONFIG = [
   T("ver_orientacoes_da_ia", "Lista as orientações que ensinam o Autoatendimento (a IA que atende o cliente) a falar."),
   T("adicionar_orientacao_da_ia", "Acrescenta uma orientação curta ao Autoatendimento (como tratar o cliente, o que perguntar).",
     { texto: { type: "string" } }, ["texto"]),
+  T("organizar_painel", "Escolhe o que a conta inteira vê no Painel e na Visão geral (cada pessoa ainda pode trocar os dela). indicadores: vgv (valor vendido), vgc (comissão), ticket_medio, vendas, lead_em_venda_pct (conversão), leads, qualificados, visitas (atendimentos realizados), agendamentos, ligacoes, faladas (pessoas com quem se falou), propostas. cartoes_visao: recebidos, etapa_inicial, atendidos, resposta, responderam, qualificados. cartoes_pessoa: recebidos, atendidos, perdidos_consequencia, qualificados, agendados, visitas, vendas, perdidos, perdidos_outro. A lista é a ordem; o que não está nela não aparece.",
+    { indicadores: { type: "array", items: { type: "string" } },
+      cartoes_visao: { type: "array", items: { type: "string" } },
+      cartoes_pessoa: { type: "array", items: { type: "string" } } }),
+  T("concluir_montagem", "Marca que a montagem da conta terminou. Chame só no fim da conversa de montagem, depois de criar tudo."),
   // O trabalho do dia a dia nos leads (07/10/2026) — só o gestor recebe.
   ...FERRAMENTAS_LEADS,
   // Marketing, catracas, formulários, Autoatendimento e imóveis (08/10/2026).
@@ -507,7 +514,7 @@ export function executorDeConfig({ autorizacao, user, conversaId, menu }) {
       case "editar_etapa": return mudar(nome, e, "PATCH", `/pipelines/etapas/${encodeURIComponent(e.etapa_id)}`,
         sem({ name: e.nome, status_type: e.tipo, is_active: e.ativa, sla_minutes: e.prazo_minutos,
           entrada_comercial: e.inicio_comercial, counts_as_conversion: e.conta_como_conversao,
-          required_fields: e.campos_obrigatorios,
+          marco: e.marco, required_fields: e.campos_obrigatorios,
           automation_config: e.ao_chegar ? automacaoDe(e.ao_chegar, await automacaoAtual(autorizacao, e.etapa_id)) : undefined }),
         `✓ Etapa atualizada${e.nome ? ` (“${e.nome}”)` : ""}.`);
       case "ordenar_etapas": return mudar(nome, e, "POST", `/pipelines/${encodeURIComponent(e.funil_id)}/etapas/ordem`, { ids: e.etapas_ids }, "✓ Ordem das etapas atualizada.");
@@ -528,6 +535,20 @@ export function executorDeConfig({ autorizacao, user, conversaId, menu }) {
         sem({ titulo: e.titulo, corpo: e.texto, ativo: e.ativa, etapas: e.etapas_ids }), "✓ Mensagem pronta atualizada.");
       case "ver_orientacoes_da_ia": return ler("/config/robo/ensino", (d) => ({ orientacoes: (d.linhas || []).map(l => ({ id: l.id, texto: l.texto, ativa: !!l.ativo })) }));
       case "adicionar_orientacao_da_ia": return mudar(nome, e, "POST", "/config/robo/ensino", { texto: e.texto }, "✓ Orientação acrescentada ao Autoatendimento.");
+      case "organizar_painel": {
+        const feitos = [];
+        if (Array.isArray(e.indicadores)) {
+          const r = await mudar(nome, e, "PUT", "/reports/painel-padrao", { kpis: e.indicadores }, "");
+          if (r.erro) return r; feitos.push("indicadores");
+        }
+        if (Array.isArray(e.cartoes_visao) || Array.isArray(e.cartoes_pessoa)) {
+          const r = await mudar(nome, e, "PUT", "/reports/cartoes", sem({ visao: e.cartoes_visao, pessoa: e.cartoes_pessoa }), "");
+          if (r.erro) return r; feitos.push("cartões");
+        }
+        if (!feitos.length) return { erro: "Diga os indicadores ou os cartões." };
+        return { dados: { ok: true }, mostrar: "✓ Organizei o Painel da conta." };
+      }
+      case "concluir_montagem": return mudar(nome, e, "POST", "/assistente/montagem/concluir", {}, "✓ A montagem da conta está concluída.");
       case "abrir_tela": return abrirTela(e, efeitos);
       default: return { erro: "Ferramenta desconhecida." };
     }
@@ -686,11 +707,26 @@ Como trabalhar:
 
 ${MANUAL_CONHUB}`;
 
+/* A CONTA DE OUTRO RAMO (22/12/2026, services/kit-negocio.js). O CETRO nasceu
+   para imobiliárias; aqui a conta é de outro negócio, e a primeira conversa
+   com o gestor MONTA a conta: ela pergunta como o negócio funciona e cria o
+   que ele precisa, pelas mesmas ferramentas de sempre. */
+function montagemDoNegocio(org) {
+  return `ESTA CONTA NÃO É DE IMOBILIÁRIA. O ramo é: ${org.negocio}. Não fale de imóvel, corretor, visita a imóvel, VGV nem portais; use as palavras do negócio dela (cliente, paciente, consultora, atendimento, procedimento…). Na tela, o "corretor" aparece como "Consultor(a)", e Imóveis, Plantão e a simulação de financiamento não existem nesta conta.
+${org.negocio_montado_em ? "A montagem inicial já foi feita. Ajude a ajustar o que a pessoa pedir." : `MONTAGEM DA CONTA (ainda não foi feita). Seu primeiro trabalho é montar o CETRO para este negócio, conversando:
+1. Pergunte, poucas coisas por vez, em linguagem simples: o que o negócio vende (serviços, produtos, pacotes); quem atende (recepção, consultoras, profissionais, gestor); por onde os clientes chegam (WhatsApp, Instagram, anúncio, indicação); o caminho do primeiro contato até fechar (ex.: contato → avaliação agendada → avaliação feita → orçamento → fechou); o que precisa ficar anotado de cada cliente; e o que o dono quer ver todo dia nos números. Pode pedir um print ou uma planilha do que ele usa hoje.
+2. Com as respostas, monte (leia antes o que existe com ver_funis, ver_campos, ver_tags, ver_mensagens_prontas): o funil "Atendimento" já existe com etapas genéricas — renomeie e reordene as etapas, crie as que faltam, desligue as que não servem, e crie outros funis se o negócio tiver processos diferentes (ex.: um por serviço). Marque o marco de cada etapa (marco: qualificado, agendado, visita = atendimento realizado, proposta), a de venda como ganho e a de perda como perdido, e o início do processo comercial. Crie os campos da ficha (ex.: serviço de interesse, orçamento), as etiquetas e as mensagens prontas no tom do negócio. Escolha os indicadores e os cartões do Painel com organizar_painel.
+3. Não ligue o Autoatendimento sozinho: se a pessoa quiser a IA atendendo clientes, explique e espere o "pode". Pode já escrever orientações para ela (adicionar_orientacao_da_ia) com o que a pessoa contou.
+4. No fim, diga em poucas linhas o que ficou montado, chame concluir_montagem e mostre os próximos passos: conectar o WhatsApp (abrir_tela config, aba Conexão) e convidar a equipe (abrir_tela equipe).
+Comece a conversa se apresentando em uma frase e fazendo a primeira pergunta.`}`;
+}
+
 export function sistemaDeConfig(user, org) {
   const papel = user.gestor || user.role === "adm" ? "gestor(a)" : user.role === "sdr" ? "atendente" : "corretor(a)";
   return [
     { type: "text", text: INSTRUCOES_CONFIG },
-    { type: "text", text: `Conta: ${org?.name || "—"} (${org?.tipo === "autonomo" ? "corretor autônomo" : "imobiliária"}). Quem conversa: ${user.name}, ${papel}. Hoje: ${new Date().toLocaleDateString("pt-BR")}.` },
+    { type: "text", text: `Conta: ${org?.name || "—"} (${org?.negocio ? org.negocio : org?.tipo === "autonomo" ? "corretor autônomo" : "imobiliária"}). Quem conversa: ${user.name}, ${papel}. Hoje: ${new Date().toLocaleDateString("pt-BR")}.` },
+    ...(org?.negocio ? [{ type: "text", text: montagemDoNegocio(org) }] : []),
   ];
 }
 

@@ -1,3 +1,4 @@
+import { KPIS_PAINEL } from "./auth.routes.js";
 import { Router } from "express";
 import db, { emLotes } from "../db.js";
 import { authRequired, roles, supervisiona, semMaster, veRelatoriosDaEquipe } from "../auth.js";
@@ -453,6 +454,16 @@ function cartoesDa(orgId) {
   }
   return out;
 }
+/* O PADRÃO DO PAINEL DA CONTA (22/12/2026): os indicadores que a conta toda vê
+   quando a pessoa não escolheu os dela. Quem monta é o gestor (ou o assistente,
+   na montagem de uma conta de outro ramo). Lista vazia volta ao padrão do CETRO. */
+r.put("/painel-padrao", roles("adm"), (req, res) => {
+  const veio = req.body?.kpis;
+  if (veio !== null && !Array.isArray(veio)) return res.status(400).json({ error: "Envie a lista de indicadores." });
+  const lista = Array.isArray(veio) ? [...new Set(veio.filter(k => KPIS_PAINEL.includes(k)))] : [];
+  db.prepare("UPDATE orgs SET painel_kpis = ? WHERE id = ?").run(lista.length ? JSON.stringify(lista) : null, req.user.org_id);
+  res.json({ painel_kpis: lista.length ? lista : null, todos: KPIS_PAINEL });
+});
 r.get("/cartoes", (req, res) => res.json(cartoesDa(req.user.org_id)));
 r.put("/cartoes", roles("adm"), (req, res) => {
   const b = req.body || {};
