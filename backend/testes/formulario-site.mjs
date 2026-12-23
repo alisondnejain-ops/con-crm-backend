@@ -23,7 +23,7 @@ process.env.JWT_SECRET = "teste";
 process.env.PORT = "4847";
 process.env.MARKETING_AGENDADOR = "0";
 process.env.UAZAPI_AUTOCONFIGURAR = "0";
-process.env.SITE_LEADS_POR_IP = "14";
+process.env.SITE_LEADS_POR_IP = "18";
 for (const s of ["", "-wal", "-shm"]) { try { fs.unlinkSync(process.env.DB_PATH + s); } catch (e) {} }
 
 const { default: db } = await import("../src/db.js");
@@ -157,9 +157,34 @@ await caso("9. Desligado: 403", async () => {
   await chamar(tElder, "/config/formulario-site", "PATCH", { ativo: true });
 });
 
+await caso("9b. Webhook de construtor de página (GreatPages): token no endereço, formulário e nomes livres", async () => {
+  const cfg = (await chamar(tElder, "/config/formulario-site")).d;
+  assert.ok(cfg.endereco_webhook && cfg.endereco_webhook.includes("?token="), "o cartão mostra o endereço do webhook");
+  const form = (obj) => new URLSearchParams(obj).toString();
+  const mandar = async (obj, tk = TOKEN) => { const r = await fetch(BASE + "/publico/leads?token=" + encodeURIComponent(tk),
+    { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form(obj) });
+    return { status: r.status, d: await r.json().catch(() => ({})) }; };
+  assert.equal((await mandar({ nome: "X", celular: "27999990000" }, "errado")).status, 401);
+  const r = await mandar({ nome: "Rita Lima", "e-mail": "Rita@Exemplo.com", celular: "(27) 99888-1234",
+    "polticas-de-privacidade": "Concordo em fornecer meus dados",
+    "quanto-voc-possui-de-sinal-para-investir-no-seu-imvel": "R$ 500 mil",
+    "o-taj-possui-unidades-a-partir-de-r-3200000-este-valor-est-dentro-do-que-voc-pode-investir": "Sim" });
+  assert.equal(r.status, 201, JSON.stringify(r.d));
+  const l = db.prepare("SELECT name, phone, email FROM leads WHERE id = ?").get(r.d.lead_id);
+  assert.equal(l.name, "Rita Lima"); assert.equal(l.phone, "5527998881234"); assert.equal(l.email, "rita@exemplo.com");
+  const obs = db.prepare("SELECT texto FROM observacoes WHERE lead_id = ? ORDER BY created_at DESC").all(r.d.lead_id).map(o => o.texto).join("\n");
+  assert.ok(obs.includes("Quanto voc possui de sinal para investir no seu imvel: R$ 500 mil"), obs);
+  assert.ok(obs.includes("Consentimento LGPD: sim"), obs);
+  assert.ok(!obs.includes("Concordo em fornecer"), "o campo de privacidade não vira resposta");
+  const r2 = await mandar({ nome: "Sem Aceite", celular: "27997770000" });
+  assert.equal(r2.status, 201, "sem o campo de privacidade o lead entra");
+  const obs2 = db.prepare("SELECT texto FROM observacoes WHERE lead_id = ?").all(r2.d.lead_id).map(o => o.texto).join("\n");
+  assert.ok(obs2.includes("o formulário não informou"), obs2);
+});
+
 await caso("10. Limite por IP: 429", async () => {
   let viu429 = false;
-  for (let i = 0; i < 16 && !viu429; i++) if ((await enviar(corpo({ telefone: "+55879900001" + String(i).padStart(2, "0") }))).status === 429) viu429 = true;
+  for (let i = 0; i < 20 && !viu429; i++) if ((await enviar(corpo({ telefone: "+55879900001" + String(i).padStart(2, "0") }))).status === 429) viu429 = true;
   assert.ok(viu429);
 });
 

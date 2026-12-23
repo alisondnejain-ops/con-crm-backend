@@ -128,13 +128,40 @@ const TEMPERATURAS = { quente: "QUENTE", morno: "MORNO", frio: "FRIO" };
 const sim = (v) => v === true || /^(sim|s|true|1|yes|aceito|on)$/i.test(String(v ?? "").trim());
 const texto = (v, n = 300) => (v == null ? "" : String(v)).replace(/\s+/g, " ").trim().slice(0, n);
 
+/* Construtores de página (GreatPages, Elementor, RD…) mandam os campos com o
+   nome que a pessoa deu no formulário: "celular", "e-mail", "Nome completo".
+   O nome do campo é comparado sem acento, maiúscula, hífen ou espaço. */
+const chaveCampo = (k) => String(k || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+const APELIDOS = {
+  nome: ["nome", "name", "nomecompleto", "fullname", "seunome", "firstname"],
+  telefone: ["telefone", "celular", "whatsapp", "phone", "fone", "tel", "telefonecelular", "mobile", "seutelefone", "seuwhatsapp", "telefonewhatsapp"],
+  email: ["email", "seuemail", "mail"],
+};
+const CONHECIDOS = new Set(["nome", "telefone", "email", "consentimentolgpd", "temperatura", "origem", "empreendimento", "cidade",
+  "objetivo", "pagamento", "prazo", "visita", "observacao", "pagina", "datahora", "token",
+  "utmsource", "utmmedium", "utmcampaign", "utmcontent", "utmterm"]);
+const IGNORAR = /^(grecaptcharesponse|recaptcha|captcha|honeypot|submit|enviar|formid|formname|formulario|pageid|gclid|fbclid|fbp|fbc)$/;
+function campoPorApelido(b, lista) {
+  for (const [k, v] of Object.entries(b)) if (lista.includes(chaveCampo(k)) && texto(v)) return texto(v, 300);
+  return "";
+}
+// Consentimento: falso dito é recusa; campo de privacidade marcado é sim.
+function consentimentoDe(b) {
+  if (b.consentimento_lgpd !== undefined) return sim(b.consentimento_lgpd) ? "sim" : "nao";
+  for (const [k, v] of Object.entries(b)) if (/lgpd|privacidade|politica|consentimento|termos|aceite/.test(chaveCampo(k)) && texto(v)) return "sim";
+  return "nao_informado";
+}
+
 export function receberDoSite(orgId, b) {
-  if (!b || typeof b !== "object" || Array.isArray(b)) throw new ErroEntrada("O corpo precisa ser um JSON.");
-  const nome = texto(b.nome, 120);
-  const telBruto = texto(b.telefone, 40);
+  if (!b || typeof b !== "object" || Array.isArray(b)) throw new ErroEntrada("O corpo precisa ser um JSON ou um formulário.");
+  const nome = texto(b.nome, 120) || campoPorApelido(b, APELIDOS.nome).slice(0, 120);
+  const telBruto = texto(b.telefone, 40) || campoPorApelido(b, APELIDOS.telefone).slice(0, 40);
+  const emailBruto = (texto(b.email, 160) || campoPorApelido(b, APELIDOS.email)).slice(0, 160);
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailBruto) ? emailBruto.toLowerCase() : "";
   if (!nome) throw new ErroEntrada("Informe o nome.");
   if (!telBruto) throw new ErroEntrada("Informe o telefone.");
-  if (!sim(b.consentimento_lgpd))
+  const consent = consentimentoDe(b);
+  if (consent === "nao")
     throw new ErroEntrada("Sem o consentimento (consentimento_lgpd) o contato não pode ser guardado.", 422);
 
   const pais = paisDaOrg(orgId);
@@ -151,6 +178,17 @@ export function receberDoSite(orgId, b) {
     ["Empreendimento", b.empreendimento], ["Cidade", b.cidade], ["Objetivo", b.objetivo], ["Pagamento", b.pagamento],
     ["Prazo", b.prazo], ["Visita", b.visita], ["Temperatura informada", b.temperatura],
   ].filter(([, x]) => texto(x));
+  // As outras perguntas do formulário (as de nome livre) também viram resposta.
+  const usados = new Set([...APELIDOS.nome, ...APELIDOS.telefone, ...APELIDOS.email]);
+  for (const [k, v] of Object.entries(b)) {
+    if (rotulos.length >= 30) break;
+    const c = chaveCampo(k);
+    if (!c || CONHECIDOS.has(c) || usados.has(c) || IGNORAR.test(c) || c.startsWith("utm")) continue;
+    if (/lgpd|privacidade|politica|consentimento|termos|aceite/.test(c)) continue;
+    if (typeof v === "object" || !texto(v)) continue;
+    const rot = String(k).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+    rotulos.push([rot.charAt(0).toUpperCase() + rot.slice(1), v]);
+  }
   const obs = texto(b.observacao, 1000);
   const linhas = [
     `Veio do formulário do site${texto(b.empreendimento) ? ` (${texto(b.empreendimento, 120)})` : ""} — origem: ${origem}.`,
@@ -158,12 +196,12 @@ export function receberDoSite(orgId, b) {
     obs ? `Observação do cliente: "${obs}"` : null,
     Object.keys(utm).length ? `Campanha (UTM): ${Object.entries(utm).map(([k, x]) => `${k}=${x}`).join(" · ")}` : null,
     texto(b.pagina, 300) ? `Página: ${texto(b.pagina, 300)}` : null,
-    `Consentimento LGPD: sim${texto(b.data_hora, 40) ? ` (enviado em ${texto(b.data_hora, 40)})` : ""}.`,
+    consent === "sim" ? `Consentimento LGPD: sim${texto(b.data_hora, 40) ? ` (enviado em ${texto(b.data_hora, 40)})` : ""}.` : "Consentimento LGPD: o formulário não informou.",
   ].filter(Boolean).join("\n");
 
   const cfg = configDaEntrada(orgId);
   const r = receberLead(orgId, {
-    portal: "site", externo: "", nome, email: "", telefone, mensagem: "", codigo: "",
+    portal: "site", externo: "", nome, email, telefone, mensagem: "", codigo: "",
     canal: { canal: "site", ref: "" },
     rodizio: cfg.quem_recebe === "corretor",
     entrada: cfg.stage_id || null,
