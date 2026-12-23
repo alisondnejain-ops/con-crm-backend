@@ -37,7 +37,8 @@ export const PERMISSOES_REDES = [
   "instagram_basic", "instagram_content_publish", "instagram_manage_insights",
   "instagram_manage_comments", "instagram_manage_messages",
 ];
-const PERMISSOES_ANUNCIOS = ["pages_show_list", "pages_read_engagement", "pages_manage_metadata", "leads_retrieval", "business_management", "ads_read"];
+/* pages_manage_ads (18/12/2026, aprovada pela Meta): é a que deixa ler a lista de formulários da página (`leadgen_forms`). */
+const PERMISSOES_ANUNCIOS = ["pages_show_list", "pages_read_engagement", "pages_manage_metadata", "pages_manage_ads", "leads_retrieval", "business_management", "ads_read"];
 export const redesNoPedido = () => process.env.META_PERMISSOES_REDES === "1";
 export const PERMISSOES = (process.env.META_PERMISSOES ||
   [...PERMISSOES_ANUNCIOS, ...(redesNoPedido() ? PERMISSOES_REDES : [])].join(","))
