@@ -41,13 +41,16 @@ r.options("/", (req, res) => {
   return res.sendStatus(403);
 });
 
-r.post("/", express.json({ limit: "64kb" }), (req, res) => {
+r.post("/", express.json({ limit: "64kb" }), express.urlencoded({ extended: false, limit: "64kb" }), (req, res) => {
   const origem = req.headers.origin ? limparOrigem(req.headers.origin) : null;
   if (!passou(porIp, ipDe(req), TETO_IP, 10 * 60000))
     return res.status(429).json({ error: "Muitos envios seguidos deste endereço. Espere alguns minutos e tente de novo." });
 
+  // O token vem no cabeçalho (código próprio) ou no endereço (?token=…), que é
+  // o único jeito de construtores de página como o GreatPages mandarem.
   const m = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
-  const conta = m ? contaDoToken(m[1]) : null;
+  const tk = m ? m[1] : (typeof req.query.token === "string" ? req.query.token : "");
+  const conta = tk ? contaDoToken(tk) : null;
   if (!conta) return res.status(401).json({ error: "Token de integração ausente ou inválido. Gere o token em Configurações → Atendimento → Formulário do seu site." });
   if (!conta.ativo) return res.status(403).json({ error: "O recebimento de leads do site está desligado nesta conta." });
 
@@ -73,7 +76,7 @@ r.post("/", express.json({ limit: "64kb" }), (req, res) => {
 // Corpo que não é JSON válido: resposta em JSON, não a página de erro do Express.
 r.use((err, req, res, next) => {
   if (err && (err.type === "entity.parse.failed" || err.type === "entity.too.large"))
-    return res.status(err.type === "entity.too.large" ? 413 : 400).json({ error: err.type === "entity.too.large" ? "Corpo grande demais." : "O corpo precisa ser um JSON válido." });
+    return res.status(err.type === "entity.too.large" ? 413 : 400).json({ error: err.type === "entity.too.large" ? "Corpo grande demais." : "O corpo precisa ser um JSON ou um formulário válido." });
   next(err);
 });
 

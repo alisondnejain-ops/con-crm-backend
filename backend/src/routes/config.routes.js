@@ -509,7 +509,9 @@ r.post("/robo", roles("adm"), (req, res) => {
 /* ===== FORMULÁRIO DO SITE (11/11/2026, services/entrada-site.js) =====
    Só o gestor: o token decide em que conta entram os leads do site. */
 const baseDoSite = (req) => (process.env.APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
-const comEndereco = (req, c) => ({ ...c, endereco: `${baseDoSite(req)}/publico/leads` });
+const comEndereco = (req, c) => ({ ...c, endereco: `${baseDoSite(req)}/publico/leads`,
+  // Para quem não consegue mandar cabeçalho (GreatPages, Elementor, RD…): o token vai no endereço.
+  endereco_webhook: c.token ? `${baseDoSite(req)}/publico/leads?token=${encodeURIComponent(c.token)}` : null });
 r.get("/formulario-site", roles("adm"), (req, res) => res.json(comEndereco(req, configDaEntrada(req.user.org_id))));
 r.post("/formulario-site/token", roles("adm"), (req, res) => {
   console.log(`[site] token do formulário gerado por ${req.user.name}`);

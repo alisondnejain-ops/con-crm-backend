@@ -23228,6 +23228,12 @@ function FormularioDoSite({acoes,isMobile,cartao,titulo,sub,botao}){
           </div>
           <button onClick={gerar} style={{marginTop:6,border:"none",background:"none",padding:0,color:C.greenMid,fontSize:11.5,fontWeight:600,cursor:"pointer",textDecoration:"underline"}}>Gerar um token novo</button>
         </div>
+        {c.endereco_webhook&&<div>
+          <div style={{color:C.sub,fontSize:11.5,fontWeight:600,marginBottom:4}}>Endereço para webhook (GreatPages, Elementor, RD Station)</div>
+          <div style={{display:"flex",gap:6,alignItems:"center"}}><div style={caixa}>{ver?c.endereco_webhook:c.endereco+"?token="+mascara(c.token)}</div>
+            <button onClick={()=>copiar(c.endereco_webhook)} style={botao(true)}>Copiar</button></div>
+          <div style={{color:C.faint,fontSize:11,marginTop:4}}>Cole na integração por webhook do formulário. Não precisa liberar o site abaixo.</div>
+        </div>}
         <label style={{display:"flex",gap:8,alignItems:"center",fontSize:12.5,color:C.ink,cursor:"pointer",minHeight:32}}>
           <input type="checkbox" checked={c.ativo} onChange={()=>salvar({ativo:!c.ativo},c.ativo?"Recebimento desligado.":"Recebimento ligado.")}/>
           Receber leads do site
