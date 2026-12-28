@@ -10835,15 +10835,20 @@ function LeituraDaMidia({m,mine,leadId,tipo,largura}){
   const [leitura,setLeitura]=useState(m.leitura);
   const [erro,setErro]=useState(m.leituraErro);
   const [lendo,setLendo]=useState(false);
+  const [pediu,setPediu]=useState(false);
   const [aberta,setAberta]=useState(tipo==="audio");
   const [tudo,setTudo]=useState(false);
   useEffect(()=>{ if(m.leitura) setLeitura(m.leitura); if(m.leituraErro!==undefined&&!m.leitura) setErro(m.leituraErro); },[m.leitura,m.leituraErro]);
   const disponivel=tipo==="audio"?LEITURA_MIDIA.audio:LEITURA_MIDIA.imagem;
+  /* Erro do serviço (crédito, chave, fora do ar) não é assunto da equipe do
+     cliente: some da conversa e fica só o botão. Vale também para os erros
+     gravados antes de 28/12/2026, que traziam o texto do provedor. */
+  const erroDeServico=erro&&/indispon[ií]vel no momento|transcri[cç][aã]o falhou|chave da transcri|servi[cç]o de transcri|credits|quota|billing/i.test(erro);
   const recente=m.from==="lead"&&Date.now()-(m.at||0)<3*60000;
   const corFraca=mine?"rgba(255,255,255,.78)":C.faint;
   const corTexto=mine?"#fff":C.ink;
   async function ler(){
-    setLendo(true); setErro(null);
+    setLendo(true); setErro(null); setPediu(true);
     try{ const r=await api(`/leads/${leadId}/messages/${m.id}/ler`,{method:"POST"}); setLeitura(r.leitura); setAberta(true); }
     catch(e){ setErro(e.message); } finally{ setLendo(false); }
   }
@@ -10865,6 +10870,9 @@ function LeituraDaMidia({m,mine,leadId,tipo,largura}){
     </div>;
   }
   if(!disponivel) return null;
+  if(erroDeServico&&!lendo) return <div style={{...caixa,color:corFraca}}>
+    {pediu&&<span>{tipo==="audio"?"A transcrição":"A leitura"} está indisponível no momento · </span>}
+    <button onClick={ler} style={link}>{pediu?"tentar de novo":tipo==="audio"?"Transcrever o áudio":"Ler a foto com a IA"}</button></div>;
   if(lendo||(!erro&&recente)) return <div style={{...caixa,color:corFraca,display:"flex",alignItems:"center",gap:5}}>
     <Icon n="loader" size={12} spin/> {tipo==="audio"?"Transcrevendo o áudio…":"Lendo a foto…"}</div>;
   if(erro) return <div style={{...caixa,color:corFraca}}>

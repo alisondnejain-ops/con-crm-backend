@@ -121,6 +121,21 @@ async function paraMp3(buffer) {
   }
 }
 
+/* FALHA DO SERVIÇO (28/12/2026, print do Ali: "You have no credits remaining"
+   aparecia na conversa, na tela da equipe do cliente). Crédito acabado, chave
+   recusada ou serviço fora do ar são problemas da instalação, não do áudio:
+   a tela recebe uma frase neutra, o detalhe vai para o log e para o
+   /integracoes (só o master vê), e a mensagem não fica marcada com erro —
+   quando o serviço voltar, "Transcrever o áudio" funciona de novo. */
+const TRANSCRICAO_INDISPONIVEL = "A transcrição está indisponível no momento.";
+let ultimaFalhaServico = null;
+export function falhaDaTranscricao() { return ultimaFalhaServico; }
+function falhaDoServico(detalhe) {
+  ultimaFalhaServico = { em: new Date().toISOString(), detalhe: String(detalhe).slice(0, 300) };
+  console.warn("[transcricao] serviço falhou:", ultimaFalhaServico.detalhe);
+  return { ok: false, servico: true, erro: TRANSCRICAO_INDISPONIVEL };
+}
+
 /* Áudio → texto. Devolve {ok, texto, segundos} ou {ok:false, erro}. */
 export async function transcreverAudio(buffer) {
   if (!transcricaoConfigurada()) return { ok: false, erro: "A transcrição de áudio não está ligada nesta instalação." };
@@ -143,11 +158,11 @@ export async function transcreverAudio(buffer) {
     });
     corpo = await res.json().catch(() => ({}));
   } catch (e) {
-    return { ok: false, erro: "Não consegui falar com o serviço de transcrição: " + e.message };
+    return falhaDoServico("não respondeu: " + e.message);
   }
   if (!res.ok) {
     const msg = corpo?.error?.message || `HTTP ${res.status}`;
-    return { ok: false, erro: res.status === 401 ? "A chave da transcrição foi recusada." : "A transcrição falhou: " + msg };
+    return falhaDoServico(res.status === 401 ? "a chave foi recusada" : `HTTP ${res.status}: ${msg}`);
   }
   const texto = String(corpo.text || "").trim();
   if (!texto) return { ok: false, erro: "O áudio não tem fala que dê para transcrever." };
@@ -191,6 +206,7 @@ export function lerMensagem(messageId, { userId = null, forcar = false } = {}) {
     let r;
     if (ehAudio(m.media_mime)) {
       r = await transcreverAudio(bytes);
+      if (r.servico) return { erro: r.erro };
       if (r.ok) registrar({ orgId: m.org_id, userId, leadId: m.lead_id, recurso: "transcricao",
         uso: { entrada: 0, saida: 0 }, modelo: modeloTranscricao(),
         custo: r.segundos ? Math.round(r.segundos / 60 * CUSTO_MINUTO * 1e6) / 1e6 : 0 });

@@ -1,6 +1,6 @@
 import { googleConfigurado } from "../services/google-agenda.js";
 import { pagarmeConfigurado, ambientePagarme, ambientePagarmeConfere } from "../services/pagarme.js";
-import { transcricaoConfigurada } from "../services/leitura-midia.js";
+import { transcricaoConfigurada, falhaDaTranscricao } from "../services/leitura-midia.js";
 import { Router } from "express";
 import db from "../db.js";
 import { conferirCrachaDeSessao } from "../auth.js";
@@ -167,7 +167,7 @@ r.get("/integracoes", async (_req, res) => {
     /* Áudio (05/12/2026): o Autoatendimento ler o áudio do cliente e o gestor
        falar com o Claude por voz dependem da TRANSCRICAO_API_KEY (ou
        OPENAI_API_KEY). Sem ela o microfone nem aparece. A chave nunca sai. */
-    transcricao_audio: { configurada: transcricaoConfigurada(),
+    transcricao_audio: { configurada: transcricaoConfigurada(), ultima_falha: master ? falhaDaTranscricao() : undefined,
       falta: transcricaoConfigurada() ? null : "Coloque TRANSCRICAO_API_KEY (chave da OpenAI) nas variáveis do Railway." },
     arquivos: { modo: modoArmazenamento(), r2: usandoR2(), conferencia: conferirR2(), ultima_falha: falhaR2(),
       /* O endereço público do R2 abre? Se não, os arquivos novos estão indo

@@ -179,13 +179,15 @@ await caso("7. Quem não pode abrir a conversa não pede a leitura", async () =>
   assert.equal(r.status, 403, JSON.stringify(r.d));
 });
 
-await caso("8. Falha do serviço fica escrita, e tentar de novo funciona", async () => {
+await caso("8. Falha do serviço: frase neutra, nada gravado, e tentar de novo funciona", async () => {
   await entregar({ messageid: "3EB0AUDIO3", messageType: "audioMessage", content: { URL: "http://localhost:4842/audio3.ogg", mimetype: "audio/ogg" } });
   const m = await esperarAte(() => msgDe("3EB0AUDIO3"));
   falharTranscricao = true;
   const r1 = await chamar(tM, `/leads/${L}/messages/${m.id}/ler`, "POST");
   assert.equal(r1.status, 422, JSON.stringify(r1.d));
-  assert.match(msgDe("3EB0AUDIO3").leitura_erro, /transcrição falhou/);
+  assert.match(r1.d.error, /indisponível no momento/);
+  assert.doesNotMatch(JSON.stringify(r1.d), /fora do ar|HTTP/, "o texto do provedor não vai para a tela");
+  assert.equal(msgDe("3EB0AUDIO3").leitura_erro, null, "falha do serviço não marca a mensagem");
   falharTranscricao = false;
   const r2 = await chamar(tM, `/leads/${L}/messages/${m.id}/ler`, "POST");
   assert.equal(r2.status, 200, JSON.stringify(r2.d));
