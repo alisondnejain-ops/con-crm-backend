@@ -498,10 +498,10 @@ caso("Conversa grande é RESUMIDA, não apagada: o resumo abre a conversa nova (
 
 caso("Teto do mês: passado o limite, o assistente recusa com a frase certa");
 const ins = db.prepare("INSERT INTO assistente_turnos (id,org_id,user_id,tipo,created_at) VALUES (?,?,?,?,?)");
-for (let i = 0; i < 1000; i++) ins.run("x" + i, cliente, "u_gestora", "config", Date.now());
+for (let i = 0; i < 3000; i++) ins.run("x" + i, cliente, "u_gestora", "config", Date.now());
 r = await api("u_gestora", "POST", "/assistente/mensagem", { texto: "mais uma" });
 assert.equal(r.status, 409);
-assert.ok(/limite de 1000/.test(r.body.error), "o padrão do gestor é 1000 por mês (10/10/2026)");
+assert.ok(/limite de 3000/.test(r.body.error), "o padrão do gestor é 3000 por mês (28/12/2026)");
 db.prepare("DELETE FROM assistente_turnos WHERE id LIKE 'x%'").run();
 
 caso("A IA falha antes de responder: a pergunta NÃO conta no teto do mês (10/10/2026)");

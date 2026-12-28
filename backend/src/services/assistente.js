@@ -32,8 +32,8 @@ import { FERRAMENTAS_MARKETING, executorDeMarketing } from "./assistente-marketi
    por conta e por tipo; passado, o assistente avisa e a nuvem de suporte vai
    direto para uma pessoa. */
 export const LIMITES = {
-  // 1000 desde 10/10/2026 (era 200 — o gestor batia no teto no meio do mês).
-  config: () => Number(process.env.ASSISTENTE_LIMITE_MES || 1000),
+  // 3000 desde 28/12/2026 (era 1000 desde 10/10; o Fernando bateu no teto no fim do mês).
+  config: () => Number(process.env.ASSISTENTE_LIMITE_MES || 3000),
   // A consulta é de toda a equipe (atendentes e corretores), então o teto é maior.
   consulta: () => Number(process.env.ASSISTENTE_CONSULTA_LIMITE_MES || 400),
   suporte: () => Number(process.env.SUPORTE_IA_LIMITE_MES || 300),
