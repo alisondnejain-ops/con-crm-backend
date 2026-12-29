@@ -179,7 +179,8 @@
     "teste:etapa-aprovacao": "node testes/etapa-aprovacao.mjs",
     "teste:cartas-credito": "node testes/cartas-credito.mjs",
     "teste:correspondente-cartao": "node testes/correspondente-cartao.mjs",
-    "teste:demo-cca": "node testes/demo-cca.mjs"
+    "teste:demo-cca": "node testes/demo-cca.mjs",
+    "teste:atendente-cca": "node testes/atendente-cca.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1097.0",

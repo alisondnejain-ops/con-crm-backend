@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { TRIAL_DIAS } from "../services/assinatura.js";
-import { TRIAL_DIAS_CCA } from "../services/kit-cca.js";
+import { TRIAL_DIAS_CCA, papelNaConta, atendenteSimples } from "../services/kit-cca.js";
 import { TRIAL_DIAS_NEGOCIO } from "../services/kit-negocio.js";
 import bcrypt from "bcryptjs";
 import { randomUUID, randomBytes } from "crypto";
@@ -228,13 +228,15 @@ r.post("/register", freioDeCadastro, async (req, res) => {
   if (tel.erro) return res.status(400).json({ error: tel.erro });
 
   // Sem função informada, assume corretor — é o caso da grande maioria.
-  const role = papelDoFormulario(funcao || "corretor");
+  let role = papelDoFormulario(funcao || "corretor");
   if (!role) return res.status(400).json({ error: "Escolha se você é corretor, atendente, gestor ou diretor." });
   const cargo = role === "adm" ? cargoDoFormulario(funcao) : null;
-  const rotulo = rotuloDe({ role, cargo });
 
   const org = db.prepare("SELECT * FROM orgs WHERE adm_code = ?").get(String(adm_code).trim().toUpperCase());
   if (!org) return res.status(403).json({ error: "Código da imobiliária inválido. Peça o link de cadastro à gestão da sua imobiliária." });
+  // Correspondente com equipe: a atendente tem o acesso simples (services/kit-cca.js).
+  role = papelNaConta(org, role);
+  const rotulo = atendenteSimples(org) && role === "corretor" ? "Atendente" : rotuloDe({ role, cargo });
 
   /* O TAMANHO DA CASA DO AUTÔNOMO.
 
@@ -1040,8 +1042,9 @@ r.post("/users/:id/recusar", authRequired, roles("adm", "sdr"), (req, res) => {
 // Troca a função de um cadastro (ex.: promover a corretora a atendente).
 // Um atendente não pode criar nem alterar gestor — seria escalar o próprio poder.
 r.post("/users/:id/funcao", authRequired, roles("adm", "sdr"), (req, res) => {
-  const novo = papelDoFormulario(req.body && req.body.funcao);
-  if (!novo) return res.status(400).json({ error: "Função inválida. Use corretor, atendente, gestor ou diretor." });
+  const pedido = papelDoFormulario(req.body && req.body.funcao);
+  if (!pedido) return res.status(400).json({ error: "Função inválida. Use corretor, atendente, gestor ou diretor." });
+  const novo = papelNaConta(db.prepare("SELECT id, correspondente, tipo FROM orgs WHERE id = ?").get(req.user.org_id), pedido);
   const u = db.prepare("SELECT * FROM users WHERE id = ? AND org_id = ?").get(req.params.id, req.user.org_id);
   if (!u) return res.status(404).json({ error: "Usuário não encontrado" });
   const impedimento = podeMexer(req.user, u);

@@ -24,8 +24,8 @@ const SENHA = "Demo@2026";
 
 const EQUIPE = [
   { id: "u_dcca_gestora", name: "Paula Mendes", email: "gestor@correspondentedemo.com.br", role: "adm", available: 0 },
-  { id: "u_dcca_juliana", name: "Juliana Lopes", email: "atendente1@correspondentedemo.com.br", role: "sdr", available: 1 },
-  { id: "u_dcca_beatriz", name: "Beatriz Souza", email: "atendente2@correspondentedemo.com.br", role: "sdr", available: 1 },
+  { id: "u_dcca_juliana", name: "Juliana Lopes", email: "atendente1@correspondentedemo.com.br", role: "corretor", available: 1 },
+  { id: "u_dcca_beatriz", name: "Beatriz Souza", email: "atendente2@correspondentedemo.com.br", role: "corretor", available: 1 },
   { id: "u_dcca_carla", name: "Carla Ribeiro", email: "consultora1@correspondentedemo.com.br", role: "corretor", available: 1 },
   { id: "u_dcca_renata", name: "Renata Lima", email: "consultora2@correspondentedemo.com.br", role: "corretor", available: 1 },
 ];

@@ -143,6 +143,13 @@ const todaEquipe=()=>contaAutonoma()?"Todos":"Toda a equipe";
 let DONO_DA_CONTA=false, NOME_DONO="";
 /* Correspondente e conta de outro ramo não são imobiliária (29/12/2026, pedido do Ali). */
 const NOME_CASA=()=>contaCorrespondente()||contaNegocio()?"empresa":"imobiliária";
+/* No correspondente com equipe, a atendente tem o papel de corretor (acesso
+   simples, services/kit-cca.js): a tela chama esse papel de "atendente". Na
+   conta de outro ramo e no correspondente autônomo, "consultor". */
+const ATENDENTE_SIMPLES=()=>contaCorrespondente()&&!contaAutonoma();
+const NOME_CORRETOR=()=>ATENDENTE_SIMPLES()?"atendente":contaCorrespondente()||contaNegocio()?"consultor":"corretor";
+const Corretor_=()=>{const n=NOME_CORRETOR();return n[0].toUpperCase()+n.slice(1);};
+const semCorretor=(t)=>NOME_CORRETOR()==="corretor"||typeof t!=="string"?t:t.replace(/corretores/g,NOME_CORRETOR()+"s").replace(/Corretores/g,Corretor_()+"s").replace(/corretor/g,NOME_CORRETOR()).replace(/Corretor/g,Corretor_());
 const numeroCasa=()=>contaInterna()?"Número do CETRO":contaAutonoma()?(DONO_DA_CONTA?"Seu WhatsApp":"WhatsApp do corretor"):`Número da ${NOME_CASA()}`;
 const whatsCasa=()=>contaInterna()?"WhatsApp do CETRO":contaAutonoma()?(DONO_DA_CONTA?"seu WhatsApp":"WhatsApp do corretor"):`WhatsApp da ${NOME_CASA()}`;
 /* A tabela de ferramentas de quem está logado (aba Permissões; partes desde
@@ -12078,9 +12085,9 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
         {mostrarDono&&<select value={onde} onChange={e=>setOnde(e.target.value)}
           title="Onde procurar o que você digitou"
           style={{...seloEstilo(onde!=="tudo"),flexShrink:0,minWidth:0}}>
-          <option value="tudo">Lead ou corretor</option>
+          <option value="tudo">{semCorretor("Lead ou corretor")}</option>
           <option value="lead">Só o lead</option>
-          <option value="corretor">Só o corretor</option>
+          <option value="corretor">{semCorretor("Só o corretor")}</option>
         </select>}
         {/* O SELETOR DE FUNIL, ao lado da busca e antes dos filtros.
 
@@ -14052,7 +14059,7 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
         <option value="proximo">passa ao próximo disponível</option>
         <option value="aguardar">fica e avisa o corretor</option>
         <option value="notificar">fica e avisa o gerente</option>
-        <option value="gerente">passa ao gerente do corretor</option></select>}
+        <option value="gerente">{semCorretor("passa ao gerente do corretor")}</option></select>}
       {tempo.trim()!==""&&tempoAcao==="proximo"&&<React.Fragment>
         <span style={{color:C.sub,fontSize:12}}>·</span>
         <select aria-label="Voltas" value={voltas} onChange={e=>setVoltas(Number(e.target.value))} style={{...caixa,width:"auto",flex:"0 0 auto"}}>
@@ -15887,7 +15894,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
     {/* No autônomo o dono é o único corretor: não há para quem direcionar.
         Sobra só o responsável, quando ele tem um atendente na conta. */}
     {supervisor&&!(DONO_DA_CONTA&&(opcoesDono||[]).length<2)&&<div style={card}>
-      <div style={tituloCard}>{DONO_DA_CONTA?"Responsável":contaAutonoma()?"Passar para o corretor":"Direcionar para um corretor"}</div>
+      <div style={tituloCard}>{DONO_DA_CONTA?"Responsável":contaAutonoma()?"Passar para o corretor":semCorretor("Direcionar para um corretor")}</div>
       {!DONO_DA_CONTA&&<React.Fragment>
       <div style={subCard}>{catrNome&&<div>Catraca: {catrNome}</div>}
         {proximoDaVez?<div>Próxima da vez: {first(proximoDaVez.name)}</div>:!corretoresDisponiveis.length&&<div>Ninguém disponível agora. Marque alguém na catraca.</div>}</div>
@@ -15905,7 +15912,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
       {erroDono&&<div style={{color:C.hot,fontSize:10.5}}>{erroDono}</div>}
       {!contaAutonoma()&&<CatracaDoLead lead={lead} acoes={acoes}/>}
     </div>}
-    {!supervisor&&podeRepassarProprio&&<div style={card}><div style={tituloCard}>Direcionar para um corretor</div><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></div>}
+    {!supervisor&&podeRepassarProprio&&<div style={card}><div style={tituloCard}>{semCorretor("Direcionar para um corretor")}</div><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></div>}
 
     <div style={card}>
       <div style={tituloCard}>Tarefas e workflow</div>
@@ -15920,7 +15927,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
       <button onClick={()=>setCompleta(true)} style={botaoVerde}>Abrir ficha completa</button>
     </SecaoFicha>}
     {temCampos&&<SecaoFicha titulo="Campos personalizados" aberta>
-      <div style={{...subCard,marginBottom:8}}>Campos de Configurações, preenchidos pela IA ou corretor; diferentes da ficha completa.</div>
+      <div style={{...subCard,marginBottom:8}}>{semCorretor("Campos de Configurações, preenchidos pela IA ou corretor; diferentes da ficha completa.")}</div>
       <div style={{display:"flex",flexDirection:"column",gap:10}}><CamposPersonalizadosDoLead lead={lead} acoes={acoes} session={session}/></div>
     </SecaoFicha>}
 
@@ -19464,7 +19471,7 @@ function ArrumarBase({acoes,isMobile,aoAplicar}){
         Por isso escolhe-se o nome antes — a leitura fica ao lado de quem
         atendeu, custa pouco de cada vez e pode parar no meio. */}
     {cartao(<React.Fragment>
-      <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>Analisar a temperatura, corretor por corretor</div>
+      <div style={{color:C.ink,fontSize:12.5,fontWeight:700,marginBottom:4}}>{semCorretor("Analisar a temperatura, corretor por corretor")}</div>
       <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>
         A IA lê os atendimentos de um corretor e marca cada lead como quente, morno ou frio.
         Ficam de fora: com a atendente, sem conversa, com venda e em etapa marcada na mão.
@@ -20494,7 +20501,7 @@ function Recomendacao({leadId,acoes,onDirecionar,isMobile}){
   </div>;
 }
 
-const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":(CORRESPONDENTE||NEGOCIO?"Consultor(a)":"Corretor(a)");
+const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":(ATENDENTE_SIMPLES()?"Atendente":CORRESPONDENTE||NEGOCIO?"Consultor(a)":"Corretor(a)");
 
 /* ===== ENVIAR IMÓVEL PARA O LEAD =====
    O corretor escolhe o produto e o que vai junto. A localização fica DESMARCADA
@@ -22985,7 +22992,7 @@ function PermissoesDaEquipe({isMobile,ehGestor}){
   const nomeDe=(id)=>(est.pessoas.find(p=>p.id===id)||{}).name||"—";
   const nivelDe=(id)=>(est.niveis.find(n=>n.id===id)||{}).nome||"—";
   const FUNCOES=[["diretor","Diretor",est.pessoas.filter(p=>formaDoPapel(p)==="diretor").map(p=>p.id)],["gestor","Gestor",est.pessoas.filter(p=>formaDoPapel(p)==="gestor").map(p=>p.id)],
-    ["corretor","Corretor",est.pessoas.filter(p=>p.role==="corretor").map(p=>p.id)],
+    ["corretor",Corretor_(),est.pessoas.filter(p=>p.role==="corretor").map(p=>p.id)],
     ["atendente","Atendente",est.pessoas.filter(p=>p.role==="sdr").map(p=>p.id)]];
   const daFuncao=[...new Set((FUNCOES.find(f=>f[0]===funcao)||FUNCOES[0]||[,,[]])[2])];
   const prof=(n,k=0)=>n.pai_id&&k<10?prof(est.niveis.find(x=>x.id===n.pai_id)||{},k+1)+1:0;
@@ -23198,8 +23205,8 @@ function Equipe({acoes,session,org,isMobile,versao}){
             Sem essa tradução, quem é sdr aparecia como "Corretor(a)" na caixinha. */}
         {u.status!=="removido"&&<select value={formaDoPapel(u)} onChange={e=>trocarFuncao(u.id,e.target.value)} title="Mudar a função"
           style={{fontSize:isMobile?16:12,fontWeight:600,color:C.sub,background:C.surface,border:`1px solid ${C.line}`,borderRadius:10,padding:"7px 9px",outline:"none",cursor:"pointer"}}>
-          <option value="corretor">Corretor(a)</option>
-          <option value="atendente">Atendente</option>
+          <option value="corretor">{roleParaTexto("corretor")}</option>
+          {!ATENDENTE_SIMPLES()&&<option value="atendente">Atendente</option>}
           {podeGerir(session)&&<option value="gestor">Gestor(a)</option>}
           {(ehDiretoria(session)||formaDoPapel(u)==="diretor")&&<option value="diretor">Diretor(a)</option>}
         </select>}
@@ -23387,7 +23394,7 @@ function PrazoDaEtapaModal({etapa,acoes,aoFechar,aoSalvo,isMobile}){
       <div style={{color:C.faint,fontSize:11,marginBottom:14}}>Em branco, a etapa não tem prazo e nada acontece.</div>
       <div style={{color:C.sub,fontSize:12,fontWeight:600,marginBottom:5}}>Quando o prazo vencer</div>
       <div style={{display:"flex",flexDirection:"column",gap:6}}>
-        {[["",`Padrão da conta${padrao?` (hoje: ${nomeDe(padrao).toLowerCase()})`:""}`,"Muda em Configurações → Atendimento."],...ACOES_PRAZO].map(([v,t,d])=>{
+        {[["",`Padrão da conta${padrao?` (hoje: ${nomeDe(padrao).toLowerCase()})`:""}`,"Muda em Configurações → Atendimento."],...ACOES_PRAZO].map(([v,t0,d0])=>{const t=semCorretor(t0),d=semCorretor(d0);
           const sel=acao===v;
           return <button key={v||"padrao"} onClick={()=>setAcao(v)} aria-pressed={sel}
             style={{display:"flex",alignItems:"flex-start",gap:9,textAlign:"left",padding:"9px 11px",borderRadius:10,cursor:"pointer",fontFamily:FONT,
@@ -23555,7 +23562,7 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
           :<span style={{color:"#8a6d1f"}}>Nenhuma etapa tem prazo. Defina em <button onClick={()=>irParaAba("funis")} style={{border:"none",background:"none",padding:0,color:C.greenMid,fontWeight:600,cursor:"pointer",textDecoration:"underline",fontSize:11.5}}>Funis e etapas</button>.</span>}
       </div>
       <div style={{display:"flex",flexDirection:"column",gap:7}}>
-        {ACOES_PRAZO_CONTA.map(([v,t,d])=>{
+        {ACOES_PRAZO_CONTA.map(([v,t0,d0])=>{const t=semCorretor(t0),d=semCorretor(d0);
           const sel=prazo.acao===v;
           return <button key={v} onClick={()=>!sel&&mudarPrazo({acao:v})} aria-pressed={sel}
             style={{display:"flex",alignItems:"flex-start",gap:10,textAlign:"left",padding:"10px 12px",borderRadius:11,cursor:"pointer",fontFamily:FONT,
@@ -23582,14 +23589,14 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
 
     {!autonomo&&aprov&&<div style={cartao}>
       <div style={titulo}>Avanço de etapa sem conversa</div>
-      <div style={sub}>Quando o corretor avançar o lead sem ter falado com o cliente, o gestor aprova antes.</div>
+      <div style={sub}>{semCorretor("Quando o corretor avançar o lead sem ter falado com o cliente, o gestor aprova antes.")}</div>
       <button onClick={async()=>{setErro("");try{setAprov(await api("/etapa-pedidos/config",{method:"PATCH",body:{ligada:!aprov.ligada}}));aviso("Salvo.");}catch(e){setErro(e.message);}}}
         style={botao(true)}>{aprov.ligada?"Ligado · desligar":"Desligado · ligar"}</button>
     </div>}
 
     <div style={cartao}>
       <div style={titulo}>Aviso de cliente sem resposta</div>
-      <div style={sub}>Avisa o corretor no celular. Zero desliga.</div>
+      <div style={sub}>{semCorretor("Avisa o corretor no celular. Zero desliga.")}</div>
       <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
         <input value={espera} onChange={e=>setEspera(e.target.value.replace(/\D/g,""))} inputMode="numeric" style={campo} aria-label="Minutos"/>
         <span style={{color:C.sub,fontSize:12.5}}>minutos</span>
@@ -24535,7 +24542,7 @@ const SUGESTOES_ENSINO=[
   "Para compra, pergunte (uma coisa por vez): renda da família, quanto tem de entrada, se tem restrição no CPF e em quanto tempo pretende comprar.",
 ];
 // No autônomo quem encontra o imóvel é o próprio corretor, não "a equipe".
-const sugestoesEnsino=()=>contaAutonoma()?SUGESTOES_ENSINO.map(t=>t.replace("a equipe encontra","o corretor encontra")):SUGESTOES_ENSINO;
+const sugestoesEnsino=()=>contaCorrespondente()||contaNegocio()?[]:contaAutonoma()?SUGESTOES_ENSINO.map(t=>t.replace("a equipe encontra","o corretor encontra")):SUGESTOES_ENSINO;
 const DIAS_SEMANA=[[1,"seg"],[2,"ter"],[3,"qua"],[4,"qui"],[5,"sex"],[6,"sáb"],[0,"dom"]];
 function RoboConfig({acoes,session,isMobile}){
   const [cfg,setCfg]=useState(null);
@@ -26324,7 +26331,7 @@ function EtapaLinha({etapa,indice,total,campos,isMobile,aberta,aoAbrir,acoes,aoM
         {rot("Quando o prazo vencer","Vazio segue o padrão da conta, em Configurações → Atendimento.")}
         <select value={f.prazo_acao||""} onChange={e=>{setF({...f,prazo_acao:e.target.value||null});salvar({prazo_acao:e.target.value});}} style={entrada}>
           <option value="">Padrão da conta</option>
-          {ACOES_PRAZO.map(([v,t])=><option key={v} value={v}>{t}</option>)}
+          {ACOES_PRAZO.map(([v,t])=><option key={v} value={v}>{semCorretor(t)}</option>)}
         </select>
         <label style={{display:"flex",alignItems:"center",gap:8,marginTop:8,cursor:"pointer",color:C.ink,fontSize:13}}>
           <input type="checkbox" checked={!!f.avisar_vencido}
@@ -27321,7 +27328,7 @@ function NumerosDaEquipe({acoes,isMobile}){
   return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:SOMBRA,padding:isMobile?13:16}}>
     <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4,flexWrap:"wrap"}}>
       <Icon n="users" size={14} color={C.greenMid}/>
-      <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>Números dos corretores</span>
+      <span style={{color:C.ink,fontSize:13.5,fontWeight:700,flex:1}}>{semCorretor("Números dos corretores")}</span>
     </div>
 
     {erro&&<div style={{background:C.hotSoft,color:C.hot,fontSize:12,borderRadius:10,padding:"9px 11px",marginBottom:10}}>{erro}</div>}
@@ -27839,11 +27846,11 @@ function RelatorioParaReuniao({acoes,linha,dados,periodo,funil,org,isMobile,aoFe
         {numero("1ª resposta",fmtMin(linha.primeira_resposta_mediana_min),"mediana")}
         {numero("Qualificados",linha.qualificados??0,"no período")}
         {numero("Agendamentos",linha.agendados??0,"chegaram ao agendamento")}
-        {numero("Visitas",linha.visitas??0,"compareceram")}
+        {numero(rotuloDaConta("visitas_realizadas","Visitas"),linha.visitas??0,"compareceram")}
         {numero("Vendas",linha.vendas,"fechadas no período")}
         {numero("Valor vendido",fmtMoeda(linha.valor_vendido),null)}
         {numero("Perdidos",linha.perdidos??0,"moveu para perda no período")}
-        {numero("Perdidos p/ outro corretor",linha.leads_perdidos_para_outro,"repasse manual no período")}
+        {numero(semCorretor("Perdidos p/ outro corretor"),linha.leads_perdidos_para_outro,"repasse manual no período")}
       </div>
       <AvisoPulados itens={pulosDaLinha(linha)}/>
 
@@ -28328,12 +28335,12 @@ function Relatorios({acoes,session,pickable,isMobile,abrirConversa,org,embutido}
               sub={linha.perdidos_consequencia?`recebidos sem contato · ${linha.perdidos_consequencia_saiu||0} já saíram da mão`:"todos foram contatados"} accent={C.amber}/>],
             ["qualificados",<Metric key="qualificados" n="target" label="Qualificados" value={linha.qualificados??0} sub="no período" accent="#7B5BD6"/>],
             ["agendados",<Metric key="agendados" n="calendar" label="Agendamentos" value={linha.agendados??0} sub="chegaram ao agendamento" accent="#3B7BC4"/>],
-            ["visitas",<Metric key="visitas" n="pin" label="Visitas" value={linha.visitas??0} sub="compareceram" accent="#2F8F9D"/>],
+            ["visitas",<Metric key="visitas" n="pin" label={rotuloDaConta("visitas_realizadas","Visitas")} value={linha.visitas??0} sub="compareceram" accent="#2F8F9D"/>],
             ["vendas",<Metric key="vendas" n="check" label="Vendas" value={linha.vendas} sub={fmtMoeda(linha.valor_vendido)} accent={C.greenDeep}/>],
             ["perdidos",<Metric key="perdidos" n="x" label="Perdidos" value={linha.perdidos??0} sub="moveu para perda no período" accent={C.hot}/>],
-            ["perdidos_outro",<Metric key="perdidos_outro" n="transfer" label="Perdidos p/ outro corretor" value={linha.leads_perdidos_para_outro} sub="repasse manual no período" accent={C.hot}/>],
+            ["perdidos_outro",<Metric key="perdidos_outro" n="transfer" label={semCorretor("Perdidos p/ outro corretor")} value={linha.leads_perdidos_para_outro} sub="repasse manual no período" accent={C.hot}/>],
           ];
-          const nomes={recebidos:"Recebidos",atendidos:"Contatados",perdidos_consequencia:"Perdidos por consequência",qualificados:"Qualificados",agendados:"Agendamentos",visitas:"Visitas",vendas:"Vendas",perdidos:"Perdidos",perdidos_outro:"Perdidos p/ outro corretor"};
+          const nomes={recebidos:"Recebidos",atendidos:"Contatados",perdidos_consequencia:"Perdidos por consequência",qualificados:"Qualificados",agendados:"Agendamentos",visitas:rotuloDaConta("visitas_realizadas","Visitas"),vendas:"Vendas",perdidos:"Perdidos",perdidos_outro:"Perdidos p/ outro corretor"};
           const mapa=new Map(todos);
           const ordem=(cartoes&&cartoes.pessoa&&cartoes.pessoa.ordem)||todos.map(t=>t[0]);
           return <React.Fragment>
@@ -28688,7 +28695,7 @@ function MetaCard({item}){
   const falta=meta==null?null:Math.max(Math.round((meta-realizado)*10)/10,0);
   return <div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:10,padding:"15px 17px",minWidth:0}}>
     <div style={{display:"flex",justifyContent:"space-between",fontSize:10.5,color:"#7c8b7d",gap:6}}>
-      <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{nome}</span>
+      <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{campo==="vgv"&&contaCorrespondente()?"Volume contratado":campo==="visitas_realizadas"&&contaCorrespondente()?"Atendimentos realizados":nome}</span>
       <span style={{color:pct!=null&&pct>=100?C.gold:cor,fontWeight:700,flexShrink:0}}>{pct==null?"":Math.round(pct)+"%"}</span>
     </div>
     <div style={{color:meta==null?C.faint:C.ink,fontFamily:DISPLAY,fontWeight:700,fontSize:meta==null?12.5:18,margin:"12px 0 8px",letterSpacing:-.3}}>
