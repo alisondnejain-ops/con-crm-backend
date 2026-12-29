@@ -34,15 +34,15 @@ import { lerSegredo, paraGravar } from "./segredo-whatsapp.js";
 
    Este arquivo virou o PONTO ÚNICO de envio/diagnóstico — todo o resto do
    sistema (routes/messages.routes.js, o robô, o webhook) chama `sendText`,
-   `sendMedia` etc. daqui, sem saber se a linha é Uazapi ou Meta. Cada função
+   `sendMedia` etc. daqui, sem saber se a linha é Orkesio ou Meta. Cada função
    resolve o CANAL DE ENVIO primeiro e, se ele for `provider === 'meta'`,
    desvia para `services/whatsapp_oficial.js` sem tocar em `credenciais()` —
-   que continua sendo só do mundo Uazapi (host+token), do jeito que já estava
+   que continua sendo só do mundo Orkesio (host+token), do jeito que já estava
    testado.
 
    Escolhida esta forma, e não reescrever `credenciais()` para entender os
    dois provedores, porque `credenciais()` é lida em vários pontos com uma
-   suposição implícita (host+token da Uazapi) que não faz sentido para a
+   suposição implícita (host+token da Orkesio) que não faz sentido para a
    Meta — misturar os dois mundos numa função só trocaria um caminho testado
    por um caminho novo em cima do fluxo que já está em produção. */
 function resolverCanalDoEnvio(orgId, canalId) {
@@ -107,11 +107,11 @@ export function orgDoWhatsapp({ token, numero }) {
 export const PROVEDORES = [
   {
     id: "uazapi",
-    nome: "Uazapi",
+    nome: "Orkesio",
     oficial: false,
     descricao: "Conecta o WhatsApp comum lendo um QR Code, como o WhatsApp Web.",
     risco: "API não oficial: fere os termos do WhatsApp e o número pode ser bloqueado. Use um número só para o trabalho, nunca o pessoal, e não dispare mensagem em massa igual.",
-    site: "https://uazapi.com",
+    site: "https://orkesio.com",
     disponivel: true,
   },
   {
@@ -120,7 +120,7 @@ export const PROVEDORES = [
     oficial: true,
     descricao: "Conecta direto com a Meta, dona do WhatsApp — sem QR Code, sem risco de bloqueio. Exige verificar a empresa no Gerenciador de Negócios e criar um aplicativo.",
     risco: null,
-    /* O que é verdade aqui e não é verdade na Uazapi: mensagem enviada fora
+    /* O que é verdade aqui e não é verdade na Orkesio: mensagem enviada fora
        das 24h desde a última mensagem do cliente só sai como MODELO
        aprovado pela Meta, e não existe editar mensagem já enviada — são
        limitações da própria plataforma, e a tela precisa dizer isso antes de
@@ -136,7 +136,7 @@ export const PROVEDORES = [
    Mesma estratégia da edição de mensagem: os endereços variam por versão, e
    endereço que não existe devolve 404, então dá para tentar em ordem sem
    estrago. O que NÃO se faz aqui é fingir sucesso: se nenhum existir, a tela
-   diz que não conseguiu, e o gestor desconecta pelo painel da Uazapi. */
+   diz que não conseguiu, e o gestor desconecta pelo painel da Orkesio. */
 const CAMINHOS_DESCONECTAR = ["/instance/disconnect", "/instance/logout", "/instance/close"];
 
 export async function desconectarInstancia(orgId, canalId = null) {
@@ -153,11 +153,11 @@ export async function desconectarInstancia(orgId, canalId = null) {
       if (!/\b404\b/.test(e.message)) throw e;
     }
   }
-  throw new Error("Esta conta da Uazapi não tem endereço de desconexão (tentei "
-    + CAMINHOS_DESCONECTAR.join(", ") + "). Desconecte pelo painel da Uazapi.");
+  throw new Error("Esta conta da Orkesio não tem endereço de desconexão (tentei "
+    + CAMINHOS_DESCONECTAR.join(", ") + "). Desconecte pelo painel da Orkesio.");
 }
 
-/* A Uazapi devolve o QR Code como base64, às vezes já com o prefixo
+/* A Orkesio devolve o QR Code como base64, às vezes já com o prefixo
    `data:image/png;base64,` e às vezes sem. A tela precisa sempre do prefixo. */
 function imagemDoQr(qr) {
   const s = String(qr || "").trim();
@@ -168,7 +168,7 @@ function imagemDoQr(qr) {
 /* CONECTAR PELO QR CODE, DE DENTRO DO CRM (24/09/2026).
 
    Até aqui o CRM não tinha tela de QR Code nenhuma: parear o número só era
-   possível no painel da própria Uazapi. Quem desconectava pelo CRM ficava
+   possível no painel da própria Orkesio. Quem desconectava pelo CRM ficava
    sem caminho de volta — foi o caso do Alberto, com a sessão travada em
    "session is not reconnectable" e nenhum lugar no CRM para reconectar.
 
@@ -179,7 +179,7 @@ function imagemDoQr(qr) {
 export async function conectarInstancia(orgId, canalId = null, { forcar = false, telefone = "" } = {}) {
   const canalAlvo = resolverCanalDoEnvio(orgId, canalId);
   if (canalAlvo?.provider === "meta") throw new Error("A API oficial da Meta não usa QR Code.");
-  if (!uazapiConfigured(orgId, canalId)) throw new Error("Cole primeiro o endereço e o token da instância da Uazapi.");
+  if (!uazapiConfigured(orgId, canalId)) throw new Error("Cole primeiro o endereço e o token da instância da Orkesio.");
   if (forcar) {
     try { await desconectarInstancia(orgId, canalId); }
     catch (e) { console.warn("[uazapi] reconexão: não consegui derrubar a sessão velha (seguindo assim mesmo):", e.message); }
@@ -197,7 +197,7 @@ export async function conectarInstancia(orgId, canalId = null, { forcar = false,
   };
 }
 
-/* NENHUMA chamada à Uazapi tinha teto de tempo — achado em 24/09/2026, num
+/* NENHUMA chamada à Orkesio tinha teto de tempo — achado em 24/09/2026, num
    cliente cuja sessão o próprio provedor já descrevia como "session is not
    reconnectable" (confirmado num envio real, que voltou com esse erro na
    hora). Pedir para DESCONECTAR uma sessão nesse estado é o caso em que a API
@@ -219,7 +219,7 @@ const TIMEOUT_MS = 20000;
    sobretudo fora de SP, continua registrado SEM o 9 (55 87 9669-5813). O CRM
    grava sempre COM o 9 (`normalizePhone`), que é o formato certo para a
    pessoa e o que casa as mensagens que chegam. Quando o cliente escreve
-   primeiro, a Uazapi acha o contato sozinha; quando o lead nasce digitado na
+   primeiro, a Orkesio acha o contato sozinha; quando o lead nasce digitado na
    mão, portal ou planilha e a imobiliária fala primeiro, ela procura a forma
    com o 9, não acha, e o envio falha.
 
@@ -286,20 +286,20 @@ async function chamar(orgId, path, payload, canalId = null) {
     res = await fetch(`${host}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", token },
-      // track_source identifica no painel da Uazapi o que saiu pelo CRM.
+      // track_source identifica no painel da Orkesio o que saiu pelo CRM.
       body: JSON.stringify({ track_source: "con-crm", ...payload }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (e) {
     if (e.name === "TimeoutError" || e.name === "AbortError")
-      throw new Error(`O WhatsApp (Uazapi) não respondeu em ${TIMEOUT_MS / 1000}s — a instância pode estar travada do lado de lá. Tente de novo em alguns minutos ou confira pelo painel da Uazapi.`);
+      throw new Error(`O WhatsApp (Orkesio) não respondeu em ${TIMEOUT_MS / 1000}s — a instância pode estar travada do lado de lá. Tente de novo em alguns minutos ou confira pelo painel da Orkesio.`);
     throw new Error(`Não consegui falar com o WhatsApp (rede): ${e.message}`);
   }
   /* Lê como TEXTO antes de tentar o JSON.
      Com `res.json()` direto, uma resposta que não fosse JSON — página de erro
      em HTML, texto solto — virava objeto vazio e o motivo real da falha
      evaporava. Foi o que aconteceu no 500 do /send/media em 06/08/2026: a
-     tela dizia "Uazapi respondeu 500" e ninguém, nem o servidor, sabia o que
+     tela dizia "Orkesio respondeu 500" e ninguém, nem o servidor, sabia o que
      ela tinha dito de verdade. */
   const bruto = await res.text().catch(() => "");
   let data = {};
@@ -307,14 +307,14 @@ async function chamar(orgId, path, payload, canalId = null) {
 
   if (!res.ok) {
     console.error(`[uazapi] ${path} respondeu ${res.status}:`, bruto.slice(0, 800) || "(corpo vazio)");
-    if (res.status === 401) throw new Error("Token da Uazapi inválido ou vencido. Refaça a conexão em Configurações → Conexão.");
-    // A Uazapi devolve mensagem em português quando o próprio WhatsApp recusa.
+    if (res.status === 401) throw new Error("Token da Orkesio inválido ou vencido. Refaça a conexão em Configurações → Conexão.");
+    // A Orkesio devolve mensagem em português quando o próprio WhatsApp recusa.
     const explicacao = data.message_ptbr || data.message || data.error;
     if (explicacao) throw new Error(explicacao);
     // Sem mensagem no corpo, vai o que veio — nem que seja "(sem resposta)".
     // Um trecho do corpo cru diz mais do que o número do erro sozinho.
     const trecho = bruto.replace(/\s+/g, " ").trim().slice(0, 180);
-    throw new Error(`Uazapi respondeu ${res.status} em ${path}${trecho ? `: ${trecho}` : " sem dizer o motivo (resposta vazia)"}`);
+    throw new Error(`Orkesio respondeu ${res.status} em ${path}${trecho ? `: ${trecho}` : " sem dizer o motivo (resposta vazia)"}`);
   }
   // O id que o WhatsApp deu à mensagem. É com ele que o webhook de volta é
   // reconhecido como eco do próprio CRM — sem isso, toda mensagem enviada
@@ -324,7 +324,7 @@ async function chamar(orgId, path, payload, canalId = null) {
   const messageid = idDaMensagem(data);
   if (!messageid && path.startsWith("/send")) {
     /* NENHUM dos nomes conhecidos apareceu na resposta. Isto não é "erro" —
-       a Uazapi respondeu 200 —, é a mesma categoria de falha silenciosa da
+       a Orkesio respondeu 200 —, é a mesma categoria de falha silenciosa da
        citação: sem guardar a FORMA da resposta (nomes de campo, nunca
        conteúdo), não há como descobrir o nome certo depois. Sobrescreve a
        cada envio de propósito — só a ÚLTIMA tentativa importa aqui. */
@@ -334,14 +334,14 @@ async function chamar(orgId, path, payload, canalId = null) {
   return { ok: true, data, bruto, messageid };
 }
 
-// Registro da última vez que a Uazapi respondeu SEM nenhum id reconhecido —
+// Registro da última vez que a Orkesio respondeu SEM nenhum id reconhecido —
 // ver o comentário acima de `idDaMensagem`. Só nomes de campo, nunca conteúdo.
 let ultimoEnvioSemId = null;
 export const envioSemIdDiagnostico = () => ultimoEnvioSemId;
 
 /* Registro da última tentativa de citação, para o diagnóstico.
 
-   A citação falha CALADA: a Uazapi responde 200 e simplesmente ignora o campo
+   A citação falha CALADA: a Orkesio responde 200 e simplesmente ignora o campo
    que ela não conhece. Sem guardar o que foi enviado e o que voltou, não há
    como descobrir qual é o nome certo do campo nem qual formato de id ela
    espera — e foi exatamente aí que a primeira tentativa parou.
@@ -362,7 +362,7 @@ function idDaMensagem(d) {
 /* Editar uma mensagem já enviada.
 
    Aqui o risco da citação NÃO se repete, e a diferença importa: campo
-   desconhecido a Uazapi engole calada, mas endereço que não existe devolve
+   desconhecido a Orkesio engole calada, mas endereço que não existe devolve
    404. Ou seja, se esta conta não souber editar, a gente FICA SABENDO — e é
    por isso que a edição no CRM só acontece depois que esta função responde ok.
 
@@ -402,7 +402,7 @@ export async function editMessage({ orgId, canalId = null, messageid, text }) {
   }
 
   ultimaEdicao = { quando: new Date().toISOString(), status: "sem endereço de edição", tentativas };
-  throw new Error("Esta conta da Uazapi não tem como editar mensagem enviada (nenhum dos endereços conhecidos existe).");
+  throw new Error("Esta conta da Orkesio não tem como editar mensagem enviada (nenhum dos endereços conhecidos existe).");
 }
 
 /* APAGAR PARA TODOS (15/10/2026). Mesma régua da edição: endereço que não
@@ -423,7 +423,7 @@ export async function deleteMessage({ orgId, canalId = null, messageid, toPhone 
       if (!/\b404\b/.test(e.message)) throw e;
     }
   }
-  throw new Error("Esta conta da Uazapi não tem como apagar mensagem enviada (nenhum dos endereços conhecidos existe).");
+  throw new Error("Esta conta da Orkesio não tem como apagar mensagem enviada (nenhum dos endereços conhecidos existe).");
 }
 
 /* A ASSINATURA EXISTE POR CAUSA DO NÚMERO ÚNICO — e some quando ele não é único.
@@ -468,7 +468,7 @@ function assinar(text, signedBy, canal) {
    sabendo do que se está falando — e o corretor não perde a mensagem por
    causa de um recurso que a API não tem. */
 /* MODELO APROVADO DA META (08/10/2026). Só existe na API oficial. Numa linha
-   da Uazapi não há modelo — lá texto livre sai a qualquer hora —, então vai o
+   da Orkesio não há modelo — lá texto livre sai a qualquer hora —, então vai o
    texto do modelo já preenchido, como mensagem comum. `texto` é esse texto. */
 export async function sendTemplate({ orgId, canalId = null, toPhone, nome, idioma, variaveis = [], texto }) {
   const canalAlvo = resolverCanalDoEnvio(orgId, canalId);
@@ -512,7 +512,7 @@ export async function sendText({ orgId, canalId = null, toPhone, text, signedBy,
       campos_enviados: Object.keys(apelidos),
       status: "aceito (200)",
       resposta: String(r.bruto || "").slice(0, 500),
-      atencao: "Se a citação não apareceu no WhatsApp, a Uazapi aceitou e ignorou os campos — o nome certo está na documentação da conta.",
+      atencao: "Se a citação não apareceu no WhatsApp, a Orkesio aceitou e ignorou os campos — o nome certo está na documentação da conta.",
     };
     return r;
   } catch (e) {
@@ -534,7 +534,7 @@ export async function sendText({ orgId, canalId = null, toPhone, text, signedBy,
 // type: image | video | audio | ptt | document. `file` aceita URL pública ou base64.
 /* Manda mídia. `file` é uma URL pública OU o arquivo em base64.
 
-   A URL é o caminho normal e o mais barato: a Uazapi baixa o arquivo sozinha.
+   A URL é o caminho normal e o mais barato: a Orkesio baixa o arquivo sozinha.
    Só que isso põe o envio na dependência de a URL estar alcançável DE FORA —
    e ela deixa de estar por motivos que nada têm a ver com o WhatsApp: domínio
    fora do ar, APP_URL apontando para o endereço errado, bucket do R2 sem
@@ -578,9 +578,9 @@ export async function sendMedia({ orgId, canalId = null, toPhone, type, file, ca
 
    `/send/menu` com `type: "button"` na uazapiGO; cada opção vai como
    "Texto|id". Na API não oficial os botões falham com frequência — às vezes a
-   Uazapi recusa, às vezes aceita e o celular do cliente não mostra —, por isso
+   Orkesio recusa, às vezes aceita e o celular do cliente não mostra —, por isso
    quem chama sempre tem a saída de mandar as opções escritas (1, 2, 3) e o
-   fluxo reconhece a resposta dos dois jeitos. Só existe na Uazapi. */
+   fluxo reconhece a resposta dos dois jeitos. Só existe na Orkesio. */
 export function sendMenu({ orgId, canalId = null, toPhone, text, choices, footer }) {
   return call(orgId, "/send/menu", {
     number: toPhone, type: "button", text,
@@ -597,7 +597,7 @@ export function sendLocation({ orgId, canalId = null, toPhone, latitude, longitu
 
 // Estado da instância — usado pelo diagnóstico, para conferir a conexão sem expor o token.
 // Reporta endereço e token separadamente: "não configurado" sozinho não diz qual faltou.
-/* As últimas mensagens de UMA conversa, lidas da Uazapi (28/10/2026). Usada
+/* As últimas mensagens de UMA conversa, lidas da Orkesio (28/10/2026). Usada
    só pelo "É lead" da triagem: as mensagens que chegaram antes da decisão
    não foram guardadas (de propósito), e sem elas a primeira mensagem do lead
    — "Olá, vim do Instagram" — sumia. Buscar só DEPOIS de alguém dizer "é
@@ -641,7 +641,7 @@ export async function instanceStatus(orgId, canalId = null) {
       configurado: false,
       endereco: host ? `definido (${host})` : "FALTANDO",
       token: token ? `definido (${token.length} caracteres)` : "FALTANDO",
-      dica: "Esta imobiliária ainda não conectou um WhatsApp. Siga o tutorial da Uazapi aqui na tela e cole o endereço e o token da instância DELA — nunca os de outra imobiliária.",
+      dica: "Esta imobiliária ainda não conectou um WhatsApp. Siga o tutorial da Orkesio aqui na tela e cole o endereço e o token da instância DELA — nunca os de outra imobiliária.",
     };
   }
   try {
@@ -650,11 +650,11 @@ export async function instanceStatus(orgId, canalId = null) {
     if (!res.ok) return { configurado: true, ok: false, erro: data.message || `HTTP ${res.status}` };
     const inst = data.instance || data;
     const status = String(inst.status || (typeof data.status === "string" ? data.status : "") || "desconhecido");
-    /* `ok` diz só que a Uazapi RESPONDEU — não que o WhatsApp está pareado.
+    /* `ok` diz só que a Orkesio RESPONDEU — não que o WhatsApp está pareado.
        A tela usava `ok` para pintar "WhatsApp conectado", e por isso uma
        instância desconectada (ou recém-desconectada pelo botão) continuava
        aparecendo como conectada (24/09/2026). `conectado` é a resposta de
-       verdade; `null` quando a Uazapi não diz, e aí a tela cai no `ok`. */
+       verdade; `null` quando a Orkesio não diz, e aí a tela cai no `ok`. */
     const flags = (data.status && typeof data.status === "object") ? data.status : {};
     let conectado = null;
     if (typeof flags.connected === "boolean") conectado = flags.connected && flags.loggedIn !== false;
@@ -668,7 +668,7 @@ export async function instanceStatus(orgId, canalId = null) {
     };
   } catch (e) {
     if (e.name === "TimeoutError" || e.name === "AbortError")
-      return { configurado: true, ok: false, erro: `A instância não respondeu em ${TIMEOUT_MS / 1000}s (pode estar travada do lado da Uazapi).` };
+      return { configurado: true, ok: false, erro: `A instância não respondeu em ${TIMEOUT_MS / 1000}s (pode estar travada do lado da Orkesio).` };
     return { configurado: true, ok: false, erro: e.message };
   }
 }

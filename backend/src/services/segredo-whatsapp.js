@@ -1,6 +1,6 @@
 /* ===== OS TOKENS DO WHATSAPP GUARDADOS FECHADOS (07/11/2026) =====
 
-   O que fica pendente desde a auditoria de 02/09/2026: os tokens da Uazapi
+   O que fica pendente desde a auditoria de 02/09/2026: os tokens da Orkesio
    (`canais.token`, `orgs.uazapi_token`, `marketing_numero.token`) e o App
    Secret da Meta (`canais.app_secret`) moravam em claro no banco. Quem
    tivesse o arquivo do banco falava pelo WhatsApp de todas as imobiliárias.
@@ -9,14 +9,14 @@
    ninguém". Por isso o desenho tem quatro travas:
 
    1. A BUSCA NÃO DEPENDE DA CHAVE. O webhook acha a linha pelo token que a
-      Uazapi manda. Como o valor fechado muda a cada gravação (o cofre usa um
+      Orkesio manda. Como o valor fechado muda a cada gravação (o cofre usa um
       número aleatório), a busca passou a ser pela IMPRESSÃO DIGITAL do token
       (`token_hash`, sha-256), que não precisa de chave nenhuma. E toda busca
       continua aceitando o valor EM CLARO (`token_hash = ? OR token = ?`):
       linha gravada por um caminho que esqueceu a impressão continua sendo
       reconhecida — a falha que este sistema mais teme é "parou de entrar lead".
 
-   2. O TOKEN SÓ É ABERTO NA HORA DE USAR — no instante de falar com a Uazapi
+   2. O TOKEN SÓ É ABERTO NA HORA DE USAR — no instante de falar com a Orkesio
       ou com a Meta (`lerSegredo`). Quem só pergunta "tem token?" continua
       perguntando do mesmo jeito: fechado também é "tem".
 
@@ -33,7 +33,7 @@
       Railway, o start ABRE todos os tokens e grava em claro de novo (e não
       fecha mais nada). É o passo obrigatório ANTES de publicar uma versão
       anterior a esta: o código antigo não sabe abrir, e mandaria o texto
-      fechado como token para a Uazapi — todo WhatsApp pararia de uma vez.
+      fechado como token para a Orkesio — todo WhatsApp pararia de uma vez.
 
    Sem `CRYPTO_KEY` nada é fechado (o cofre devolve o valor como veio), e só
    a impressão digital é gravada: esta versão sobe igual numa instalação sem
@@ -58,7 +58,7 @@ export function hashToken(t) {
 
 /* Abre um segredo guardado. Valor em claro volta como veio; valor fechado
    que não abre (chave ausente ou trocada) volta como "" — o envio diz "sem
-   conexão" em vez de mandar lixo para a Uazapi. */
+   conexão" em vez de mandar lixo para a Orkesio. */
 export function lerSegredo(v) {
   if (v === null || v === undefined || v === "") return v ?? null;
   const s = String(v);
@@ -118,7 +118,7 @@ if (!colunas("orgs").includes("uazapi_token_hash")) db.exec("ALTER TABLE orgs AD
 if (!colunas("marketing_numero").includes("token_hash")) db.exec("ALTER TABLE marketing_numero ADD COLUMN token_hash TEXT");
 db.exec("CREATE INDEX IF NOT EXISTS idx_canal_token_hash ON canais(token_hash)");
 /* A garantia que o índice único de `token` dava (um token = uma linha da
-   Uazapi) passa para a impressão digital. Se o banco tiver algo que a impeça,
+   Orkesio) passa para a impressão digital. Se o banco tiver algo que a impeça,
    o start segue sem ela — as conferências das rotas continuam valendo. */
 try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_canal_token_hash_u ON canais(token_hash) WHERE token_hash IS NOT NULL AND provider = 'uazapi'"); }
 catch (e) { console.error("[tokens-wa] índice único da impressão digital não foi criado:", e.message); }

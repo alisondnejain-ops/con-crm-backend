@@ -1,6 +1,6 @@
 /* Integração com a API OFICIAL da Meta (WhatsApp Cloud API) — 03/09/2026.
    Ver `services/canais.js` para o que muda de modelo (host+token por
-   instância na Uazapi × token do WABA compartilhado por várias linhas aqui).
+   instância na Orkesio × token do WABA compartilhado por várias linhas aqui).
 
    ESTE ARQUIVO FALA SÓ COM A META. Ele não decide qual linha usar (isso é
    `services/canais.js`) nem quem chama envio (isso é `services/uazapi.js`,
@@ -14,7 +14,7 @@
       linha é o `phone_number_id` — ele entra na URL, não no corpo.
    2. MÍDIA NÃO VAI POR URL PÚBLICA nem por base64 no corpo. É upload em duas
       etapas: manda os bytes (multipart) para `/{phone_number_id}/media`,
-      recebe um `id`, e manda a MENSAGEM referenciando esse id. A Uazapi
+      recebe um `id`, e manda a MENSAGEM referenciando esse id. A Orkesio
       aceita link ou base64 direto; a Meta não.
    3. NÃO EXISTE EDITAR MENSAGEM. É limitação da própria plataforma — nenhuma
       versão da Graph API tem esse endpoint. `editMessage` aqui sempre
@@ -36,7 +36,7 @@ const VERSAO = process.env.META_GRAPH_VERSION || "v21.0";
 const BASE_FIXA = "https://graph.facebook.com";
 const baseGraph = () => (process.env.META_GRAPH_URL || BASE_FIXA).replace(/\/$/, "");
 
-// Teto do próprio WhatsApp para mídia — maior que os 25MB da Uazapi porque
+// Teto do próprio WhatsApp para mídia — maior que os 25MB da Orkesio porque
 // vídeo aceito pela Meta chega a 16MB e documento a 100MB; ficamos com uma
 // margem única e simples em vez de replicar a tabela por tipo.
 const LIMITE_MIDIA = 100 * 1024 * 1024;
@@ -45,7 +45,7 @@ export function configuradoOficial(canal) {
   return !!(canal && canal.provider === "meta" && canal.token && canal.phone_number_id);
 }
 
-/* Mesma regra da Uazapi, e pela mesma razão: `*Nome:*` existe porque o
+/* Mesma regra da Orkesio, e pela mesma razão: `*Nome:*` existe porque o
    número é único para todo mundo da imobiliária; na linha pessoal do
    corretor seria a pessoa se anunciando na própria casa. Duplicar esta
    função de quatro linhas em vez de importar de uazapi.js evita o acoplamento
@@ -131,7 +131,7 @@ export async function sendText({ canal, toPhone, text, signedBy, replyTo }) {
 }
 
 /* Upload em duas etapas — é a diferença mais cara desta integração em
-   relação à Uazapi, e a razão de este arquivo precisar de `FormData`/`Blob`
+   relação à Orkesio, e a razão de este arquivo precisar de `FormData`/`Blob`
    (built-in do Node, sem dependência nova, seguindo a regra do projeto de
    não somar mais uma coisa que pode quebrar o `npm install`). */
 async function subirMidia(canal, buffer, mime, nomeArquivo) {
@@ -145,7 +145,7 @@ async function subirMidia(canal, buffer, mime, nomeArquivo) {
   return data.id;
 }
 
-/* `type` aqui é o mesmo vocabulário que a Uazapi já usa no resto do sistema
+/* `type` aqui é o mesmo vocabulário que a Orkesio já usa no resto do sistema
    (image | video | audio | ptt | document) — traduzido para o que a Meta
    espera (ptt e audio são a mesma coisa para ela: "audio"). */
 const TIPO_META = { image: "image", video: "video", audio: "audio", ptt: "audio", document: "document" };
@@ -192,7 +192,7 @@ export async function editMessage() {
 }
 
 // O que a tela de diagnóstico mostra: o número verificado e o nome de
-// exibição. Não existe "status de pareamento" como na Uazapi — a linha ou
+// exibição. Não existe "status de pareamento" como na Orkesio — a linha ou
 // tem token+phone_number_id válidos, ou a Meta recusa com 401/403.
 export async function instanceStatus(canal) {
   if (!configuradoOficial(canal)) {

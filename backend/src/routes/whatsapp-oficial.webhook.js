@@ -1,8 +1,8 @@
 /* Webhook da API OFICIAL da Meta (WhatsApp Cloud API) — 03/09/2026.
 
-   Formato completamente diferente do da Uazapi:
+   Formato completamente diferente do da Orkesio:
      entry[].changes[].value.{ metadata, contacts, messages, statuses }
-   em vez do payload solto que cada versão da Uazapi manda do seu jeito.
+   em vez do payload solto que cada versão da Orkesio manda do seu jeito.
 
    A DIFERENÇA QUE MOLDA ESTA ROTA: aqui cada imobiliária tem o PRÓPRIO
    aplicativo na Meta, com o próprio `app_secret` e `verify_token` — não um
@@ -70,7 +70,7 @@ function extrairEnvelopes(value) {
       content,
       temMidia: !!content,
       // A Cloud API NUNCA devolve pelo webhook uma mensagem que ela mesma
-      // mandou — diferente da Uazapi, que espelha o WhatsApp inteiro. Por
+      // mandou — diferente da Orkesio, que espelha o WhatsApp inteiro. Por
       // isso `fromMe` é sempre falso aqui, e não uma leitura do payload.
       fromMe: false,
       citada: m.context?.id || "",
@@ -121,7 +121,7 @@ r.post("/whatsapp-oficial", async (req, res) => {
     return res.sendStatus(401);
   }
 
-  res.sendStatus(200); // responde rápido; processa depois — mesma regra da Uazapi: webhook lento é webhook que o provedor desiste de chamar.
+  res.sendStatus(200); // responde rápido; processa depois — mesma regra da Orkesio: webhook lento é webhook que o provedor desiste de chamar.
 
   try {
     for (const entry of body.entry || []) {
@@ -136,7 +136,7 @@ r.post("/whatsapp-oficial", async (req, res) => {
 
         if (!value.messages?.length) {
           // Confirmação de entrega/leitura (`statuses`) não é mensagem nova —
-          // mesma régua do "ignorado (não é mensagem nova)" da Uazapi.
+          // mesma régua do "ignorado (não é mensagem nova)" da Orkesio.
           if (value.statuses?.length)
             lembrar({ em: Date.now(), evento: "messages", provider: "meta",
               resultado: `ignorado (status de entrega: ${value.statuses[0].status || "?"})` });

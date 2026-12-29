@@ -25,7 +25,7 @@ export class ErroGrupo extends Error { constructor(status, m) { super(m); this.s
 const ROTULOS = [[/image/i, "Foto"], [/video/i, "Vídeo"], [/audio|ptt/i, "Áudio"], [/document/i, "Documento"], [/sticker/i, "Figurinha"], [/location/i, "Localização"]];
 const rotuloDe = (tipo) => (ROTULOS.find(([re]) => re.test(String(tipo || ""))) || [null, ""])[1];
 
-// A linha liga os grupos? (só Uazapi; a API oficial da Meta não entrega grupo)
+// A linha liga os grupos? (só Orkesio; a API oficial da Meta não entrega grupo)
 export const linhaComGrupos = (canal) => !!(canal && canal.ativo && canal.grupos === 1 && canal.tipo !== "disparo" && canal.provider !== "meta");
 
 export function gravarMensagemDeGrupo({ canal, jid, nomeGrupo, autorNumero, autorNome, fromMe, texto, tipo, messageid, quando = Date.now(), fromUserId = null }) {

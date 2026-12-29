@@ -1775,7 +1775,7 @@ const podeSupervisionar=(s)=>!!s&&(podeGerir(s)||s.role==="sdr");
 const INTERVALO_ATUALIZACAO=10000; // busca novidades a cada 10s
 
 /* Uma regra só para "o WhatsApp está conectado", usada no selo do topo e na
-   tela de Conexão. Eram duas, e as duas liam `ok` — que só diz que a Uazapi
+   tela de Conexão. Eram duas, e as duas liam `ok` — que só diz que a Orkesio
    RESPONDEU. Desconectado de verdade, o topo continuava verde (24/09/2026). */
 const whatsConectado=(w)=>!!(w&&w.configurado!==false&&w.ok&&w.conectado!==false);
 /* TEXTO DE ESTADO QUE O TRADUTOR NÃO CONGELA (02/11/2026, vídeo do Fernando:
@@ -3693,7 +3693,7 @@ function NumeroDeDisparo({d,acoes,aoMudar,isMobile}){
       </React.Fragment>}
       {!n&&!editando&&<div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
         <div style={{flex:1,minWidth:220,color:C.sub,fontSize:12.5,lineHeight:1.5}}>
-          Um número só para disparo, numa instância da Uazapi separada. Se ele for bloqueado, o atendimento continua de pé.</div>
+          Um número só para disparo, numa instância da Orkesio separada. Se ele for bloqueado, o atendimento continua de pé.</div>
         <button onClick={()=>setEditando(true)} style={botaoLeveMkt}>+ Usar um número de contingência</button>
       </div>}
       {aviso&&<div style={{color:"#8a6d1f",fontSize:12.5,marginTop:10}}>{aviso}</div>}
@@ -4191,7 +4191,7 @@ function WebhookDoDisparo({url}){
   const [copiado,setCopiado]=useState(false);
   if(!url) return null;
   return <div style={{marginTop:12,fontSize:12.5,color:C.sub,lineHeight:1.5}}>
-    <b style={{color:C.ink}}>Webhook:</b> na instância de disparo da Uazapi, cole este endereço no Webhook, com o evento de mensagens.
+    <b style={{color:C.ink}}>Webhook:</b> na instância de disparo da Orkesio, cole este endereço no Webhook, com o evento de mensagens.
     Sem ele as respostas não chegam e o fluxo que espera resposta não anda.
     <div style={{display:"flex",gap:8,alignItems:"center",marginTop:6,flexWrap:"wrap"}}>
       <code style={{fontFamily:MONO,fontSize:11.5,background:C.surface,border:`1px solid ${C.line}`,borderRadius:10,padding:"6px 9px",wordBreak:"break-all",flex:1,minWidth:200}}>{url}</code>
@@ -4650,7 +4650,7 @@ function ValorDoCampoFluxo({campo,valor,aoMudar,isMobile}){
 
 /* MODELO APROVADO DA META (08/10/2026). Fora da janela de 24h a API oficial
    só deixa sair modelo — é o que o fluxo de lead parado precisa. A lista vem
-   da conta do WhatsApp Business; numa linha da Uazapi (que não tem modelo) o
+   da conta do WhatsApp Business; numa linha da Orkesio (que não tem modelo) o
    texto do modelo sai como mensagem comum. */
 function ModeloDaMeta({d,aoMudar,acoes,isMobile}){
   const [lista,setLista]=useState(null);
@@ -9929,7 +9929,7 @@ const FechoAtendimento=({lead})=><div style={{alignSelf:"center",display:"flex",
    eles existem para avisar antes de subir MB à toa no 4G do corretor.
 
    O áudio é gravado pelo próprio navegador. No Android sai em webm, no iPhone em
-   mp4; os dois são aceitos e a Uazapi manda como mensagem de voz. */
+   mp4; os dois são aceitos e a Orkesio manda como mensagem de voz. */
 const LIMITE_FOTOS=10;
 /* ESTE COMENTÁRIO DIZIA UMA COISA QUE O CÓDIGO NÃO FAZIA (14/09/2026, achado
    verificando a reclamação "o vídeo não normalizou" mesmo depois do conserto
@@ -9982,7 +9982,7 @@ const lerArquivo=(f,mime)=>new Promise((ok,erro)=>{
    saiu daqui. O lápis some sozinho quando a janela fecha — melhor sumir do que
    deixar o corretor tentar e levar recusa.
 
-   O aviso de erro é a parte séria: se a Uazapi não editar, o texto no CRM NÃO
+   O aviso de erro é a parte séria: se a Orkesio não editar, o texto no CRM NÃO
    muda, e a tela precisa dizer isso com todas as letras. Editar "só no CRM"
    seria pior do que não editar — o corretor acharia que consertou e o cliente
    continuaria com a mensagem errada no celular. */
@@ -17618,8 +17618,8 @@ function ConfigTriagem({acoes,linha,isMobile}){
 }
 
 /* O QR CODE DA PRÓPRIA LINHA DO CORRETOR (30/10/2026, a Nadja da VJ). A
-   instância nova da Uazapi nasce despareada: o token salvava, o selo dizia
-   "ligado" e nada saía. Agora o selo mostra o estado que a Uazapi devolve, e o
+   instância nova da Orkesio nasce despareada: o token salvava, o selo dizia
+   "ligado" e nada saía. Agora o selo mostra o estado que a Orkesio devolve, e o
    QR sai aqui — o mesmo que o gestor tem para a linha da casa. */
 function usarQrDaLinha({gerar,status}){
   const [qr,setQr]=useState(null);
@@ -17682,14 +17682,14 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
   const meuId=canais&&canais.meu&&canais.meu.conectado?canais.meu.id:null;
   const pq=usarQrDaLinha({gerar:(forcar)=>acoes.qrMeuCanal(forcar),status:()=>acoes.canalStatus(meuId)});
   const casaOficialH=canais&&canais.casa_provider==="meta";
-  // Ao abrir (e a cada número salvo), pergunta à Uazapi o estado de verdade.
+  // Ao abrir (e a cada número salvo), pergunta à Orkesio o estado de verdade.
   useEffect(()=>{ if(meuId&&!casaOficialH) pq.rever(); },[meuId]);
   if(!canais) return null;
   const meu=canais.meu;
   const liberado=!!canais.liberado;
   const ligado=!!(meu&&meu.conectado);
   /* "ligado" quer dizer só que o token está salvo. O estado de verdade é o
-     que a Uazapi diz: pareado, esperando o QR, ou fora do ar. */
+     que a Orkesio diz: pareado, esperando o QR, ou fora do ar. */
   const w=pq.w;
   const pareado=w?whatsConectado(w):null;
   const estado=!ligado?null:casaOficialH?{t:"LIGADO",c:C.greenDeep,bg:C.greenSoft}
@@ -17783,7 +17783,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
           </div>
         </React.Fragment>:<React.Fragment>
           <div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,lineHeight:1.55,borderRadius:10,padding:"10px 12px",marginBottom:10}}>
-            Use uma <b>instância só sua</b> na Uazapi, não a da {NOME_CASA()}. Cole aqui o endereço e o token dela.
+            Use uma <b>instância só sua</b> na Orkesio, não a da {NOME_CASA()}. Cole aqui o endereço e o token dela.
           </div>
           {campo("Endereço (host)","host","https://suainstancia.uazapi.com")}
           {campo("Token da SUA instância","token","cole aqui")}
@@ -17802,7 +17802,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
     {ligado&&<React.Fragment>
       {!casaOficialH&&w&&pareado===false&&!pq.qr&&<div style={{background:C.amberSoft,borderRadius:11,padding:12,marginBottom:11}}>
         <div style={{color:"#8a6d1f",fontSize:12.5,lineHeight:1.55,marginBottom:9}}>
-          {w.ok===false?<React.Fragment>A Uazapi não respondeu: {w.erro||"sem detalhe"}. Confira se a instância está ativa no painel dela.</React.Fragment>
+          {w.ok===false?<React.Fragment>A Orkesio não respondeu: {w.erro||"sem detalhe"}. Confira se a instância está ativa no painel dela.</React.Fragment>
             :<React.Fragment>O token está salvo, mas <b>o WhatsApp do seu número ainda não foi pareado</b>. Leia o QR Code.</React.Fragment>}
         </div>
         {w.ok!==false&&<button onClick={()=>pq.pedir(false)} disabled={pq.gerando}
@@ -26840,7 +26840,7 @@ function MensagensAutomaticas({acoes,session,isMobile,aoMudar}){
 /* Conexão do WhatsApp: qual provedor, como está, e como contratar.
 
    O tutorial fica DENTRO da ferramenta de propósito. Quem assina o CETRO não
-   tem obrigação de saber o que é Uazapi — e mandar o cliente "procurar no
+   tem obrigação de saber o que é Orkesio — e mandar o cliente "procurar no
    site deles" é onde a instalação para. */
 
 /* ===== USO DA IA =====
@@ -26951,7 +26951,7 @@ function ConexaoConfig({acoes,session,isMobile}){
   /* `ligando` guarda QUAL provedor está com o formulário de credenciais
      aberto (false | "uazapi" | "meta") — cada provedor mora dentro do
      próprio cartão agora, em vez de um botão único no topo que só sabia
-     abrir o formulário da Uazapi. Antes o "Conectar" do topo estava certo
+     abrir o formulário da Orkesio. Antes o "Conectar" do topo estava certo
      porque só existia um provedor; com dois, ele precisaria adivinhar qual
      formulário abrir. */
   const [ligando,setLigando]=useState(false);
@@ -26961,7 +26961,7 @@ function ConexaoConfig({acoes,session,isMobile}){
   const [avisoCred,setAvisoCred]=useState("");
   const ehGestor=podeGerir(session);
   /* QR Code dentro do CRM (24/09/2026): antes ele só existia no painel da
-     Uazapi, e quem desconectava por aqui ficava sem caminho de volta. */
+     Orkesio, e quem desconectava por aqui ficava sem caminho de volta. */
   const [qr,setQr]=useState(null);
   const [gerandoQr,setGerandoQr]=useState(false);
   const [falhouDesc,setFalhouDesc]=useState(false);
@@ -26980,10 +26980,10 @@ function ConexaoConfig({acoes,session,isMobile}){
     finally{ setGerandoQr(false); }
   }
   /* Enquanto o QR está na tela, confere a cada 3s: quando o celular ler, a
-     tela vira "conectado" sozinha. A Uazapi troca o código a cada ~20s, então
+     tela vira "conectado" sozinha. A Orkesio troca o código a cada ~20s, então
      a imagem é atualizada junto. Passados 3 minutos, para e pede outro. */
-  /* Quem decide que o código venceu é a Uazapi, não um relógio nosso: a
-     primeira versão cortava em 3 minutos e dizia "expirou" enquanto a Uazapi
+  /* Quem decide que o código venceu é a Orkesio, não um relógio nosso: a
+     primeira versão cortava em 3 minutos e dizia "expirou" enquanto a Orkesio
      ainda mostrava "conectando… leia o QR Code". Só some quando ela volta a
      "disconnected" sem código (ou depois de 10 minutos, por segurança). */
   useEffect(()=>{
@@ -27001,7 +27001,7 @@ function ConexaoConfig({acoes,session,isMobile}){
     },3000);
     return()=>clearInterval(t);
   },[qr&&qr.desde]);
-  // Tela aberta com um código já ativo na Uazapi: mostra direto, sem pedir clique.
+  // Tela aberta com um código já ativo na Orkesio: mostra direto, sem pedir clique.
   const [fechouQr,setFechouQr]=useState(false);
   useEffect(()=>{
     const w=d&&d.whatsapp;
@@ -27053,7 +27053,7 @@ function ConexaoConfig({acoes,session,isMobile}){
 
   if(!d) return <div style={{color:C.faint,fontSize:13,padding:20,textAlign:"center"}}>Carregando…</div>;
   const w=d.whatsapp||{};
-  // `ok` é só "a Uazapi respondeu"; `conectado` é o WhatsApp pareado de verdade.
+  // `ok` é só "a Orkesio respondeu"; `conectado` é o WhatsApp pareado de verdade.
   const ligado=whatsConectado(w);
   const podeQr=ehGestor&&d.ativo==="uazapi";
   const provedorAtivo=d.provedores.find(p=>p.id===d.ativo);
@@ -27110,7 +27110,7 @@ function ConexaoConfig({acoes,session,isMobile}){
             fontSize:13,fontWeight:700,cursor:"pointer"}}>
           {gerandoQr?"Gerando QR Code…":falhouDesc?"Forçar reconexão com novo QR Code":"Conectar com QR Code"}</button>
         {falhouDesc&&<span style={{color:C.sub,fontSize:11.5,lineHeight:1.4,flex:"1 1 200px"}}>
-          A sessão antiga está travada na Uazapi. Isto derruba o que sobrou dela e gera um código novo.</span>}
+          A sessão antiga está travada na Orkesio. Isto derruba o que sobrou dela e gera um código novo.</span>}
       </div>}
 
       {qr&&<div style={{marginTop:14,border:`1px solid ${C.line}`,borderRadius:12,padding:14,
@@ -27147,7 +27147,7 @@ function ConexaoConfig({acoes,session,isMobile}){
     <ConfigTriagem acoes={acoes} linha="" isMobile={isMobile}/>
 
     {/* "Marquei a mensagem e não apareceu no WhatsApp" (22/09/2026). A
-        Uazapi falha CALADA nisso — aceita e ignora, sem erro nenhum — então
+        Orkesio falha CALADA nisso — aceita e ignora, sem erro nenhum — então
         sem ver a última tentativa não há como saber se o campo foi
         reconhecido. Antes esse dado só existia em JSON cru; agora é a mesma
         informação, em português, direto nesta tela. */}
@@ -27171,7 +27171,7 @@ function ConexaoConfig({acoes,session,isMobile}){
         {d.ativo===p.id&&<span style={{background:C.greenSoft,color:C.greenDeep,fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:999}}>em uso</span>}
       </div>
       <div style={{color:C.sub,fontSize:12,lineHeight:1.5,marginBottom:8}}>{p.descricao}</div>
-      {/* O risco (Uazapi) ou o aviso de limitação (Meta) vem antes do botão,
+      {/* O risco (Orkesio) ou o aviso de limitação (Meta) vem antes do botão,
           não em letra miúda no rodapé. */}
       {(p.risco||p.aviso)&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,lineHeight:1.5,borderRadius:10,padding:"9px 11px",marginBottom:10}}>
         <b>Atenção:</b> {p.risco||p.aviso}
@@ -27197,7 +27197,7 @@ function ConexaoConfig({acoes,session,isMobile}){
       {ligando==="uazapi"&&p.id==="uazapi"&&<div style={{background:C.surface,border:`1px solid ${C.line}`,borderRadius:11,padding:12,marginTop:11}}>
         <div style={{color:C.greenDeep,fontSize:12.5,fontWeight:700,marginBottom:3}}>Conectar a instância {contaAutonoma()?"do seu WhatsApp":`da sua ${NOME_CASA()}`}</div>
         <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:10}}>
-          Os dois campos estão no painel da Uazapi, na <b>sua</b> instância — o tutorial acima mostra onde.
+          Os dois campos estão no painel da Orkesio, na <b>sua</b> instância — o tutorial acima mostra onde.
           Use o <b>token da instância</b>, nunca o de administrador. Cada conta precisa da própria instância:
           duas contas no mesmo número misturam as conversas.
         </div>
@@ -27244,7 +27244,7 @@ function ConexaoConfig({acoes,session,isMobile}){
 
 /* ===== O RECEBIMENTO DE CADA NÚMERO (29/09/2026) =====
 
-   Um número conectado ENVIA; só RECEBE se a instância na Uazapi mandar as
+   Um número conectado ENVIA; só RECEBE se a instância na Orkesio mandar as
    mensagens para o CRM (o webhook). Era um passo manual, e numa imobiliária
    nova de Maragogi nenhum número recebia — nem o da casa, nem os dos
    corretores —, sem erro nenhum aparecer. O servidor agora liga isso sozinho
@@ -27278,7 +27278,7 @@ function RecebimentoDasLinhas({acoes,isMobile,automatico}){
           fontSize:12,fontWeight:600,cursor:"pointer",minHeight:34}}>{conferindo?"Conferindo…":"Conferir de novo"}</button>
     </div>
     {erro&&<div style={{color:C.hot,fontSize:12,marginBottom:6}}>{erro}</div>}
-    {linhas!=null&&!visiveis.length&&<div style={{color:C.faint,fontSize:12}}>Nenhum número conectado pela Uazapi ainda.</div>}
+    {linhas!=null&&!visiveis.length&&<div style={{color:C.faint,fontSize:12}}>Nenhum número conectado pela Orkesio ainda.</div>}
     {visiveis.map((l,i)=><div key={l.canal_id||i} style={{display:"flex",gap:9,alignItems:"flex-start",padding:"7px 0",
       borderTop:i?`1px solid ${C.line}`:"none"}}>
       <Icon n={l.estado==="ok"?"check":"wifioff"} size={14} color={l.estado==="ok"?C.green:C.hot}/>
@@ -27376,12 +27376,12 @@ function NumerosDaEquipe({acoes,isMobile}){
 /* O passo a passo escrito para quem nunca ouviu falar de API. */
 function TutorialUazapi({webhook,site,copiar,copiado,isMobile}){
   const passos=[
-    ["Crie a conta na Uazapi",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e cadastre-se. É um serviço pago por instância (cada número conectado é uma instância), contratado {contaAutonoma()?"por você":`pela ${NOME_CASA()}`} direto com eles — o CETRO não revende nem cobra por isso.</React.Fragment>],
-    ["Crie uma instância",<React.Fragment>No painel da Uazapi, crie uma instância para {contaAutonoma()?"o seu número":`o número da ${NOME_CASA()}`}. Use um <b>número dedicado</b>, nunca o WhatsApp pessoal de alguém.</React.Fragment>],
-    ["Conecte o WhatsApp",<React.Fragment>A Uazapi mostra um <b>QR Code</b>. No celular {contaAutonoma()?"do seu número":`do número da ${NOME_CASA()}`}, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> e leia o código, igual ao WhatsApp Web.</React.Fragment>],
-    ["Copie o endereço e o token",<React.Fragment>No painel, copie o <b>host</b> (algo como suaempresa.uazapi.com) e o <b>token da instância</b> — não o token de administrador. São essas duas informações que o CETRO precisa.</React.Fragment>],
+    ["Crie a conta na Orkesio",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e cadastre-se. É um serviço pago por instância (cada número conectado é uma instância), contratado {contaAutonoma()?"por você":`pela ${NOME_CASA()}`} direto com eles — o CETRO não revende nem cobra por isso.</React.Fragment>],
+    ["Crie uma instância",<React.Fragment>No painel da Orkesio, crie uma instância para {contaAutonoma()?"o seu número":`o número da ${NOME_CASA()}`}. Use um <b>número dedicado</b>, nunca o WhatsApp pessoal de alguém.</React.Fragment>],
+    ["Conecte o WhatsApp",<React.Fragment>A Orkesio mostra um <b>QR Code</b>. No celular {contaAutonoma()?"do seu número":`do número da ${NOME_CASA()}`}, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> e leia o código, igual ao WhatsApp Web.</React.Fragment>],
+    ["Copie o endereço e o token",<React.Fragment>No painel (app.orkesio.com), copie o <b>host</b> (algo como suaempresa.uazapi.com: a Orkesio é o novo nome da Uazapi, e o endereço do servidor continua o mesmo) e o <b>token da instância</b> — não o token de administrador. São essas duas informações que o CETRO precisa.</React.Fragment>],
     ["Cole o host e o token aqui no CETRO",<React.Fragment>No botão <b>Conectar</b> desta tela. <b>Nunca mande o token em grupo</b> — ele dá acesso ao {whatsCasa()}.</React.Fragment>],
-    ["O recebimento liga sozinho",<React.Fragment>Ao salvar, o CETRO configura o <b>webhook</b> da instância — é por ele que a resposta do cliente chega. Se o quadro "Recebimento das mensagens" avisar que não conseguiu, cole o endereço abaixo no campo <b>Webhook</b> da instância, no painel da Uazapi.</React.Fragment>],
+    ["O recebimento liga sozinho",<React.Fragment>Ao salvar, o CETRO configura o <b>webhook</b> da instância — é por ele que a resposta do cliente chega. Se o quadro "Recebimento das mensagens" avisar que não conseguiu, cole o endereço abaixo no campo <b>Webhook</b> da instância, no painel da Orkesio.</React.Fragment>],
   ];
   return <div style={{background:C.surface,borderRadius:12,padding:isMobile?12:14,marginTop:11}}>
     {passos.map(([titulo,texto],i)=><div key={i} style={{display:"flex",gap:10,marginBottom:i===passos.length-1?0:12}}>
@@ -27407,7 +27407,7 @@ function TutorialUazapi({webhook,site,copiar,copiado,isMobile}){
   </div>;
 }
 
-/* Mesmo formato do tutorial da Uazapi, com os passos da API oficial da
+/* Mesmo formato do tutorial da Orkesio, com os passos da API oficial da
    Meta — que é outro tipo de conta (Gerenciador de Negócios, verificação da
    empresa) e por isso não cabe reaproveitar o texto, só a moldura visual. */
 function TutorialMeta({webhook,site,copiar,copiado,isMobile}){

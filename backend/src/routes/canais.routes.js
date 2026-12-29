@@ -53,7 +53,7 @@ r.get("/", async (req, res) => {
     /* O corretor não escolhe provedor: ele segue o da CASA. Numa linha
        oficial, `/canais/meu/oficial` já recusa se a casa não estiver na
        Meta — mas a tela precisa saber ANTES de mostrar o formulário
-       errado, senão o corretor preenche host+token da Uazapi numa conta
+       errado, senão o corretor preenche host+token da Orkesio numa conta
        que só aceita Phone Number ID, e só descobre no erro do envio. */
     casa_provider: casa?.provider || "uazapi",
     /* O corretor só pede a linha dele se o gestor tiver liberado. `liberado`
@@ -90,7 +90,7 @@ const enxuto = (c) => ({
   recebimento: c.webhook_estado ? { estado: c.webhook_estado, em: c.webhook_em, detalhe: c.webhook_detalhe } : null,
 });
 
-// O estado da linha na Uazapi — pareada, esperando QR, caída.
+// O estado da linha na Orkesio — pareada, esperando QR, caída.
 r.get("/:id/status", async (req, res) => {
   const c = canalPorId(req.params.id);
   if (!c || c.org_id !== req.user.org_id) return res.status(404).json({ error: "Linha não encontrada." });
@@ -154,7 +154,7 @@ r.post("/meu/credenciais", async (req, res) => {
   const token = String(req.body?.token || "").trim();
   if (!host || !token) return res.status(400).json({ error: "Informe o endereço (host) e o token da sua instância." });
   if (!/^https?:\/\//i.test(host))
-    return res.status(400).json({ error: "O endereço precisa começar com https:// (é o que a Uazapi mostra no painel)." });
+    return res.status(400).json({ error: "O endereço precisa começar com https:// (é o que a Orkesio mostra no painel)." });
 
   const u = db.prepare("SELECT canal_liberado FROM users WHERE id = ?").get(req.user.id) || {};
   if (!u.canal_liberado) return res.status(403).json({ error: "O gestor ainda não liberou um número de WhatsApp para você." });
@@ -174,12 +174,12 @@ r.post("/meu/credenciais", async (req, res) => {
   const jaUsado = db.prepare("SELECT id, org_id, tipo, nome FROM canais WHERE (token_hash = ? OR token = ?) AND id <> ?").get(hashToken(token), token, meu.id);
   if (jaUsado) return res.status(409).json({
     error: jaUsado.tipo === "imobiliaria" && jaUsado.org_id === req.user.org_id
-      ? "Esse é o token do WhatsApp da imobiliária. Você precisa de uma instância só sua na Uazapi — com o seu número."
-      : "Esse token já está em uso por outra linha. Cada número precisa da própria instância na Uazapi." });
+      ? "Esse é o token do WhatsApp da imobiliária. Você precisa de uma instância só sua na Orkesio — com o seu número."
+      : "Esse token já está em uso por outra linha. Cada número precisa da própria instância na Orkesio." });
 
   salvarConexao(meu.id, { host, token, quem: req.user.id });
   const whatsapp = await instanceStatus(req.user.org_id, meu.id);
-  // O número pareado, quando a Uazapi souber dizer: é o que a tela mostra para
+  // O número pareado, quando a Orkesio souber dizer: é o que a tela mostra para
   // a pessoa conferir que ligou o telefone certo.
   if (whatsapp && whatsapp.numero)
     db.prepare("UPDATE canais SET wa_number = ? WHERE id = ?").run(whatsapp.numero, meu.id);
@@ -189,20 +189,20 @@ r.post("/meu/credenciais", async (req, res) => {
 
   res.json({
     ok: true, meu: enxuto(canalPorId(meu.id)), whatsapp, recebimento,
-    aviso: !whatsapp.ok ? "Salvei, mas a Uazapi não respondeu com esses dados. Confira o endereço e o token da SUA instância."
+    aviso: !whatsapp.ok ? "Salvei, mas a Orkesio não respondeu com esses dados. Confira o endereço e o token da SUA instância."
       : recebimento && recebimento.estado !== "ok" ? `${whatsapp.conectado === false ? "Instância salva" : "Conectado"}, mas o recebimento das mensagens não foi ligado: ${recebimento.detalhe}` : null,
   });
 });
 
 /* O QR Code da MINHA linha (30/10/2026, a Nadja da VJ não conseguia conectar).
-   A tela do corretor só aceitava host+token, e a instância nova da Uazapi
+   A tela do corretor só aceitava host+token, e a instância nova da Orkesio
    nasce DESPAREADA: o token salvava, o selo dizia "ligado" e nenhuma
-   mensagem saía — parear só era possível no painel da Uazapi. Agora o QR sai
+   mensagem saía — parear só era possível no painel da Orkesio. Agora o QR sai
    aqui, pela mesma função da linha da casa, mas SÓ da própria linha: parear
    o WhatsApp de outra pessoa continua não existindo, nem para o gestor. */
 r.post("/meu/conectar", async (req, res) => {
   const meu = canalDoUsuario(req.user.org_id, req.user.id);
-  if (!meu || !meu.token) return res.status(404).json({ error: "Cole primeiro o endereço e o token da sua instância da Uazapi." });
+  if (!meu || !meu.token) return res.status(404).json({ error: "Cole primeiro o endereço e o token da sua instância da Orkesio." });
   if (meu.provider === "meta") return res.status(400).json({ error: "A API oficial da Meta não usa QR Code." });
   try {
     const r2 = await conectarInstancia(req.user.org_id, meu.id, { forcar: !!req.body?.forcar });

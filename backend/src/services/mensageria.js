@@ -2,7 +2,7 @@
 
    Até aqui isto vivia inteiro dentro de routes/uazapi.webhook.js. A API
    oficial da Meta manda um payload completamente diferente — entry/changes/
-   value/messages, em vez do formato solto da Uazapi —, mas o que ACONTECE
+   value/messages, em vez do formato solto da Orkesio —, mas o que ACONTECE
    depois de reconhecer a linha e extrair telefone+texto é o MESMO trabalho,
    provedor nenhum muda: criar o lead pela catraca certa, guardar a mídia,
    trocar de linha quando o cliente troca, religar o funil, avisar o
@@ -50,13 +50,13 @@ export const lembrar = (e) => { ultimosEventos.unshift(e); if (ultimosEventos.le
 
      phone     — já normalizado (services/stages.js → normalizePhone)
      texto     — o corpo da mensagem, ou a legenda de uma mídia
-     tipo      — rótulo livre do tipo (a Uazapi manda um; a Meta, outro)
+     tipo      — rótulo livre do tipo (a Orkesio manda um; a Meta, outro)
      content   — objeto de mídia, ou null. Quem sabe baixá-lo é
                  services/midia.js, que já entende os dois formatos.
      temMidia  — decidido por quem chama, porque só ele sabe reconhecer o
                  formato de mídia do próprio provedor.
      fromMe    — true quando a mensagem SAIU do número pela própria pessoa,
-                 fora do CRM (só existe na Uazapi — a API oficial da Meta
+                 fora do CRM (só existe na Orkesio — a API oficial da Meta
                  nunca entrega de volta uma mensagem que ela mesma mandou).
      citada    — id (do WhatsApp) da mensagem respondida, ou "".
      messageid — id (do WhatsApp) desta mensagem, para dedup e citação futura.
@@ -95,13 +95,13 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
   /* Mensagem que o CRM mandou volta como webhook. Ela já está na conversa —
      gravar de novo seria a mesma mensagem duas vezes. O `wa_id` é o que
      diferencia isso do corretor digitando no celular (só acontece na
-     Uazapi; na Meta `fromMe` nunca é true, então este `if` nunca dispara
+     Orkesio; na Meta `fromMe` nunca é true, então este `if` nunca dispara
      ali — e não precisa disparar, porque o resto da função segue igual). */
   if (fromMe && messageid && jaGravada(orgId, messageid, null))
     return lembrar({ em: Date.now(), evento, provider, resultado: "ignorado: eco da mensagem enviada pelo próprio CRM" });
 
   /* O ECO QUE CHEGA ANTES DO REGISTRO, OU SEM ID QUE CASE (29/09/2026). O CRM
-     grava o que enviou depois que a Uazapi responde; o eco pode chegar antes,
+     grava o que enviou depois que a Orkesio responde; o eco pode chegar antes,
      ou a resposta pode não ter trazido id (localização, imóvel). Sem isto,
      cada mensagem do CRM aparecia duas vezes — a segunda como "Enviada pelo
      WhatsApp". O eco do DISPARO fica fora: ele tem regra própria lá embaixo
@@ -110,7 +110,7 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
     return lembrar({ em: Date.now(), evento, provider, resultado: "ignorado: eco de uma mensagem enviada pelo próprio CRM (chegou antes do registro ou sem id)" });
 
   /* A MESMA MENSAGEM DO CLIENTE ENTREGUE DUAS VEZES (29/09/2026): webhook
-     geral da Uazapi + webhook do número, ou a Uazapi reentregando. O id do
+     geral da Orkesio + webhook do número, ou a Orkesio reentregando. O id do
      WhatsApp é o da mensagem — o cliente mandar a mesma frase de novo gera
      outro. A conferência vem ANTES de qualquer espera (o download da mídia),
      e o `emAndamento` cobre a entrega irmã que chega enquanto a primeira
@@ -162,7 +162,7 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
      O número da imobiliária também fala com colega, fornecedor e parente —
      e cada uma dessas conversas viraria um lead na fila da atendente.
      Quando for cliente de verdade, ele responde, e aí o lead nasce pelo
-     caminho normal, na regra da catraca. (Só acontece na Uazapi.) */
+     caminho normal, na regra da catraca. (Só acontece na Orkesio.) */
   if (!lead && fromMe)
     return lembrar({ em: Date.now(), evento, provider, resultado: "ignorado: enviada para um número que ainda não é lead" });
 
@@ -243,7 +243,7 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
      Duas causas possíveis, e são diferentes: (1) a mensagem citada é de
      ANTES de 08/08/2026, quando `wa_id` começou a ser gravado — aí não tem
      conserto, é limitação conhecida; (2) a mensagem citada foi ENVIADA por
-     este CRM e a resposta da Uazapi para aquele envio não trouxe nenhum id
+     este CRM e a resposta da Orkesio para aquele envio não trouxe nenhum id
      reconhecido (ver `envioSemIdDiagnostico` em services/uazapi.js) — aí
      `wa_id` nunca foi gravado nela, e citar essa mensagem específica nunca
      vai casar. Registrar os dois lados (achou o id do WhatsApp, não achou
@@ -261,7 +261,7 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
   /* A CORRIDA DA MÍDIA (22/09/2026, relatado pelo Ali: mensagem duplicada
      no CRM, o cliente recebeu uma vez só). Entre o SELECT de eco lá em
      cima e este INSERT existe um `await` de verdade quando há mídia (o
-     download do arquivo) — tempo suficiente para a Uazapi reentregar o
+     download do arquivo) — tempo suficiente para a Orkesio reentregar o
      MESMO evento e o segundo webhook rodar o próprio SELECT antes deste
      primeiro terminar de inserir. Os dois SELECTs vêm vazios; sem uma
      trava no BANCO, os dois inseriam.
@@ -286,7 +286,7 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
   } catch (e) {
     if (e.code === "SQLITE_CONSTRAINT_UNIQUE" || /UNIQUE constraint failed.*wa_id/i.test(e.message)) {
       return lembrar({ em: Date.now(), evento, provider, resultado:
-        "ignorado: eco reentregue pela Uazapi (mesmo wa_id de uma mensagem já gravada — perdeu a corrida do índice único)" });
+        "ignorado: eco reentregue pela Orkesio (mesmo wa_id de uma mensagem já gravada — perdeu a corrida do índice único)" });
     }
     throw e;
   }
@@ -324,7 +324,7 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
 
   // Respondeu pelo celular? Continua sendo a primeira resposta — sem isto o
   // relatório contaria como "nunca atendido" quem atendeu fora do CRM.
-  // (Só acontece na Uazapi — na Meta, `fromMe` nunca é true.)
+  // (Só acontece na Orkesio — na Meta, `fromMe` nunca é true.)
   if (fromMe && !doDisparo && !lead.first_resp_at)
     db.prepare("UPDATE leads SET first_resp_at = ? WHERE id = ?").run(Date.now(), lead.id);
 

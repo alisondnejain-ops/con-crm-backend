@@ -25,7 +25,7 @@
 
    NADA AQUI ENTRA NO CAMINHO DO WEBHOOK. O webhook grava a mensagem e
    responde; o robô roda depois, por fora. Webhook lento é webhook que a
-   Uazapi desiste de chamar — e aí para de entrar lead, que é o pior estrago
+   Orkesio desiste de chamar — e aí para de entrar lead, que é o pior estrago
    possível neste sistema. */
 
 import db from "../db.js";

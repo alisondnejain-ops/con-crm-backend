@@ -230,7 +230,7 @@ export const limiteBytes = (mime) =>
    texto inteiro na memória e rodar `JSON.parse` nele antes de processar
    qualquer coisa — com o processo TRAVADO enquanto isso acontece, porque
    Node é de uma thread só. Um vídeo de 150 MB em base64 viraria ~200 MB de
-   texto: tempo suficiente de `JSON.parse` para atrasar webhook da Uazapi
+   texto: tempo suficiente de `JSON.parse` para atrasar webhook da Orkesio
    (que desiste de chamar se demorar) enquanto UM corretor sobe UM vídeo.
 
    Por isso vídeo GRANDE (`POST /leads/:id/anexo/video`, em
@@ -245,7 +245,7 @@ export const limiteBytes = (mime) =>
 
    150 MB É O QUE O ALI PEDIU, NÃO UMA GARANTIA DE ENTREGA: o WhatsApp tem
    limite PRÓPRIO para mensagem do tipo "vídeo", independente do nosso — se
-   a Uazapi recusar por tamanho do lado dela, a resposta chega como erro de
+   a Orkesio recusar por tamanho do lado dela, a resposta chega como erro de
    verdade (`sendMedia` já repassa a mensagem do provedor), nunca como
    silêncio. */
 export const LIMITE_VIDEO_MB = 150;
@@ -416,7 +416,7 @@ export async function apagar(chave) {
 /* Lê o arquivo de volta, do disco ou do R2.
 
    Existe para o envio pelo WhatsApp não depender de a URL pública estar
-   alcançável de fora: quando a Uazapi não consegue baixar pelo link, o
+   alcançável de fora: quando a Orkesio não consegue baixar pelo link, o
    arquivo vai embutido na requisição (ver sendMedia). Aqui o servidor lê o
    próprio arquivo, o que funciona mesmo com o domínio fora do ar. */
 export async function bytesDoArquivo(chave) {

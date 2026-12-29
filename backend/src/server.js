@@ -201,7 +201,7 @@ const RECURSOS = [
   "catraca-do-gestor",    // o gestor enxerga a catraca, como a atendente
   "alerta-sem-resposta",  // avisa o corretor e deixa a gestao cutucar o atendimento parado
   "responder-mensagem",   // citar uma mensagem especifica, como o Responder do WhatsApp
-  "editar-mensagem",      // editar em ate 15 min, e so se a Uazapi editar de verdade
+  "editar-mensagem",      // editar em ate 15 min, e so se a Orkesio editar de verdade
   "link-nova-senha",      // gestor gera link de redefinicao, sem depender de e-mail
   "lead-clicavel",        // base de leads e relatorio abrem a conversa no clique
   "venda-por-data",       // KPI de venda conta pela data da venda, nao pela entrada do lead
@@ -397,7 +397,7 @@ app.use("/auth", authRoutes);
    como saber de qual imobiliária é a cobrança — e ele deixava tudo passar.
    Por isso autentica aqui antes de conferir.
 
-   De fora, de propósito: os webhooks da Meta e da Uazapi (lead que chega
+   De fora, de propósito: os webhooks da Meta e da Orkesio (lead que chega
    bloqueado e não é gravado está perdido para sempre) e /leads/export
    (bloquear alguém dos próprios dados de clientes é problema jurídico). */
 const cobrando = (req, res, next) => authRequired(req, res, () => porteiro(req, res, next));
@@ -461,7 +461,7 @@ app.use("/anexo-baixar", anexoDownloadRoutes);
 
    Estava como `app.use(cobrando, tarefasRoutes)` — sem caminho. Sem caminho, o
    `cobrando` vale para toda rota registrada DEPOIS, e as que vinham depois eram
-   os webhooks da Meta e da Uazapi: todo lead que chegava pelo WhatsApp levava
+   os webhooks da Meta e da Orkesio: todo lead que chegava pelo WhatsApp levava
    401 e ia para o lixo. É o mesmo tropeço que o comentário acima já descreve. */
 app.use("/leads", cobrando, tarefasRoutes);      // /leads/:id/tarefas
 app.use("/leads", cobrando, leadImoveisRoutes);  // /leads/:id/imoveis-vinculados e /propostas
@@ -507,7 +507,7 @@ app.listen(PORT, () => {
   console.log(`Con CRM backend rodando — org: ${org.name}`);
   console.log(`Link de cadastro dos corretores: ${base}/cadastro?c=${org.adm_code}`);
   if (!mailConfigured()) console.log("Atenção: e-mail não configurado (RESEND_API_KEY/MAIL_FROM). Os links de confirmação vão aparecer aqui no log.");
-  console.log(`WhatsApp (Uazapi) de ${org.name}: ${uazapiConfigured(org.id) ? "conectado" : "NÃO conectado — ligue em Configurações → Conexão"}`);
+  console.log(`WhatsApp (Orkesio) de ${org.name}: ${uazapiConfigured(org.id) ? "conectado" : "NÃO conectado — ligue em Configurações → Conexão"}`);
   console.log(`Fotos e vídeos dos imóveis: ${modoArmazenamento()}`);
   /* O endereço público do R2 abre? Sem isso, áudio e foto ficam guardados num
      endereço que ninguém abre (ver conferirPublicoR2). A cada 10 minutos,

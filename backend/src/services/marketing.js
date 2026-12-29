@@ -45,7 +45,7 @@ export const TERMO_VERSAO = "3 — 27/09/2026";
 export const TERMO_TEXTO = `TERMO DE USO DO DISPARO DE MENSAGENS EM MASSA — CETRO
 
 1. O QUE É ESTE RECURSO
-O disparo de mensagens em massa permite que a IMOBILIÁRIA (a empresa titular desta conta no CETRO) envie mensagens pelo WhatsApp, seguindo fluxos montados por ela, a listas de contatos enviadas por ela ou a leads do próprio CRM escolhidos por etiqueta, etapa do funil ou qualificação. O envio sai do número de WhatsApp da própria IMOBILIÁRIA já conectado ao CETRO ou, se ela preferir, de um número cadastrado só para disparo — nos dois casos por uma API não oficial (Uazapi), contratada por ela e em nome dela. As respostas dos contatos entram na conversa do lead no CRM.
+O disparo de mensagens em massa permite que a IMOBILIÁRIA (a empresa titular desta conta no CETRO) envie mensagens pelo WhatsApp, seguindo fluxos montados por ela, a listas de contatos enviadas por ela ou a leads do próprio CRM escolhidos por etiqueta, etapa do funil ou qualificação. O envio sai do número de WhatsApp da própria IMOBILIÁRIA já conectado ao CETRO ou, se ela preferir, de um número cadastrado só para disparo — nos dois casos por uma API não oficial (Orkesio), contratada por ela e em nome dela. As respostas dos contatos entram na conversa do lead no CRM.
 
 2. PAPÉIS NA LEI GERAL DE PROTEÇÃO DE DADOS (LGPD)
 A IMOBILIÁRIA é a CONTROLADORA dos dados dos contatos: é ela quem decide quem recebe, o que recebe e com base em qual autorização. O CETRO é OPERADOR: apenas executa as instruções da IMOBILIÁRIA, dentro das travas descritas neste termo.
@@ -357,7 +357,7 @@ export const listaDeBloqueio = (orgId, limite = 200) => ({
 const mascararToken = (v) => { const t = lerSegredo(v); return t ? `${t.slice(0, 4)}…${t.slice(-4)} (${t.length} caracteres)` : null; };
 const soDigitos = (v) => String(v || "").replace(/\D/g, "");
 
-// Consulta a instância na Uazapi. Nunca lança; teto de 15s.
+// Consulta a instância na Orkesio. Nunca lança; teto de 15s.
 async function consultarInstancia(host, token) {
   try {
     const res = await fetch(`${host}/instance/status`, { headers: { token }, signal: AbortSignal.timeout(15000) });
@@ -483,7 +483,7 @@ export function linhaDeDisparo(orgId) {
   garantirCasa(orgId);
   const casa = canalDaCasa(orgId);
   if (casa && casa.provider === "meta")
-    return { erro: "O WhatsApp desta conta é a API oficial da Meta, que só envia mensagem fora de conversa com modelo aprovado. Para disparar, cadastre um número de disparo (Uazapi).", propria: false, limites };
+    return { erro: "O WhatsApp desta conta é a API oficial da Meta, que só envia mensagem fora de conversa com modelo aprovado. Para disparar, cadastre um número de disparo (Orkesio).", propria: false, limites };
   if (!casa || !casa.ativo || !casa.token)
     return { erro: "Conecte o WhatsApp da imobiliária em Configurações → Conexão, ou cadastre um número de disparo.", propria: false, limites };
   return { canal: casa, canalId: null, propria: false, limites };

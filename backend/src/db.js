@@ -1519,10 +1519,10 @@ db.exec("CREATE INDEX IF NOT EXISTS idx_messages_wa_id ON messages(wa_id)");
    A checagem de eco em `processarMensagemRecebida` (mensageria.js) faz um
    SELECT por wa_id ANTES de inserir. Para mensagem de TEXTO isso nunca
    falhava, porque não existe `await` de verdade entre o SELECT e o INSERT.
-   Mensagem de MÍDIA tem: o download do áudio/foto na Uazapi é uma chamada
-   de rede real, com tempo real. Se a Uazapi mandar o MESMO evento duas
+   Mensagem de MÍDIA tem: o download do áudio/foto na Orkesio é uma chamada
+   de rede real, com tempo real. Se a Orkesio mandar o MESMO evento duas
    vezes em sucessão rápida (Baileys, a base da maioria dos provedores como
-   a Uazapi, resincroniza mensagens entre dispositivos e pode reentregar) —
+   a Orkesio, resincroniza mensagens entre dispositivos e pode reentregar) —
    o segundo webhook roda o PRÓPRIO SELECT enquanto o primeiro ainda está
    baixando o arquivo, não acha nada (o primeiro ainda não inseriu) e
    também insere. Dois SELECTs "ao mesmo tempo", os dois vazios — checagem
@@ -1567,7 +1567,7 @@ db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_wa_id_unico ON messages(
 
    Relato do Ali: "as mensagens estão indo duplicadas no CRM". O CRM passou a
    ligar sozinho o webhook de cada número (services/webhook-uazapi.js) — e
-   numa conta que JÁ recebia pelo webhook GERAL da Uazapi (o da conta de
+   numa conta que JÁ recebia pelo webhook GERAL da Orkesio (o da conta de
    administração, que o token da instância não enxerga), cada mensagem passou
    a chegar duas vezes. Entrar duas vezes só foi possível porque a trava
    acima valia só para as ENVIADAS: a de 22/09 partia de que "o mesmo id
@@ -1632,7 +1632,7 @@ db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_wa_id_recebida ON messag
    que nao existe.
 
    `MAX` protege contra a mensagem antiga que chega atrasada (reenvio da
-   Uazapi, importacao de historico): ela nao pode fazer o lead retroceder para
+   Orkesio, importacao de historico): ela nao pode fazer o lead retroceder para
    uma data anterior a ultima conversa de verdade. */
 /* MENSAGEM DE DISPARO NÃO É INTERAÇÃO (27/09/2026). Uma campanha passando
    por trezentos leads esquecidos deixaria os trezentos "em dia" no prazo da
@@ -1746,7 +1746,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_canal_user ON canais(org_id, user_id) WHER
 
 /* ===== API OFICIAL DA META (WhatsApp Cloud API) — 03/09/2026 =====
 
-   Até aqui só existia a Uazapi, que é API NÃO OFICIAL: cada linha é uma
+   Até aqui só existia a Orkesio, que é API NÃO OFICIAL: cada linha é uma
    instância que se identifica por HOST (o endereço da instância) + TOKEN (a
    credencial dela), e um token pertence a UMA linha só — daí o índice único
    antigo em `token`.
@@ -1759,7 +1759,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_canal_user ON canais(org_id, user_id) WHER
      imobiliária pode ter várias linhas (a da casa + a de cada corretor) sob o
      MESMO WABA — na prática, várias pessoas registrando o próprio número
      dentro do mesmo "aplicativo" que o gestor criou. Isso significa que o
-     MESMO token aparece em VÁRIAS linhas — o oposto do que a Uazapi permitia,
+     MESMO token aparece em VÁRIAS linhas — o oposto do que a Orkesio permitia,
      e é por isso que o índice único antigo (`idx_canal_token`) tinha que sair:
      ele proibiria a segunda linha oficial de existir.
    - `app_secret` e `verify_token` também são do WABA/App, e por isso ficam
@@ -1781,7 +1781,7 @@ addCanalCol("waba_id", "TEXT");
 addCanalCol("app_secret", "TEXT");
 addCanalCol("verify_token", "TEXT");
 /* O RECEBIMENTO DE CADA LINHA (29/09/2026, ver services/webhook-uazapi.js):
-   se o webhook da instância na Uazapi aponta para o CRM. `webhook_estado` é
+   se o webhook da instância na Orkesio aponta para o CRM. `webhook_estado` é
    'ok' | 'erro' | nulo (nunca conferido); `webhook_detalhe` é a frase que a
    tela mostra quando não está ok. */
 addCanalCol("webhook_estado", "TEXT");
@@ -1878,7 +1878,7 @@ CREATE TABLE IF NOT EXISTS numeros_pessoais (
 );
 `);
 
-/* O índice único de TOKEN só vale para a Uazapi — é lá que token = uma linha.
+/* O índice único de TOKEN só vale para a Orkesio — é lá que token = uma linha.
    Precisa de DROP e recriação porque um banco já publicado criou o antigo sem
    a condição de provider, e `CREATE INDEX IF NOT EXISTS` não troca a definição
    de um índice que já existe com esse nome. */

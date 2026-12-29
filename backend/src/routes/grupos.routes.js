@@ -13,7 +13,7 @@ const responder = (fn) => async (req, res) => {
   catch (e) {
     if (e instanceof ErroGrupo) return res.status(e.status).json({ error: e.message });
     console.error("[grupos]", e);
-    res.status(500).json({ error: e.message && /Uazapi|WhatsApp/i.test(e.message) ? e.message : "Não consegui concluir. Tente de novo." });
+    res.status(500).json({ error: e.message && /Orkesio|WhatsApp/i.test(e.message) ? e.message : "Não consegui concluir. Tente de novo." });
   }
 };
 

@@ -8,20 +8,20 @@ import { lerSegredo } from "./segredo-whatsapp.js";
    Agora baixamos, guardamos junto com as fotos dos imóveis (services/storage)
    e a conversa mostra a imagem, toca o áudio e oferece o documento.
 
-   O payload da Uazapi (confirmado na conta da Conecta em 30/07/2026) traz:
+   O payload da Orkesio (confirmado na conta da Conecta em 30/07/2026) traz:
      content: { URL, mimetype, fileLength, mediaKey, fileEncSHA256, directPath, ... }
    e, em documento, também content.fileName / content.title.
 
    O laço da URL: o link que vem em content.URL costuma apontar para o servidor
    do próprio WhatsApp, onde o arquivo está CRIPTOGRAFADO — baixar direto rende
    bytes embaralhados. Por isso tentamos, nesta ordem:
-     1) /message/download da Uazapi, que devolve o arquivo já aberto;
+     1) /message/download da Orkesio, que devolve o arquivo já aberto;
      2) content.URL direto, que serve quando o provedor já entrega decifrado.
    Cada tentativa diz o que aconteceu, para o diagnóstico não virar adivinhação. */
 
 /* AS CREDENCIAIS VÊM DA LINHA QUE RECEBEU A MENSAGEM (31/08/2026).
 
-   Aqui ficou um resto da época em que a Uazapi era do SERVIDOR: `UAZAPI_HOST`
+   Aqui ficou um resto da época em que a Orkesio era do SERVIDOR: `UAZAPI_HOST`
    e `UAZAPI_TOKEN` das variáveis de ambiente. A migração de 2026 mudou o envio
    para as credenciais da imobiliária e esqueceu deste caminho — e o esquecido
    não dava erro nenhum na Conecta, porque as variáveis apontavam justamente
@@ -47,7 +47,7 @@ async function baixarDe(url, headers) {
   return { buffer, mime: res.headers.get("content-type") || "" };
 }
 
-// A Uazapi devolve ora um link temporário, ora o arquivo em base64 — os dois
+// A Orkesio devolve ora um link temporário, ora o arquivo em base64 — os dois
 // caminhos aparecem conforme a versão, então tratamos ambos.
 async function viaUazapi(messageid, canal) {
   const host = String(canal?.host || "").replace(/\/$/, "");
@@ -76,7 +76,7 @@ async function viaUazapi(messageid, canal) {
    URL nem base64 no payload — só um `media_id` que precisa de duas chamadas
    autenticadas com o token do WABA (ver `baixarMidiaOficial` em
    services/whatsapp_oficial.js). `content.mediaId` é o que o extrator do
-   webhook oficial põe ali para dizer isso; nas linhas Uazapi esse campo
+   webhook oficial põe ali para dizer isso; nas linhas Orkesio esse campo
    nunca existe, e por isso a escolha de caminho é só olhar o provedor do
    canal — content por si só não diferencia os dois formatos. */
 

@@ -12,7 +12,7 @@ const r = Router();
    chave. Existe para o caso em que `citada` (abaixo) não reconhece nenhum
    dos nomes conhecidos: sem isto, a falha é muda — a mensagem entra "solta"
    e ninguém descobre por quê. Com isto, `/integracoes/webhooks` mostra o
-   nome real do campo que a Uazapi usou, e dá pra corrigir no mesmo dia em
+   nome real do campo que a Orkesio usou, e dá pra corrigir no mesmo dia em
    vez de adivinhar mais um nome às cegas. Nunca inclui o VALOR do campo
    (poderia ser o texto da mensagem citada). */
 function pistasDeResposta(obj, prefixo = "", profundidade = 0) {
@@ -83,7 +83,7 @@ function trechoCitado(m) {
   return "";
 }
 
-// Extrai número e texto de um payload da Uazapi. O formato varia entre versões
+// Extrai número e texto de um payload da Orkesio. O formato varia entre versões
 // e tipos de mensagem, então tentamos os caminhos conhecidos em ordem.
 /* O ANÚNCIO DE CLIQUE-PARA-WHATSAPP (07/11/2026). A mensagem que nasce de um
    anúncio traz `externalAdReply` (no contextInfo) ou `referral`, com o id do
@@ -217,14 +217,14 @@ function extrair(p) {
 }
 
 // Mensagens que o LEAD envia chegam aqui.
-// Configure na Uazapi: Webhook da Instância -> https://SEU-BACKEND/webhooks/uazapi
+// Configure na Orkesio: Webhook da Instância -> https://SEU-BACKEND/webhooks/uazapi
 //
-// Aceitamos também um sufixo no caminho porque a Uazapi tem as opções
+// Aceitamos também um sufixo no caminho porque a Orkesio tem as opções
 // "addUrlTypesMessages" e "addUrlEvents", que acrescentam o tipo da mensagem
 // ou o nome do evento na URL (.../uazapi/text, .../uazapi/messages). Ligadas
 // sem querer, elas fariam todo webhook cair em 404 silenciosamente.
 r.post(["/uazapi", "/uazapi/:sufixo", "/uazapi/:sufixo/:sufixo2"], async (req, res) => {
-  res.sendStatus(200); // responde já: a Uazapi não deve esperar nosso processamento
+  res.sendStatus(200); // responde já: a Orkesio não deve esperar nosso processamento
   try {
     const p = req.body || {};
     const evento = p.EventType || p.event || p.type || "";
@@ -268,7 +268,7 @@ r.post(["/uazapi", "/uazapi/:sufixo", "/uazapi/:sufixo/:sufixo2"], async (req, r
        cliente de uma casa entraria na conversa da outra — e um cliente que já
        existisse como lead na primeira sequestraria a conversa da segunda.
 
-       O reconhecimento é pelo token da instância que a Uazapi manda junto (ou
+       O reconhecimento é pelo token da instância que a Orkesio manda junto (ou
        pelo número dono dela). Não dando para saber, a mensagem NÃO entra: lead
        na casa errada é pior do que lead perdido, e o diagnóstico mostra o que
        chegou para acertar a configuração. */
@@ -283,7 +283,7 @@ r.post(["/uazapi", "/uazapi/:sufixo", "/uazapi/:sufixo/:sufixo2"], async (req, r
          `canalDoWhatsapp`), existem dois motivos diferentes para cair aqui, e
          eles pedem remédios opostos: "a instância não está conectada" se
          resolve conectando; "o payload veio sem token" se resolve ligando o
-         modo de emergência ou acertando a configuração da Uazapi. Uma frase só
+         modo de emergência ou acertando a configuração da Orkesio. Uma frase só
          para os dois mandaria metade das pessoas consertar o que não está
          quebrado — que é exatamente o erro que este projeto já cometeu com o
          403 do R2. */
@@ -293,8 +293,8 @@ r.post(["/uazapi", "/uazapi/:sufixo", "/uazapi/:sufixo/:sufixo2"], async (req, r
           ? "RECUSADO: veio um token, mas ele não corresponde a nenhuma linha conectada"
           : "RECUSADO: a mensagem chegou SEM o token da instância",
         dica: tinhaToken
-          ? "Confira o token em Configurações → Conexão (linha da imobiliária) ou em Minha conta → Meu WhatsApp (linha do corretor). Ele precisa ser o mesmo da instância na Uazapi."
-          : "O reconhecimento pelo NÚMERO foi desligado por segurança: o número da imobiliária é público, e qualquer pessoa poderia mandar mensagem falsa para o CRM sabendo ele. Se a sua Uazapi realmente não manda o token, crie a variável UAZAPI_ACEITAR_POR_NUMERO=1 no painel da hospedagem para religar o caminho antigo — e avise o CETRO.",
+          ? "Confira o token em Configurações → Conexão (linha da imobiliária) ou em Minha conta → Meu WhatsApp (linha do corretor). Ele precisa ser o mesmo da instância na Orkesio."
+          : "O reconhecimento pelo NÚMERO foi desligado por segurança: o número da imobiliária é público, e qualquer pessoa poderia mandar mensagem falsa para o CRM sabendo ele. Se a sua Orkesio realmente não manda o token, crie a variável UAZAPI_ACEITAR_POR_NUMERO=1 no painel da hospedagem para religar o caminho antigo — e avise o CETRO.",
         campos: Object.keys(p) });
     }
 
@@ -335,7 +335,7 @@ r.post(["/uazapi", "/uazapi/:sufixo", "/uazapi/:sufixo/:sufixo2"], async (req, r
 
     // Em mensagem de mídia, `content` é um objeto com URL — em mensagem de
     // texto ele é nulo ou não tem esses campos, daí a checagem aqui e não
-    // dentro de services/mensageria.js (que não sabe o formato da Uazapi).
+    // dentro de services/mensageria.js (que não sabe o formato da Orkesio).
     const temMidia = !!(content && (content.URL || content.url));
 
     await processarMensagemRecebida({ canal, evento, phone, texto, tipo, content, temMidia, fromMe, citada, citadaTrecho, messageid, nome, enviadaPelaApi, anuncio });

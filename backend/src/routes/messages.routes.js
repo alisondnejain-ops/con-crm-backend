@@ -197,7 +197,7 @@ r.delete("/:id/agendadas/:agId", (req, res) => {
    nome de quem a escreveu, então quem edita é o autor — ou a gestão, que
    responde pelo que sai no número da imobiliária.
 
-   O ponto que sustenta tudo: o texto no CRM só muda DEPOIS que a Uazapi
+   O ponto que sustenta tudo: o texto no CRM só muda DEPOIS que a Orkesio
    confirma a edição. Se ela não editar, o CRM continua mostrando o que o
    cliente tem no celular. Um CRM que mostra uma coisa e o cliente tem outra
    deixa de servir de registro — que é metade do valor deste sistema. */
@@ -304,11 +304,11 @@ r.delete("/:id/messages/:msgId", async (req, res) => {
 /* Anexos que o CORRETOR manda: áudio gravado, fotos e vídeo.
 
    Limites combinados com o Ali (30/07/2026): até 10 fotos por envio, 1 vídeo,
-   1 áudio. Não é capricho — cada arquivo vira uma requisição para a Uazapi e
+   1 áudio. Não é capricho — cada arquivo vira uma requisição para a Orkesio e
    ocupa disco, e disparo em rajada num número não-oficial é o que mais chama
    atenção do WhatsApp.
 
-   O arquivo é guardado primeiro porque a Uazapi envia a partir de uma URL
+   O arquivo é guardado primeiro porque a Orkesio envia a partir de uma URL
    pública: sem guardar, não há o que mandar. Como o arquivo fica salvo, ele
    também aparece no balão da conversa, igual ao que o cliente manda. */
 const LIMITES = { image: 10, video: 1, audio: 1, document: 5 };
@@ -352,7 +352,7 @@ r.post("/:id/anexo", async (req, res) => {
       const tipoUazapi = f === "audio" ? "ptt" : f;
       // A legenda vai só na primeira: repetida em 10 fotos, vira spam.
       const legenda = i === 0 && req.body.texto ? String(req.body.texto).trim() : "";
-      // `bytes` é o mesmo arquivo que acabou de subir: se a Uazapi não
+      // `bytes` é o mesmo arquivo que acabou de subir: se a Orkesio não
       // conseguir baixar pela URL, ele vai embutido, sem reler nada.
       // Documento leva o NOME: sem ele o cliente recebe "arquivo.pdf" sem saber o que é.
       const docName = f === "document" ? String(a.nome || "documento").replace(/[\r\n\/\\]/g, " ").slice(0, 120) : undefined;
@@ -460,7 +460,7 @@ r.post("/:id/pronta/:mid", async (req, res) => {
 
    150 MB é o que foi pedido, NÃO uma garantia de entrega: o WhatsApp tem
    limite PRÓPRIO para mensagem do tipo "vídeo", que não temos como saber
-   de antemão. Se a Uazapi recusar por tamanho do lado dela, a resposta
+   de antemão. Se a Orkesio recusar por tamanho do lado dela, a resposta
    chega como erro de verdade (`sendMedia` repassa a mensagem do provedor),
    nunca como silêncio — é a mesma diferença de sempre entre "não sei se
    coube" e "não coube, e aqui está o porquê". */
@@ -504,7 +504,7 @@ r.post("/:id/anexo/video", express.raw({ limit: `${LIMITE_VIDEO_MB + 5}mb`, type
   let resultado;
   try {
     const { url } = await salvar({ buffer: bufferFinal, mime: mimeFinal, prefixo: "conversas" });
-    // `bytes` é o mesmo arquivo que acabou de subir: se a Uazapi não
+    // `bytes` é o mesmo arquivo que acabou de subir: se a Orkesio não
     // conseguir baixar pela URL, ele vai embutido, sem reler nada.
     const envio = await sendMedia({ orgId: lead.org_id, canalId: linhaDo(lead), toPhone: lead.phone, type: "video", file: url, bytes: bufferFinal, mime: mimeFinal,
       caption: legenda || undefined, signedBy: legenda ? firstName : undefined });
@@ -608,7 +608,7 @@ function gravarOuAssumirEco(waId, { user, firstName, body, replyTo = null }, ins
    mensagem agendada com foto ou áudio. É o mesmo envio do anexo da conversa
    (sendMedia + gravar na conversa + primeira resposta + robô sai), num lugar
    que o batimento das agendadas consegue chamar. O arquivo já está guardado:
-   os bytes vão junto, para a Uazapi não depender de baixar a URL. */
+   os bytes vão junto, para a Orkesio não depender de baixar a URL. */
 export async function enviarArquivoDoCrm({ user, lead, url, mime, nome = "", legenda = "" }) {
   const firstName = (user.name || "").split(" ")[0];
   const f = familia(mime || "");

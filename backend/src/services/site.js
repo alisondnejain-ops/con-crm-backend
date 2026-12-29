@@ -4,7 +4,7 @@
    catálogo e uma página por imóvel, na marca DELA (logo e cor que o gestor já
    escolhe em Configurações → Identidade). O botão de contato vai SEMPRE para
    o WhatsApp da imobiliária, e quem clica entra no CRM pelo caminho de sempre:
-   a mensagem chega na Uazapi, a catraca entrega à atendente da vez.
+   a mensagem chega na Orkesio, a catraca entrega à atendente da vez.
 
    AS PÁGINAS SÃO MONTADAS NO SERVIDOR, e não no navegador. É o que faz o link
    colado no WhatsApp mostrar a prévia com foto e título: o WhatsApp lê o HTML
