@@ -31,8 +31,31 @@ const C = {
   green:"#087A50", greenDeep:"#0A2D24", greenMid:"#0B5C40", greenSoft:"#E4F2EA", accent:"#19B777",
   gold:"#B99953", goldSoft:"#F5EEDC",
   hot:"#D35745", hotSoft:"#FBE7E1", amber:"#C8912B", amberSoft:"#F7EFD9", cool:"#5C6B7A", coolSoft:"#ECEFF2", white:"#FFF",
+  btnA:"#109c66", btnB:"#087b4f", btnBorda:"#1fb273", btnFundo:"#06663f", destA:"#164e37", destB:"#0c362b", destBorda:"#256344",
+  colFundo:"#eaf0e7", avisoBorda:"#dce6d6", avisoFundo:"#eef3e8", avisoTexto:"#56724d", avisoForte:"#254f32",
 };
 const SOMBRA="0 8px 26px rgba(23,60,40,.06)";
+/* AMBIENTE POR NICHO (29/12/2026, pedido do Ali): a conta de correspondente
+   bancário (CCA) usa laranja e branco, no lugar do verde. Troca os valores do
+   `C` antes de a tela desenhar, então toda tela que já lê `C` muda junto. O
+   coral de urgência vira vermelho ali: perto do laranja ele deixaria de ser
+   sinal. Um tema por conta; trocar de conta pelo hub volta ao verde. */
+const TEMA_VERDE={...C};
+const TEMA_LARANJA={
+  ink:"#2B2018", sub:"#62574F", faint:"#877D75", line:"#EDE4DC", surface:"#FAF6F2", panel:"#F5EDE5",
+  green:"#EC7000", greenDeep:"#C95A00", greenMid:"#B04E00", greenSoft:"#FFF0E2", accent:"#FF8A1F",
+  hot:"#C62828", hotSoft:"#FCE4E4",
+  btnA:"#FF8A1F", btnB:"#EC7000", btnBorda:"#FF9A3C", btnFundo:"#C95A00", destA:"#F07A10", destB:"#C25400", destBorda:"#E06A00",
+  colFundo:"#F6EEE6", avisoBorda:"#F3DCC6", avisoFundo:"#FFF4EA", avisoTexto:"#7A4A1E", avisoForte:"#8A3F00",
+};
+let TEMA_ATUAL="verde";
+function aplicarTema(nome){
+  if(nome===TEMA_ATUAL) return;
+  Object.assign(C,TEMA_VERDE,nome==="laranja"?TEMA_LARANJA:{});
+  MARCA_PADRAO.cor=C.greenDeep;
+  BOTAO_PRIMARIO.background=`linear-gradient(180deg,${C.green},${C.btnFundo})`;
+  TEMA_ATUAL=nome;
+}
 const DISPLAY="'Manrope','Sora',sans-serif", FONT="'DM Sans','Inter',sans-serif", MONO="'DM Sans','Inter',sans-serif";
 
 /* A MARCA DA IMOBILIÁRIA (white-label).
@@ -57,7 +80,7 @@ const marcaDe=()=>MARCA_PADRAO;
 /* O marcador do item ativo é verde no tema padrão e branco em cima de qualquer
    outra cor: um risco verde numa barra azul-marinho vira sujeira, e o branco
    funciona sobre todas as cores que passam na regra de contraste. */
-const realceDa=(marca)=>marca.cor===MARCA_PADRAO.cor?C.green:"rgba(255,255,255,.92)";
+const realceDa=(marca)=>marca.cor===MARCA_PADRAO.cor&&TEMA_ATUAL!=="laranja"?C.green:"rgba(255,255,255,.92)";
 
 /* ===== API (backend hospedado) =====
    Para apontar para outro servidor sem recompilar, defina window.CON_CRM_API no index.html. */
@@ -1765,6 +1788,7 @@ function ConCRM(){
   FILA_POR_ETAPA=!!(org&&org.fila_por_etapa);
   EMPREENDIMENTO=!!(org&&org.empreendimento);
   CORRESPONDENTE=!!(org&&org.correspondente);
+  aplicarTema(CORRESPONDENTE?"laranja":"verde");
   NEGOCIO=(org&&org.negocio)||null;
   PAINEL_PADRAO=(org&&Array.isArray(org.painel_kpis)&&org.painel_kpis.length)?org.painel_kpis:null;
   LEITURA_MIDIA=(org&&org.leitura_midia)||{audio:false,imagem:false};
@@ -11663,7 +11687,7 @@ function Atendimento({myLeads,sel,abrir,draft,setDraft,send,enviando,setStatus,c
           <button onClick={()=>editando?salvarEdicao():colados.length?enviarColados():send()}
             title={editando?"Salvar a edição":"Enviar"}
             disabled={enviando||mandandoColados||salvandoEdicao||(!draft.trim()&&!colados.length)}
-            style={{minWidth:44,height:44,padding:isMobile?0:"0 16px",gap:6,borderRadius:10,border:`1px solid ${(!draft.trim()&&!colados.length)?"transparent":"#1fb273"}`,fontFamily:FONT,fontSize:12.5,fontWeight:700,cursor:enviando?"default":"pointer",background:enviando||mandandoColados||salvandoEdicao||(!draft.trim()&&!colados.length)?C.faint:(editando?C.greenDeep:"linear-gradient(180deg,#109c66,#087b4f)"),color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon n={enviando||mandandoColados||salvandoEdicao?"loader":editando?"check":"send"} size={18} spin={enviando||mandandoColados||salvandoEdicao}/>{!isMobile&&(editando?"Salvar":"Enviar")}</button>
+            style={{minWidth:44,height:44,padding:isMobile?0:"0 16px",gap:6,borderRadius:10,border:`1px solid ${(!draft.trim()&&!colados.length)?"transparent":C.btnBorda}`,fontFamily:FONT,fontSize:12.5,fontWeight:700,cursor:enviando?"default":"pointer",background:enviando||mandandoColados||salvandoEdicao||(!draft.trim()&&!colados.length)?C.faint:(editando?C.greenDeep:`linear-gradient(180deg,${C.btnA},${C.btnB})`),color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon n={enviando||mandandoColados||salvandoEdicao?"loader":editando?"check":"send"} size={18} spin={enviando||mandandoColados||salvandoEdicao}/>{!isMobile&&(editando?"Salvar":"Enviar")}</button>
         </div>
         {erroAnexo&&<div onClick={()=>setErroAnexo("")} style={{color:C.hot,background:C.hotSoft,fontSize:11.5,marginTop:6,padding:"6px 9px",borderRadius:10,cursor:"pointer"}}>{erroAnexo}</div>}
         {/* A frase da assinatura vale no número da CASA. Na linha pessoal a
@@ -12231,7 +12255,7 @@ function Funil({leads,openLead,setStatus,isMobile,mostrarDono,acoes,pessoas=[],s
         /* A COLUNA DO PROTÓTIPO (27/11/2026): uma caixa só, verde-clara, com o
            quadradinho da cor da etapa, o nome, a contagem à direita e a
            engrenagem do gestor. Os cards rolam dentro dela. */
-        const bordaCol=destacada?corCol:"#dfe7dc", fundoCol=destacada?corCol+"14":"#eaf0e7";
+        const bordaCol=destacada?corCol:"#dfe7dc", fundoCol=destacada?corCol+"14":C.colFundo;
         return <div key={st} ref={el=>{colunas.current[st]=el;}} style={{width:colW,flexShrink:0,scrollSnapAlign:isMobile&&!arrasto?"start":"none",display:"flex",flexDirection:"column",minHeight:0,maxHeight:"100%",boxSizing:"border-box",
           background:fundoCol,border:`1px solid ${bordaCol}`,borderRadius:12,padding:9,transition:"background .12s,border-color .12s"}}>
           <div style={{display:"flex",alignItems:"center",gap:6,padding:"6px 4px 12px",flexShrink:0}}>
@@ -12381,7 +12405,7 @@ function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,s
   const seta=`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23314f32' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
   const sel={...campo,appearance:"none",WebkitAppearance:"none",backgroundImage:seta,backgroundRepeat:"no-repeat",backgroundPosition:"right 12px center",paddingRight:32,cursor:"pointer"};
   const tiny={padding:"6px 10px",fontSize:10.5,fontWeight:700,borderRadius:10,background:"#fff",border:"1px solid #dce5dc",color:"#3c5b48",cursor:"pointer",whiteSpace:"nowrap"};
-  const tinyPrim={...tiny,background:"linear-gradient(135deg,#109c66,#087b4f)",color:"#fff",border:"1px solid #1fb273"};
+  const tinyPrim={...tiny,background:`linear-gradient(135deg,${C.btnA},${C.btnB})`,color:"#fff",border:`1px solid ${C.btnBorda}`};
   const regra=(titulo,sub,botao)=><div style={{border:"1px solid #e1e8d6",borderRadius:12,padding:15,display:"flex",justifyContent:"space-between",alignItems:"center",gap:15,marginBottom:10}}>
     <div style={{minWidth:0}}><div style={{fontFamily:DISPLAY,fontSize:14,fontWeight:700,color:C.ink}}>{titulo}</div>
       <div style={{fontSize:10.5,color:"#7f9075",marginTop:2}}>{sub}</div></div>{botao}</div>;
@@ -12580,7 +12604,7 @@ function PopupLead({leadId,leads,acoes,abrirConversa,aoFechar,isMobile,ocultar,s
       <ConversaSoLeitura lead={l} isMobile={isMobile}/>
       <div style={{height:20}}/>
       <button onClick={()=>{aoFechar();abrirConversa(l.id);}}
-        style={{padding:"10px 15px",borderRadius:10,fontSize:11.5,fontWeight:700,cursor:"pointer",background:"linear-gradient(135deg,#109c66,#087b4f)",color:"#fff",border:"1px solid #1fb273",display:"inline-flex",alignItems:"center",gap:7}}>
+        style={{padding:"10px 15px",borderRadius:10,fontSize:11.5,fontWeight:700,cursor:"pointer",background:`linear-gradient(135deg,${C.btnA},${C.btnB})`,color:"#fff",border:`1px solid ${C.btnBorda}`,display:"inline-flex",alignItems:"center",gap:7}}>
         <Icon n="whatsapp" size={14}/> Continuar conversa no atendimento</button>
     </React.Fragment>}
   </div>;
@@ -15778,7 +15802,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
   const seta=`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23314f32' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
   const sel={width:"100%",boxSizing:"border-box",margin:"5px 0",border:"1px solid #dce6d4",borderRadius:10,padding:"8px 30px 8px 9px",background:"#f9fbf7",
     color:"#314f32",fontSize:m?16:11.5,appearance:"none",WebkitAppearance:"none",backgroundImage:seta,backgroundRepeat:"no-repeat",backgroundPosition:"right 10px center",cursor:"pointer"};
-  const tinyPrim={padding:"7px 11px",fontSize:11,fontWeight:700,borderRadius:10,background:"linear-gradient(135deg,#109c66,#087b4f)",color:"#fff",border:"1px solid #1fb273",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,cursor:"pointer"};
+  const tinyPrim={padding:"7px 11px",fontSize:11,fontWeight:700,borderRadius:10,background:`linear-gradient(135deg,${C.btnA},${C.btnB})`,color:"#fff",border:`1px solid ${C.btnBorda}`,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,cursor:"pointer"};
   const etapaAtual=etapas.find(s=>(lead.stageId&&s.id===lead.stageId)||s.name===lead.status);
   async function trocarDono(id){
     if(!id||id===lead.assignedTo) return;
@@ -15805,7 +15829,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
   const card={border:"1px solid #e0e7db",borderRadius:10,background:"#fff",padding:"10px 11px",marginTop:10};
   const tituloCard={color:C.ink,fontSize:12,fontWeight:700,marginBottom:2};
   const subCard={color:C.sub,fontSize:11,lineHeight:1.45};
-  const botaoVerde={border:"none",borderRadius:8,background:"linear-gradient(135deg,#109c66,#087b4f)",color:"#fff",fontSize:11,fontWeight:700,padding:"6px 11px",cursor:"pointer",marginTop:7,display:"inline-flex",alignItems:"center",gap:5};
+  const botaoVerde={border:"none",borderRadius:8,background:`linear-gradient(135deg,${C.btnA},${C.btnB})`,color:"#fff",fontSize:11,fontWeight:700,padding:"6px 11px",cursor:"pointer",marginTop:7,display:"inline-flex",alignItems:"center",gap:5};
   const botaoClaro={border:`1px solid ${C.line}`,background:C.card,color:C.ink,borderRadius:8,padding:"5px 10px",fontSize:11,fontWeight:600,cursor:"pointer"};
   const etapaId=etapaAtual&&etapaAtual.id;
 
@@ -17407,7 +17431,7 @@ function ComporADM({lead,session,acoes,isMobile,citando,setCitando,editando,setE
       <button onClick={()=>editando?salvarEdicao():colados.length?enviarColados():enviar()}
         title={editando?"Salvar a edição":"Enviar"}
         disabled={enviando||mandandoColados||salvandoEdicao||(!draft.trim()&&!colados.length)}
-        style={{minWidth:44,height:44,padding:isMobile?0:"0 16px",gap:6,borderRadius:10,border:`1px solid ${(!draft.trim()&&!colados.length)?"transparent":"#1fb273"}`,fontFamily:FONT,fontSize:12.5,fontWeight:700,cursor:enviando?"default":"pointer",background:enviando||mandandoColados||salvandoEdicao||(!draft.trim()&&!colados.length)?C.faint:(editando?C.greenDeep:"linear-gradient(180deg,#109c66,#087b4f)"),color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon n={enviando||mandandoColados||salvandoEdicao?"loader":editando?"check":"send"} size={18} spin={enviando||mandandoColados||salvandoEdicao}/>{!isMobile&&(editando?"Salvar":"Enviar")}</button>
+        style={{minWidth:44,height:44,padding:isMobile?0:"0 16px",gap:6,borderRadius:10,border:`1px solid ${(!draft.trim()&&!colados.length)?"transparent":C.btnBorda}`,fontFamily:FONT,fontSize:12.5,fontWeight:700,cursor:enviando?"default":"pointer",background:enviando||mandandoColados||salvandoEdicao||(!draft.trim()&&!colados.length)?C.faint:(editando?C.greenDeep:`linear-gradient(180deg,${C.btnA},${C.btnB})`),color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon n={enviando||mandandoColados||salvandoEdicao?"loader":editando?"check":"send"} size={18} spin={enviando||mandandoColados||salvandoEdicao}/>{!isMobile&&(editando?"Salvar":"Enviar")}</button>
     </div>
     {erroAnexo&&<div onClick={()=>setErroAnexo("")} style={{color:C.hot,background:C.hotSoft,fontSize:11.5,marginTop:6,padding:"6px 9px",borderRadius:10,cursor:"pointer"}}>{erroAnexo}</div>}
     {/* A frase da assinatura só vale no número da CASA. Na linha pessoal a
@@ -28227,7 +28251,7 @@ const variacaoTexto=(v)=>v===null?"sem período anterior":v>0?`+${pctBR(v)}`:v<0
 
 function KpiCard({label,valor,comp,sub,isMobile,span,destaque}){
   const txt=String(valor??"—");
-  return <div style={{position:"relative",overflow:"hidden",background:destaque?"linear-gradient(120deg,#164e37,#0c362b)":C.card,border:`1px solid ${destaque?"#256344":C.line}`,boxShadow:SOMBRA,borderRadius:10,padding:isMobile?"14px 15px":"19px 20px",minHeight:isMobile?96:122,boxSizing:"border-box",minWidth:0,gridColumn:span?`span ${span}`:undefined}}>
+  return <div style={{position:"relative",overflow:"hidden",background:destaque?`linear-gradient(120deg,${C.destA},${C.destB})`:C.card,border:`1px solid ${destaque?C.destBorda:C.line}`,boxShadow:SOMBRA,borderRadius:10,padding:isMobile?"14px 15px":"19px 20px",minHeight:isMobile?96:122,boxSizing:"border-box",minWidth:0,gridColumn:span?`span ${span}`:undefined}}>
     {destaque&&<span aria-hidden="true" style={{position:"absolute",width:130,height:130,border:"1px solid #80b59826",borderRadius:"50%",right:-32,bottom:-68,boxShadow:"0 0 0 18px #80b59806,0 0 0 37px #80b59805"}}/>}
     <div style={{color:destaque?"#afcab7":"#7c8b7d",fontSize:11,marginBottom:isMobile?8:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{label}</div>
     <NumeroQueCabe texto={txt} max={isMobile?22:28} min={12} style={{color:destaque?"#fff":C.ink,fontFamily:DISPLAY,fontWeight:800,letterSpacing:-1,lineHeight:1.15}}/>
@@ -28312,7 +28336,7 @@ function CabecalhoTela({acoes,isMobile}){
   if(isMobile) return <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>{acoes}</div>;
   return <div style={{float:"right",display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end",marginLeft:12,marginBottom:10,position:"relative",zIndex:1}}>{acoes}</div>;
 }
-const BOTAO_PRIMARIO={border:"none",background:`linear-gradient(180deg,${C.green},#06663f)`,color:"#fff",borderRadius:11,padding:"10px 16px",
+const BOTAO_PRIMARIO={border:"none",background:`linear-gradient(180deg,${C.green},${C.btnFundo})`,color:"#fff",borderRadius:11,padding:"10px 16px",
   fontSize:12.5,fontWeight:700,cursor:"pointer",boxShadow:"0 4px 12px rgba(8,122,80,.20)",display:"inline-flex",alignItems:"center",gap:6};
 const BOTAO_SECUNDARIO={border:`1px solid ${C.line}`,background:C.card,color:C.ink,borderRadius:11,padding:"9px 14px",
   fontSize:12,fontWeight:600,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:6};
@@ -28328,8 +28352,8 @@ function AbasLinha({abas,ativa,aoMudar}){
 }
 function FaixaAviso({texto,detalhe,acao,aoClicar,quente}){
   return <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",
-    border:`1px solid ${quente?C.hot+"40":"#dce6d6"}`,background:quente?C.hotSoft:"#eef3e8",borderRadius:10,padding:"11px 15px",marginBottom:22,color:"#56724d",fontSize:12}}>
-    <span><b style={{color:quente?C.hot:"#254f32"}}>{texto}</b>{detalhe?<> · {detalhe}</>:null}</span>
+    border:`1px solid ${quente?C.hot+"40":C.avisoBorda}`,background:quente?C.hotSoft:C.avisoFundo,borderRadius:10,padding:"11px 15px",marginBottom:22,color:C.avisoTexto,fontSize:12}}>
+    <span><b style={{color:quente?C.hot:C.avisoForte}}>{texto}</b>{detalhe?<> · {detalhe}</>:null}</span>
     {acao&&<button onClick={aoClicar} style={{...BOTAO_SECUNDARIO,padding:"6px 11px",fontSize:11.5}}>{acao} <Icon n="chevron" size={12}/></button>}
   </div>;
 }
@@ -28349,7 +28373,8 @@ function PainelCartao({titulo,sub,chip,acao,children,isMobile,estilo}){
 function LinhaKpis({kpis,isMobile,escolha}){
   const interna=contaInterna();
   const rotulo=(c)=>interna?({vgv:"Valor vendido",visitas:"Demonstrações feitas",agendamentos:"Demonstrações agendadas"}[c.k]||c.label)
-    :contaNegocio()?({vgv:"Valor vendido",vgc:"Comissão",visitas:"Atendimentos realizados"}[c.k]||c.label):c.label;
+    :contaNegocio()?({vgv:"Valor vendido",vgc:"Comissão",visitas:"Atendimentos realizados"}[c.k]||c.label)
+    :contaCorrespondente()?({vgv:"Volume contratado",vgc:"Comissão",visitas:"Atendimentos realizados"}[c.k]||c.label):c.label;
   const lista=(escolha&&escolha.length?escolha:KPIS_PADRAO)
     .map(k=>KPIS_CATALOGO.find(c=>c.k===k)).filter(c=>c&&kpis[c.k]&&!(interna&&c.k==="vgc"));
   const cards=lista.map((c,i)=>{
@@ -28444,7 +28469,8 @@ function ProximosPassos({d,openLead,isMobile}){
 const ROTULOS_INTERNOS={visitas_agendadas:"Demonstrações agendadas",visitas_realizadas:"Demonstrações feitas",vgv:"Valor vendido",
   visita_agendada:"Demonstração agendada",visita_realizada:"Demonstração feita"};
 const ROTULOS_NEGOCIO={vgv:"Valor vendido",visitas_realizadas:"Atendimentos realizados",visita_realizada:"Atendimento realizado"};
-const rotuloDaConta=(chave,padrao)=>contaInterna()?(ROTULOS_INTERNOS[chave]||padrao):contaNegocio()?(ROTULOS_NEGOCIO[chave]||padrao):padrao;
+const ROTULOS_CCA={vgv:"Volume contratado",vgc:"Comissão",visitas_realizadas:"Atendimentos realizados",visita_realizada:"Atendimento realizado"};
+const rotuloDaConta=(chave,padrao)=>contaInterna()?(ROTULOS_INTERNOS[chave]||padrao):contaNegocio()?(ROTULOS_NEGOCIO[chave]||padrao):contaCorrespondente()?(ROTULOS_CCA[chave]||padrao):padrao;
 const CAMPOS_META=[["trabalhados","Leads trabalhados"],["ligacoes","Ligações"],["contatos","Pessoas faladas"],
   ["qualificados","Qualificados"],["visitas_agendadas","Agendamentos"],["visitas_realizadas","Visitas"],
   ["propostas","Propostas"],["vendas","Vendas (qtd.)"],["vgv","Vendas (VGV)"]];
