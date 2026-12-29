@@ -577,7 +577,7 @@ export function siteDoDominio(host) {
 }
 function montarSite(cfg) {
   if (!cfg) return null;
-  const org = db.prepare("SELECT id, name, logo_url, cor_barra FROM orgs WHERE id = ?").get(cfg.org_id);
+  const org = db.prepare("SELECT id, name, logo_url, cor_barra, correspondente FROM orgs WHERE id = ?").get(cfg.org_id);
   if (!org) return null;
   /* O NOME DA MARCA NO SITE (16/10/2026): a conta pode ter o nome da pessoa
      (o corretor autônomo se cadastra como "Verônica Gomez") e o site precisa

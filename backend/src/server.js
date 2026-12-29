@@ -27,6 +27,7 @@ import assinaturaRoutes from "./routes/assinatura.routes.js";
 import diagRoutes from "./routes/diag.routes.js";
 import reportsRoutes from "./routes/reports.routes.js";
 import produtosRoutes from "./routes/produtos.routes.js";
+import cartasRoutes from "./routes/cartas.routes.js";
 import pipelinesRoutes from "./routes/pipelines.routes.js";
 import tagsRoutes from "./routes/tags.routes.js";
 import estruturaRoutes from "./routes/estrutura.routes.js";
@@ -406,6 +407,7 @@ app.use("/reports", cobrando, reportsRoutes);
 app.use("/plantoes", cobrando, plantaoRoutes);
 app.use("/config", cobrando, configRoutes);
 app.use("/produtos", cobrando, produtosRoutes);
+app.use("/cartas", cobrando, cartasRoutes);     // catálogo de cartas de crédito (correspondente bancário)
 /* O core de gestão: funis, etapas e campos personalizados. Caminho explícito,
    como todo o resto — a regra de 13/08/2026 que já custou os webhooks uma vez. */
 app.use("/pipelines", cobrando, pipelinesRoutes);

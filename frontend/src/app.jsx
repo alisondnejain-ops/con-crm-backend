@@ -1351,6 +1351,7 @@ const ICO={
   msg:<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>,
   boia:<><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/><path d="M5.3 5.3l3.9 3.9M14.8 14.8l3.9 3.9M14.8 9.2l3.9-3.9M5.3 18.7l3.9-3.9"/></>,
   pin:<React.Fragment><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></React.Fragment>,
+  cartao:<React.Fragment><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></React.Fragment>,
   link:<React.Fragment><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></React.Fragment>,
   edit:<React.Fragment><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></React.Fragment>,
   block:<React.Fragment><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></React.Fragment>,
@@ -2236,6 +2237,9 @@ function ConCRM(){
        mandar. O envelope descarta o retorno e só recarrega a tela. */
     linkNovaSenha:(userId)=>api(`/auth/users/${userId}/redefinir-senha`,{method:"POST"}),
     produtos:(params)=>api("/produtos?"+new URLSearchParams(params||{})),
+    cartas:()=>api("/cartas"),
+    salvarCarta:(id,corpo)=>api(id?`/cartas/${id}`:"/cartas",{method:id?"PATCH":"POST",body:corpo}),
+    apagarCarta:(id)=>api(`/cartas/${id}`,{method:"DELETE"}),
     produtoOpcoes:()=>api("/produtos/opcoes"),
     produto:(id)=>api(`/produtos/${id}`),
     // Portais de imóveis (24/09/2026): endereços do feed e dos leads, contato e o que falta em cada anúncio.
@@ -9174,8 +9178,10 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
     /* CONTA DE EMPREENDIMENTO (11/11/2026): vende UM produto, não um catálogo.
        Saem Imóveis, Plantão e o site; entra Lotes, logo depois do Funil. */
     .filter(item=>!(org&&org.empreendimento&&(item[0]==="imoveis"||item[0]==="plantao"||item[0]==="cetrolab")))
-    // Correspondente Caixa Aqui: vende crédito, não imóvel. Saem Imóveis (com os portais) e o site.
-    .filter(item=>!(org&&org.correspondente&&(item[0]==="imoveis"||item[0]==="cetrolab")))
+    /* Correspondente bancário: vende crédito, não imóvel. Imóveis vira o
+       catálogo de cartas de crédito (29/12/2026), e o site (Cetrolab) fica,
+       desenhado no modelo de crédito. */
+    .map(item=>org&&org.correspondente&&item[0]==="imoveis"?["cartas","cartao","Cartas de crédito",item[3]]:item)
     // Conta de outro ramo (services/kit-negocio.js): saem Imóveis (com os portais) e Plantão.
     .filter(item=>!(org&&org.negocio&&(item[0]==="imoveis"||item[0]==="plantao")))
     .flatMap(item=>org&&org.empreendimento&&item[0]==="funil"?[item,["lotes","pin","Lotes","Principal"]]:[item])
@@ -9202,7 +9208,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   NAV.splice(0,NAV.length,...ordenarMenu(NAV,session.menu_ordem));
   const sozinho=!!(org&&org.tipo==="autonomo");
   ORG_ATUAL.nome=(org&&org.nome)||"";
-  const TITLES={dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
+  const TITLES={dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cartas:"Cartas de crédito",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
   /* Dentro do sistema o título segue a tela aberta, e leva o nome da
      imobiliária junto: o master trabalha com várias abas, uma por cliente, e
      "Atendimento | CETRO" repetido quatro vezes não ajudaria em nada. */
@@ -9352,7 +9358,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
         {/* CETROLAB (12/10/2026): o site da imobiliária saiu de Imóveis e virou
             ferramenta própria — tudo do site num lugar só, e é por aqui que os
             modelos novos entram. Só gestor, como a tela antiga. */}
-        {view==="cetrolab"&&(podeGerir(session)||liberou("cetrolab"))&&!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&<TelaSite acoes={acoes} isMobile={isMobile} irPara={setView}/>}
+        {view==="cartas"&&contaCorrespondente()&&<CartasDeCredito {...{acoes,session,isMobile}}/>}
+        {view==="cetrolab"&&(podeGerir(session)||liberou("cetrolab"))&&!contaInterna()&&!contaEmpreendimento()&&<TelaSite acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {view==="suporte"&&contaInterna()&&<div style={molduraMkt(isMobile)}><SuporteNoHub isMobile={isMobile} equipe/></div>}
         {/* Minha conta é igual para os três papéis. */}
         {view==="conta"&&<MinhaConta {...{session,acoes,isMobile,org,canais,reverCanais}}/>}
@@ -21460,7 +21467,7 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
   const [c,setC]=useState(null); const [f,setF]=useState(null);
   const [erro,setErro]=useState(""); const [ok,setOk]=useState(""); const [salvando,setSalvando]=useState(false);
   const carregar=(r)=>{setC(r);setF({sobre:r.sobre,instagram:r.instagram,facebook:r.facebook,youtube:r.youtube,equipe:r.equipe||[],
-    depoimentos:(r.depoimentos||[]).length?r.depoimentos:[],creci:r.creci||"",endereco:r.endereco||"",
+    depoimentos:(r.depoimentos||[]).length?r.depoimentos:[],creci:r.creci||"",cnpj:r.cnpj||"",endereco:r.endereco||"",
     telefones:tres(r.telefones),privacidade:r.privacidade||""});
     if(aoResumo) aoResumo(resumoDoConteudo(r));};
   useEffect(()=>{acoes.conteudoDoSite().then(carregar).catch(e=>setErro(e.message));},[]);
@@ -21474,11 +21481,11 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
   const marcado=(id)=>f.equipe.includes(id);
   const alternar=(id)=>setF({...f,equipe:marcado(id)?f.equipe.filter(x=>x!==id):[...f.equipe,id]});
   const mudo=JSON.stringify(f)!==JSON.stringify({sobre:c.sobre,instagram:c.instagram,facebook:c.facebook,youtube:c.youtube,equipe:c.equipe||[],depoimentos:c.depoimentos||[],
-    creci:c.creci||"",endereco:c.endereco||"",telefones:tres(c.telefones),privacidade:c.privacidade||""});
+    creci:c.creci||"",cnpj:c.cnpj||"",endereco:c.endereco||"",telefones:tres(c.telefones),privacidade:c.privacidade||""});
   return <div style={embutido?{}:cartao}>
     {!embutido&&<div style={{fontFamily:DISPLAY,color:C.ink,fontSize:15,fontWeight:700}}>Conteúdo do site</div>}
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
-      <ArtesDosAtalhos c={c} acoes={acoes} isMobile={isMobile} aoAtualizar={r=>setC(x=>({...x,atalhos:r.atalhos}))}/>
+      {!contaCorrespondente()&&<ArtesDosAtalhos c={c} acoes={acoes} isMobile={isMobile} aoAtualizar={r=>setC(x=>({...x,atalhos:r.atalhos}))}/>}
       <div>{rotulo("Sobre nós")}
         <textarea value={f.sobre} onChange={e=>setF({...f,sobre:e.target.value})} rows={5} maxLength={1500}
           placeholder="Quem é a imobiliária, há quanto tempo atua, onde, o que a diferencia." style={{...entrada,resize:"vertical",lineHeight:1.55}}/>
@@ -21490,7 +21497,9 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
         </div></div>
       <div>{rotulo("Dados da empresa (rodapé)")}
         <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"minmax(0,1fr) minmax(0,2fr)",gap:8}}>
-          <input value={f.creci} maxLength={30} onChange={e=>setF({...f,creci:e.target.value})} placeholder="CRECI (ex.: 9269-J)" aria-label="CRECI" style={entrada}/>
+          {contaCorrespondente()
+            ?<input value={f.cnpj} maxLength={30} onChange={e=>setF({...f,cnpj:e.target.value})} placeholder="CNPJ" aria-label="CNPJ" style={entrada}/>
+            :<input value={f.creci} maxLength={30} onChange={e=>setF({...f,creci:e.target.value})} placeholder="CRECI (ex.: 9269-J)" aria-label="CRECI" style={entrada}/>}
           <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(3,minmax(0,1fr))",gap:8}}>
             {f.telefones.map((t,n)=><input key={n} value={t} inputMode="tel" onChange={e=>{const l=[...f.telefones];l[n]=e.target.value;setF({...f,telefones:l});}}
               placeholder={`Telefone ${n+1}`} aria-label={`Telefone ${n+1}`} style={entrada}/>)}</div>
@@ -21538,6 +21547,109 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
   </div>;
 }
 
+/* CARTAS DE CRÉDITO (29/12/2026, pedido do Ali para a ML): o catálogo do
+   correspondente bancário, no lugar de Imóveis. Toda a equipe vê; quem
+   supervisiona cadastra e edita. As disponíveis e marcadas para o site
+   aparecem no site da conta (services/cetrolab/modelos/credito.js). */
+const CARTA_VAZIA={tipo:"imovel",credito:"",parcela:"",prazo:"",pagas:"",taxa_adm:"",entrada:"",administradora:"",grupo:"",cota:"",codigo:"",
+  contemplada:false,situacao:"disponivel",publicar_site:true,destaque:false,descricao:"",observacoes:""};
+const numBR=(v)=>v==null||v===""?"":String(v).replace(".",",");
+function CartasDeCredito({acoes,session,isMobile}){
+  const [d,setD]=useState(null),[erro,setErro]=useState(""),[edit,setEdit]=useState(null),[salvando,setSalvando]=useState(false);
+  const [filtro,setFiltro]=useState("disponivel"),[tipo,setTipo]=useState("");
+  const carregar=()=>acoes.cartas().then(setD).catch(e=>setErro(e.message));
+  useEffect(()=>{carregar();},[]);
+  const abrir=(c)=>{setErro("");setEdit(c?{...CARTA_VAZIA,...Object.fromEntries(Object.entries(c).map(([k,v])=>[k,v==null?"":v])),
+    contemplada:!!c.contemplada,publicar_site:!!c.publicar_site,destaque:!!c.destaque,credito:numBR(c.credito),parcela:numBR(c.parcela),taxa_adm:numBR(c.taxa_adm),entrada:numBR(c.entrada)}:{...CARTA_VAZIA});};
+  async function salvar(){
+    setSalvando(true);setErro("");
+    const {id,org_id,criado_por,criado_em,atualizado_em,...corpo}=edit;
+    try{ await acoes.salvarCarta(id||null,corpo); setEdit(null); await carregar(); }
+    catch(e){ setErro(e.message); } finally{ setSalvando(false); }
+  }
+  async function apagar(){
+    if(!edit.id||!confirm("Apagar esta carta do catálogo?")) return;
+    try{ await acoes.apagarCarta(edit.id); setEdit(null); carregar(); } catch(e){ setErro(e.message); }
+  }
+  if(!d) return <div style={{padding:24,color:erro?C.hot:C.faint,fontSize:13}}>{erro||"Carregando…"}</div>;
+  const tipos=d.tipos||{}, situacoes=d.situacoes||{};
+  const lista=d.cartas.filter(c=>(filtro==="todas"||c.situacao===filtro)&&(!tipo||c.tipo===tipo));
+  const cont=(s)=>d.cartas.filter(c=>c.situacao===s).length;
+  const entrada={width:"100%",boxSizing:"border-box",border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 12px",fontSize:isMobile?16:14,background:C.surface,color:C.ink,fontFamily:"inherit"};
+  const rot=(t)=><div style={{color:C.sub,fontSize:11.5,fontWeight:700,margin:"0 0 5px"}}>{t}</div>;
+  const pilula=(on)=>({border:`1px solid ${on?C.green:C.line}`,background:on?C.greenSoft:C.card,color:on?C.greenMid:C.sub,borderRadius:999,padding:"7px 13px",fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:FONT});
+  const corSit={disponivel:C.green,reservada:C.amber,vendida:C.sub,inativa:C.faint};
+  return <div style={{height:"100%",overflowY:"auto",background:C.surface}}><div style={{maxWidth:1200,margin:"0 auto",padding:isMobile?"14px 14px 90px":"22px 24px 40px"}}>
+    <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",marginBottom:16}}>
+      {[["disponivel",`Disponíveis (${cont("disponivel")})`],["reservada",`Reservadas (${cont("reservada")})`],["vendida",`Vendidas (${cont("vendida")})`],["todas","Todas"]].map(([k,t])=>
+        <button key={k} onClick={()=>setFiltro(k)} style={pilula(filtro===k)}>{t}</button>)}
+      <select value={tipo} onChange={e=>setTipo(e.target.value)} style={{...pilula(!!tipo),appearance:"auto"}}>
+        <option value="">Todos os tipos</option>{Object.entries(tipos).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
+      <div style={{flex:1}}/>
+      {d.pode_editar&&<button onClick={()=>abrir(null)} style={{...BOTAO_PRIMARIO,display:"inline-flex",alignItems:"center",gap:6}}><Icon n="plus" size={15}/>Cadastrar carta</button>}
+    </div>
+    {erro&&!edit&&<div style={{color:C.hot,fontSize:12.5,marginBottom:10}}>{erro}</div>}
+    {!lista.length?<div style={{background:C.card,border:`1px dashed ${C.line}`,borderRadius:14,padding:28,textAlign:"center",color:C.faint,fontSize:13}}>
+        {d.cartas.length?"Nenhuma carta com esse filtro.":d.pode_editar?"Nenhuma carta cadastrada ainda. Cadastre a primeira para ela aparecer aqui e no site.":"Nenhuma carta cadastrada ainda."}</div>
+    :<div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(auto-fill,minmax(270px,1fr))",gap:14}}>
+      {lista.map(c=><div key={c.id} onClick={()=>d.pode_editar&&abrir(c)} style={{background:C.card,border:`1px solid ${c.destaque?C.green:C.line}`,borderRadius:14,padding:16,boxShadow:SOMBRA,cursor:d.pode_editar?"pointer":"default"}}>
+        <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap",marginBottom:10}}>
+          <Pill c={C.greenMid} bg={C.greenSoft}>{tipos[c.tipo]||c.tipo}</Pill>
+          {!!c.contemplada&&<Pill c="#166534" bg="#E7F6EC">Contemplada</Pill>}
+          <span style={{marginLeft:"auto",fontSize:11.5,fontWeight:700,color:corSit[c.situacao]||C.sub}}>{situacoes[c.situacao]||c.situacao}</span>
+        </div>
+        <div style={{color:C.faint,fontSize:11.5}}>Crédito</div>
+        <div style={{fontFamily:DISPLAY,fontWeight:700,fontSize:24,color:C.ink}}>{fmtMoeda(c.credito)}</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"6px 10px",marginTop:10,fontSize:12.5,color:C.sub}}>
+          {c.parcela!=null&&<div>Parcela <b style={{color:C.ink}}>{fmtMoeda(c.parcela)}</b></div>}
+          {c.prazo!=null&&<div>Prazo <b style={{color:C.ink}}>{c.prazo} meses</b></div>}
+          {!!c.contemplada&&c.entrada!=null&&<div>Entrada <b style={{color:C.ink}}>{fmtMoeda(c.entrada)}</b></div>}
+          {c.administradora&&<div>{c.administradora}</div>}
+        </div>
+        <div style={{color:C.faint,fontSize:11,marginTop:10}}>Código {c.codigo||c.id.slice(0,6).toUpperCase()}{!c.publicar_site?" · fora do site":""}</div>
+      </div>)}
+    </div>}
+    {edit&&<div onClick={()=>!salvando&&setEdit(null)} style={{position:"fixed",inset:0,background:"rgba(20,15,10,.45)",zIndex:60,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center"}}>
+      <div onClick={e=>e.stopPropagation()} className="tela-cheia" style={{background:C.card,width:isMobile?"100%":640,maxHeight:isMobile?"92vh":"88vh",height:"auto",overflowY:"auto",borderRadius:isMobile?"16px 16px 0 0":16,padding:isMobile?18:24,boxSizing:"border-box"}}>
+        <div style={{display:"flex",alignItems:"center",marginBottom:14}}>
+          <div style={{fontFamily:DISPLAY,fontWeight:700,fontSize:17,color:C.ink,flex:1}}>{edit.id?"Editar carta":"Nova carta de crédito"}</div>
+          <button onClick={()=>setEdit(null)} aria-label="Fechar" style={{border:`1px solid ${C.line}`,background:C.card,borderRadius:9,width:34,height:34,cursor:"pointer"}}><Icon n="x" size={15}/></button>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:12}}>
+          <div>{rot("Tipo")}<select value={edit.tipo} onChange={e=>setEdit({...edit,tipo:e.target.value})} style={entrada}>{Object.entries(tipos).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></div>
+          <div>{rot("Situação")}<select value={edit.situacao} onChange={e=>setEdit({...edit,situacao:e.target.value})} style={entrada}>{Object.entries(situacoes).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></div>
+          <div>{rot("Valor do crédito (R$)")}<input value={edit.credito} inputMode="decimal" onChange={e=>setEdit({...edit,credito:e.target.value})} placeholder="200.000" style={entrada}/></div>
+          <div>{rot("Parcela (R$)")}<input value={edit.parcela} inputMode="decimal" onChange={e=>setEdit({...edit,parcela:e.target.value})} placeholder="1.250" style={entrada}/></div>
+          <div>{rot("Prazo (meses)")}<input value={edit.prazo} inputMode="numeric" onChange={e=>setEdit({...edit,prazo:e.target.value.replace(/\D/g,"")})} style={entrada}/></div>
+          <div>{rot("Taxa de administração (%)")}<input value={edit.taxa_adm} inputMode="decimal" onChange={e=>setEdit({...edit,taxa_adm:e.target.value})} placeholder="16" style={entrada}/></div>
+          <div>{rot("Administradora")}<input value={edit.administradora} maxLength={80} onChange={e=>setEdit({...edit,administradora:e.target.value})} placeholder="Caixa Consórcio" style={entrada}/></div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            <div>{rot("Grupo")}<input value={edit.grupo} maxLength={30} onChange={e=>setEdit({...edit,grupo:e.target.value})} style={entrada}/></div>
+            <div>{rot("Cota")}<input value={edit.cota} maxLength={30} onChange={e=>setEdit({...edit,cota:e.target.value})} style={entrada}/></div></div>
+        </div>
+        <label style={{display:"flex",alignItems:"center",gap:8,margin:"14px 0 0",fontSize:13.5,color:C.ink,fontWeight:600,cursor:"pointer"}}>
+          <input type="checkbox" checked={edit.contemplada} onChange={e=>setEdit({...edit,contemplada:e.target.checked})}/>Carta contemplada (o crédito já pode ser usado)</label>
+        {edit.contemplada&&<div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:12,marginTop:10}}>
+          <div>{rot("Parcelas pagas")}<input value={edit.pagas} inputMode="numeric" onChange={e=>setEdit({...edit,pagas:e.target.value.replace(/\D/g,"")})} style={entrada}/></div>
+          <div>{rot("Entrada para assumir (R$)")}<input value={edit.entrada} inputMode="decimal" onChange={e=>setEdit({...edit,entrada:e.target.value})} style={entrada}/></div></div>}
+        <div style={{marginTop:12}}>{rot("Descrição no site (opcional)")}<textarea value={edit.descricao} maxLength={1500} rows={2} onChange={e=>setEdit({...edit,descricao:e.target.value})} style={{...entrada,resize:"vertical"}}/></div>
+        <div style={{marginTop:12}}>{rot("Observações internas")}<textarea value={edit.observacoes} maxLength={2000} rows={2} onChange={e=>setEdit({...edit,observacoes:e.target.value})} placeholder="Não aparece no site." style={{...entrada,resize:"vertical"}}/></div>
+        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:12,marginTop:12}}>
+          <div>{rot("Código (opcional)")}<input value={edit.codigo} maxLength={30} onChange={e=>setEdit({...edit,codigo:e.target.value})} style={entrada}/></div>
+          <div style={{display:"flex",flexDirection:"column",justifyContent:"flex-end",gap:6}}>
+            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.ink,cursor:"pointer"}}><input type="checkbox" checked={edit.publicar_site} onChange={e=>setEdit({...edit,publicar_site:e.target.checked})}/>Mostrar no site</label>
+            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.ink,cursor:"pointer"}}><input type="checkbox" checked={edit.destaque} onChange={e=>setEdit({...edit,destaque:e.target.checked})}/>Destaque</label></div>
+        </div>
+        {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:12}}>{erro}</div>}
+        <div style={{display:"flex",gap:8,marginTop:18,flexWrap:"wrap"}}>
+          <button onClick={salvar} disabled={salvando} style={{...BOTAO_PRIMARIO,flex:isMobile?1:"none"}}>{salvando?"Salvando…":"Salvar"}</button>
+          {edit.id&&<button onClick={apagar} style={{...BOTAO_SECUNDARIO,color:C.hot}}>Apagar</button>}
+        </div>
+      </div>
+    </div>}
+  </div></div>;
+}
+
 function TelaSite({acoes,isMobile,aoFechar,irPara}){
   const [d,setD]=useState(null); const [f,setF]=useState(null);
   const [erro,setErro]=useState(""); const [ok,setOk]=useState(""); const [salvando,setSalvando]=useState(false);
@@ -21577,7 +21689,8 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
             <div style={{flex:1,minWidth:0}}>
               <div style={{color:C.ink,fontSize:15,fontWeight:700}}>{d.ligado?"O site está no ar":"O site está desligado"}</div>
               <div style={{color:C.faint,fontSize:12,marginTop:3,lineHeight:1.5}}>
-                {d.ligado?"Todo imóvel disponível do catálogo aparece nele, com a logo e a cor da imobiliária.":"Ligue para publicar o catálogo num site próprio, com uma página para cada imóvel."}
+                {contaCorrespondente()?(d.ligado?"Produtos, pedido de simulação e as cartas de crédito disponíveis.":"Ligue para publicar o site com os produtos e as cartas de crédito.")
+                  :d.ligado?"Todo imóvel disponível do catálogo aparece nele, com a logo e a cor da imobiliária.":"Ligue para publicar o catálogo num site próprio, com uma página para cada imóvel."}
               </div>
             </div>
             <button onClick={()=>salvar({ligado:!d.ligado},d.ligado?"Site desligado.":"Site no ar!")} disabled={salvando}
@@ -21591,7 +21704,7 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
           </div>}
         </div>
 
-        {(()=>{
+        {!contaCorrespondente()&&(()=>{
           const noAr=(d.modelos||[]).find(m=>m.id===d.modelo_no_ar);
           const premium=(d.modelos||[]).filter(m=>m.premium).length;
           const temCetrolab=d.cetrolab&&d.cetrolab.ativo;
@@ -21606,7 +21719,7 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
           <CapaDoSite d={d} acoes={acoes} aoAtualizar={setD}/>
         </GavetaSite>
         <GavetaSite titulo="Conteúdo do site" isMobile={isMobile} aberta={aberta==="conteudo"} onAlternar={()=>alternar("conteudo")}
-          resumo={resumoConteudo?`${resumoConteudo} · usado no Institucional e no Prime`:"Sobre nós, redes, equipe e depoimentos"}>
+          resumo={resumoConteudo?contaCorrespondente()?resumoConteudo:`${resumoConteudo} · usado no Institucional e no Prime`:"Sobre nós, redes, equipe e depoimentos"}>
           <ConteudoDoSite acoes={acoes} isMobile={isMobile} cartao={cartao} embutido aoResumo={setResumoConteudo}/>
         </GavetaSite>
 
@@ -22733,7 +22846,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,gerente,parte,pedirNovo}){
    em cada ferramenta. Sem regra, vale o padrão da função. */
 const SECOES_MENU=["Principal","Ferramentas","Gestão","Minha conta","Configurações"];
 const PARTE_DO_MENU={marketing:"marketing.disparos",fluxos:"marketing.fluxos",redes:"marketing.redes",formularios:"marketing.formularios"};
-const FERRAMENTA_DO_MENU={dashboard:"painel",funil:"funil",atendimento:"funil",catraca:"catracas",imoveis:"imoveis",cetrolab:"cetrolab",
+const FERRAMENTA_DO_MENU={dashboard:"painel",funil:"funil",atendimento:"funil",catraca:"catracas",imoveis:"imoveis",cartas:"imoveis",cetrolab:"cetrolab",
   plantao:"plantao",gestao:"relatorios",marketing:"marketing",base:"base",equipe:"equipe",config:"configuracoes"};
 const ESCOPOS_TEXTO={
   "":["Padrão da função","Gestor e atendente veem os leads da operação; corretor vê a carteira própria."],

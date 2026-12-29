@@ -2583,8 +2583,38 @@ db.exec(`CREATE TABLE IF NOT EXISTS cetrolab_conteudo (
    site da Chiabai): CRECI, endereço da unidade, telefones e o texto da política. */
 {
   const cols = new Set(db.prepare("PRAGMA table_info(cetrolab_conteudo)").all().map(c => c.name));
-  for (const c of ["creci", "endereco", "telefones", "privacidade", "atalhos"]) if (!cols.has(c)) db.exec(`ALTER TABLE cetrolab_conteudo ADD COLUMN ${c} TEXT`);
+  for (const c of ["creci", "endereco", "telefones", "privacidade", "atalhos", "cnpj"]) if (!cols.has(c)) db.exec(`ALTER TABLE cetrolab_conteudo ADD COLUMN ${c} TEXT`);
 }
+
+/* CARTAS DE CRÉDITO DO CORRESPONDENTE BANCÁRIO (29/12/2026, pedido do Ali para
+   a ML): o catálogo da CCA, no lugar dos imóveis. Consórcio: a cota com o
+   crédito, a parcela e o prazo; contemplada (já pode usar o crédito) ou não.
+   services/cartas.js. */
+db.exec(`CREATE TABLE IF NOT EXISTS cartas_credito (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  codigo TEXT,
+  tipo TEXT NOT NULL DEFAULT 'imovel',
+  administradora TEXT,
+  grupo TEXT,
+  cota TEXT,
+  credito REAL,
+  parcela REAL,
+  prazo INTEGER,
+  pagas INTEGER,
+  taxa_adm REAL,
+  entrada REAL,
+  contemplada INTEGER NOT NULL DEFAULT 0,
+  situacao TEXT NOT NULL DEFAULT 'disponivel',
+  publicar_site INTEGER NOT NULL DEFAULT 1,
+  destaque INTEGER NOT NULL DEFAULT 0,
+  descricao TEXT,
+  observacoes TEXT,
+  criado_por TEXT,
+  criado_em INTEGER NOT NULL,
+  atualizado_em INTEGER
+)`);
+db.exec("CREATE INDEX IF NOT EXISTS idx_cartas_org ON cartas_credito(org_id, situacao)");
 
 /* SEGURANÇA DE 14/10/2026 (pedido do Ali, depois da análise de vulnerabilidades).
 
