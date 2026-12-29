@@ -106,6 +106,17 @@ const paraVitrine = (p) => ({
    que são HTML puro e não passam pelo build do app. É a MESMA lista do
    servidor (services/paises.js): uma cópia na página divergiria no primeiro
    país acrescentado. Sem dado nenhum de conta. */
+/* O CONVITE É DE UM CORRESPONDENTE? (29/12/2026) A página de cadastro da
+   equipe (/cadastro?c=CÓDIGO) é a mesma para toda conta; com isto ela abre
+   laranja e com as palavras do correspondente. Devolve só o sim/não, nem o
+   nome da conta. */
+r.get("/publico/convite", (req, res) => {
+  const codigo = String(req.query.c || "").trim().toUpperCase().slice(0, 60);
+  const org = codigo ? db.prepare("SELECT correspondente, tipo FROM orgs WHERE adm_code = ?").get(codigo) : null;
+  res.set("Cache-Control", "no-store");
+  res.json({ correspondente: !!(org && org.correspondente), autonomo: !!(org && org.tipo === "autonomo") });
+});
+
 r.get("/publico/paises", (_req, res) => {
   res.set("Cache-Control", "public, max-age=3600");
   res.json({ paises: PAISES.map(({ iso, nome, ddi, min, max }) => ({ iso, nome, ddi, min, max })) });

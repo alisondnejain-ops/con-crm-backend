@@ -62,6 +62,21 @@
   .funcao input{width:17px;height:17px;margin:1px 0 0;flex-shrink:0;accent-color:#0E8F6E}
   .funcao span{font-size:12.5px;color:#5A6472;line-height:1.45}
   .funcao b{display:block;font-size:14px;color:#14181F;margin-bottom:1px}
+  /* Convite de um correspondente bancário: laranja com o azul do Itaú. */
+  body.cca .side{background:linear-gradient(160deg,#F07A10,#C95A00);border-bottom:6px solid #0A2A6B}
+  body.cca .steps b{color:#FFE2C2}
+  body.cca .form h2{color:#0A2A6B}
+  body.cca input:focus{border-color:#EC7000}
+  body.cca button{background:#EC7000}
+  body.cca .funcao:has(input:checked){border-color:#EC7000;background:#FFF0E2}
+  body.cca .funcao input{accent-color:#EC7000}
+  body.cca .msg.ok{color:#0A2A6B;background:#FFF0E2}
+  body.cca .done .ico{background:#FFF0E2}
+  body.cca .done .ico svg{stroke:#EC7000}
+  body.cca .linkbox{border-color:#EC7000;color:#C95A00}
+  body.cca .linkbox a{color:#C95A00!important}
+  body.cca .rodape a{color:#C95A00}
+  body.cca .so-imob{display:none}
   @media(max-width:780px){
     body{padding:0;align-items:stretch}
     .card{grid-template-columns:1fr;border:none;border-radius:0;box-shadow:none;min-height:100vh}
@@ -121,13 +136,13 @@
       <div class="field">
         <label>Sua função na imobiliária</label>
         <div class="funcoes">
-          <label class="funcao">
+          <label class="funcao so-imob">
             <input type="radio" name="funcao" value="corretor" checked/>
             <span><b>Corretor(a)</b>Atende os leads que recebe e cuida do próprio funil.</span>
           </label>
           <label class="funcao">
             <input type="radio" name="funcao" value="atendente"/>
-            <span><b>Atendente</b>Distribui os leads na catraca e acompanha os atendimentos da equipe.</span>
+            <span><b>Atendente</b><span id="descAtendente">Distribui os leads na catraca e acompanha os atendimentos da equipe.</span></span>
           </label>
           <label class="funcao">
             <input type="radio" name="funcao" value="gestor"/>
@@ -154,7 +169,7 @@
         <div class="hint">Você já usa o CETRO em outra conta. Com a mesma senha, você pede acesso a esta também: a gestão daqui aprova e, ao entrar, você escolhe qual conta abrir.</div>
       </div>
       <button id="go">Continuar</button>
-      <div class="rodape">
+      <div class="rodape so-imob">
         <b>É dono ou gestor de uma imobiliária</b> e ainda não tem conta na plataforma?
         <a href="/criar-imobiliaria">Cadastre a sua imobiliária</a> — no fim você recebe o
         código exclusivo dela para mandar para os seus corretores.
@@ -188,6 +203,25 @@
     codeEl.disabled = true;
     document.getElementById("codeHint").textContent = "Já preenchido pelo link que a ADM te enviou.";
   }
+
+  /* Convite de correspondente (29/12/2026): laranja e com as palavras dele. */
+  if (fromLink) fetch(API + "/publico/convite?c=" + encodeURIComponent(fromLink)).then(function(r){ return r.json(); }).then(function(d){
+    if (!d || !d.correspondente) return;
+    document.body.classList.add("cca");
+    var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", "#0A2A6B");
+    var t = function(sel, txt){ var el = document.querySelector(sel); if (el) el.textContent = txt; };
+    t("#orgTag", "CORRESPONDENTE BANCÁRIO");
+    t(".side h1", "Consórcio, consignado e financiamento num lugar só.");
+    t(".side p", "Você atende pelo WhatsApp da empresa, e cada cliente fica no funil do produto certo.");
+    t(".side > div:last-child", "CETRO · plataforma de atendimento");
+    var dica = document.querySelector("#phone") && document.querySelector("#phone").closest(".field").querySelector(".hint");
+    if (dica) dica.textContent = "É o seu contato interno com a equipe. Os clientes continuam falando pelo número da empresa.";
+    var rotulos = document.querySelectorAll(".field > label");
+    rotulos.forEach(function(l){ if (/Sua função/.test(l.textContent)) l.textContent = "Sua função na empresa"; if (/Código da/.test(l.textContent)) l.textContent = "Código da empresa"; });
+    t("#descAtendente", d.autonomo ? "Ajuda no atendimento dos clientes." : "Atende os clientes e cuida dos próprios leads.");
+    var at = document.querySelector('input[name="funcao"][value="atendente"]'); if (at) at.checked = true;
+    var tit = document.title; document.title = tit.replace(/imobili[áa]ria/i, "empresa");
+  }).catch(function(){});
 
   var msg = document.getElementById("msg"), btn = document.getElementById("go");
   function show(kind, text){ msg.className = "msg " + kind; msg.textContent = text; }
