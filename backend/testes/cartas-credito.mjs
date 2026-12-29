@@ -1,6 +1,7 @@
 /* CARTAS DE CRÉDITO E SITE DO CORRESPONDENTE (29/12/2026).
    1. Gestora cadastra, edita e apaga carta; valor inválido é recusado.
-   2. Corretor vê o catálogo sem as observações e não cadastra (403).
+   2. Corretor/atendente vê sem as observações das cartas dos outros, cadastra a
+      dela e edita só a dela (29/12/2026).
    3. Outra conta não enxerga nem edita a carta.
    4. O site da CCA mostra produtos e cartas disponíveis, sem as observações
       internas e sem a reservada; o site de imobiliária continua o de imóveis.
@@ -39,12 +40,20 @@ await caso("1. Gestora cadastra, edita e apaga; valor inválido recusado", async
   r = await chamar(tg, "/cartas/" + id1, "PATCH", { destaque: true });
   assert.equal(r.status, 200); assert.equal(r.d.carta.destaque, 1); assert.equal(r.d.carta.credito, 300000);
 });
-await caso("2. Corretor vê sem observações e não cadastra", async () => {
+await caso("2. Corretor vê sem observações dos outros, cadastra e edita só a dele", async () => {
   const r = await chamar(tc, "/cartas");
-  assert.equal(r.status, 200); assert.equal(r.d.pode_editar, false);
-  assert.ok(!JSON.stringify(r.d).includes("SEGREDO-INTERNO"));
-  assert.equal((await chamar(tc, "/cartas", "POST", { credito: 1000 })).status, 403);
-  assert.equal((await chamar(tc, "/cartas/" + id1, "DELETE")).status, 403);
+  assert.equal(r.status, 200); assert.equal(r.d.pode_cadastrar, true);
+  assert.ok(!JSON.stringify(r.d).includes("SEGREDO-INTERNO"), "observação da carta de outra pessoa não vem");
+  assert.equal(r.d.cartas.find(c => c.id === id1).pode_editar, false);
+  assert.equal((await chamar(tc, "/cartas/" + id1, "DELETE")).status, 403, "não apaga a dos outros");
+  assert.equal((await chamar(tc, "/cartas/" + id1, "PATCH", { credito: 1 })).status, 403, "não edita a dos outros");
+  const nova = await chamar(tc, "/cartas", "POST", { credito: 50000, tipo: "veiculo", observacoes: "minha nota" });
+  assert.equal(nova.status, 201, JSON.stringify(nova.d));
+  const minha = nova.d.carta.id;
+  assert.equal((await chamar(tc, "/cartas/" + minha, "PATCH", { parcela: 900 })).status, 200, "edita a dela");
+  const l2 = await chamar(tc, "/cartas");
+  assert.equal(l2.d.cartas.find(c => c.id === minha).observacoes, "minha nota", "vê a própria observação");
+  assert.equal((await chamar(tc, "/cartas/" + minha, "DELETE")).status, 200, "apaga a dela");
 });
 await caso("3. Outra conta não enxerga nem edita", async () => {
   assert.equal((await chamar(ti, "/cartas")).d.cartas.length, 0);

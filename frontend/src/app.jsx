@@ -21663,7 +21663,7 @@ function CartasDeCredito({acoes,session,isMobile}){
             {t}<span style={{fontSize:11,fontWeight:700,color:filtro===k?C.greenMid:C.faint}}>{n}</span></button>)}
       </div>
       <div style={{flex:1}}/>
-      {d.pode_editar&&<button onClick={()=>abrir(null)} style={{...BOTAO_PRIMARIO,display:"inline-flex",alignItems:"center",gap:6}}><Icon n="plus" size={15}/>Cadastrar carta</button>}
+      {(d.pode_cadastrar||d.pode_editar)&&<button onClick={()=>abrir(null)} style={{...BOTAO_PRIMARIO,display:"inline-flex",alignItems:"center",gap:6}}><Icon n="plus" size={15}/>Cadastrar carta</button>}
     </div>
     <div style={{display:"flex",flexWrap:"wrap",gap:6,alignItems:"center",marginBottom:16}}>
       {[["","Todos os tipos"],...Object.entries(tipos)].map(([k,t])=>{const ativo=tipo===k;
@@ -21674,9 +21674,9 @@ function CartasDeCredito({acoes,session,isMobile}){
     </div>
     {erro&&!edit&&<div style={{color:C.hot,fontSize:12.5,marginBottom:10}}>{erro}</div>}
     {!lista.length?<div style={{background:C.card,border:`1px dashed ${C.line}`,borderRadius:14,padding:28,textAlign:"center",color:C.faint,fontSize:13}}>
-        {d.cartas.length?"Nenhuma carta com esse filtro.":d.pode_editar?"Nenhuma carta cadastrada ainda. Cadastre a primeira para ela aparecer aqui e no site.":"Nenhuma carta cadastrada ainda."}</div>
+        {d.cartas.length?"Nenhuma carta com esse filtro.":(d.pode_cadastrar||d.pode_editar)?"Nenhuma carta cadastrada ainda. Cadastre a primeira para ela aparecer aqui e no site.":"Nenhuma carta cadastrada ainda."}</div>
     :<div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(auto-fill,minmax(270px,1fr))",gap:14}}>
-      {lista.map(c=><div key={c.id} onClick={()=>d.pode_editar&&abrir(c)} style={{background:C.card,border:`1px solid ${c.destaque?C.green:C.line}`,borderRadius:14,padding:16,boxShadow:SOMBRA,cursor:d.pode_editar?"pointer":"default"}}>
+      {lista.map(c=><div key={c.id} onClick={()=>(c.pode_editar??d.pode_editar)&&abrir(c)} style={{background:C.card,border:`1px solid ${c.destaque?C.green:C.line}`,borderRadius:14,padding:16,boxShadow:SOMBRA,cursor:(c.pode_editar??d.pode_editar)?"pointer":"default"}}>
         <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap",marginBottom:10}}>
           <Pill c={C.greenMid} bg={C.greenSoft}>{tipos[c.tipo]||c.tipo}</Pill>
           {!!c.contemplada&&<Pill c="#166534" bg="#E7F6EC">Contemplada</Pill>}
