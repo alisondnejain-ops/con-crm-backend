@@ -18,7 +18,7 @@
      da imobiliária apontar para onde alguém digitou. */
 import db from "../../db.js";
 
-const LIMITES = { sobre: 1500, pessoas: 24, depoimentos: 12, nome: 60, texto: 500, creci: 30, endereco: 300, telefones: 3, privacidade: 8000 };
+const LIMITES = { sobre: 1500, pessoas: 24, depoimentos: 12, nome: 60, texto: 500, creci: 30, cnpj: 30, endereco: 300, telefones: 3, privacidade: 8000 };
 /* Telefone do rodapé: só dígitos, com DDD (10 a 13 dígitos, com ou sem o 55). */
 const telefonesDe = (t) => { try { const v = JSON.parse(t || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const REDES = {
@@ -61,7 +61,7 @@ export function conteudoDoSite(orgId) {
     instagram: c.instagram || "", facebook: c.facebook || "", youtube: c.youtube || "",
     equipe: json(c.equipe, []),
     depoimentos: json(c.depoimentos, []),
-    creci: c.creci || "", endereco: c.endereco || "", telefones: telefonesDe(c.telefones), privacidade: c.privacidade || "",
+    creci: c.creci || "", cnpj: c.cnpj || "", endereco: c.endereco || "", telefones: telefonesDe(c.telefones), privacidade: c.privacidade || "",
     atalhos: urlsDasArtes(c.atalhos), atalhos_nomes: ATALHOS_ARTE,
     pessoas: equipeDaConta(orgId).map(u => ({ id: u.id, nome: u.name, cargo: cargoDe(u.role), tem_foto: !!u.avatar_url })),
   };
@@ -83,9 +83,9 @@ export function salvarConteudo(orgId, b = {}) {
   const novo = {
     sobre: atual.sobre ?? null, instagram: atual.instagram ?? null, facebook: atual.facebook ?? null,
     youtube: atual.youtube ?? null, equipe: atual.equipe ?? null, depoimentos: atual.depoimentos ?? null,
-    creci: atual.creci ?? null, endereco: atual.endereco ?? null, telefones: atual.telefones ?? null, privacidade: atual.privacidade ?? null,
+    creci: atual.creci ?? null, cnpj: atual.cnpj ?? null, endereco: atual.endereco ?? null, telefones: atual.telefones ?? null, privacidade: atual.privacidade ?? null,
   };
-  for (const [campo, nome] of [["creci", "O CRECI"], ["endereco", "O endereço"], ["privacidade", "A política de privacidade"]]) if (campo in b) {
+  for (const [campo, nome] of [["creci", "O CRECI"], ["cnpj", "O CNPJ"], ["endereco", "O endereço"], ["privacidade", "A política de privacidade"]]) if (campo in b) {
     const t = String(b[campo] || "").trim();
     if (t.length > LIMITES[campo]) return { erro: `${nome} passa de ${LIMITES[campo]} letras (tem ${t.length}).` };
     novo[campo] = t || null;
@@ -130,10 +130,10 @@ export function salvarConteudo(orgId, b = {}) {
     }
     novo.depoimentos = JSON.stringify(limpos);
   }
-  db.prepare(`INSERT INTO cetrolab_conteudo (org_id, sobre, instagram, facebook, youtube, equipe, depoimentos, creci, endereco, telefones, privacidade, atualizado_em)
-    VALUES (@org_id, @sobre, @instagram, @facebook, @youtube, @equipe, @depoimentos, @creci, @endereco, @telefones, @privacidade, @agora)
+  db.prepare(`INSERT INTO cetrolab_conteudo (org_id, sobre, instagram, facebook, youtube, equipe, depoimentos, creci, cnpj, endereco, telefones, privacidade, atualizado_em)
+    VALUES (@org_id, @sobre, @instagram, @facebook, @youtube, @equipe, @depoimentos, @creci, @cnpj, @endereco, @telefones, @privacidade, @agora)
     ON CONFLICT(org_id) DO UPDATE SET sobre=@sobre, instagram=@instagram, facebook=@facebook, youtube=@youtube,
-      equipe=@equipe, depoimentos=@depoimentos, creci=@creci, endereco=@endereco, telefones=@telefones, privacidade=@privacidade, atualizado_em=@agora`).run({ org_id: orgId, ...novo, agora: Date.now() });
+      equipe=@equipe, depoimentos=@depoimentos, creci=@creci, cnpj=@cnpj, endereco=@endereco, telefones=@telefones, privacidade=@privacidade, atualizado_em=@agora`).run({ org_id: orgId, ...novo, agora: Date.now() });
   return { conteudo: conteudoDoSite(orgId) };
 }
 
@@ -149,7 +149,7 @@ export function conteudoPublico(orgId) {
     redes: { instagram: c.instagram || null, facebook: c.facebook || null, youtube: c.youtube || null },
     equipe,
     depoimentos: json(c.depoimentos, []),
-    creci: c.creci || null, endereco: c.endereco || null, telefones: telefonesDe(c.telefones), privacidade: c.privacidade || null,
+    creci: c.creci || null, cnpj: c.cnpj || null, endereco: c.endereco || null, telefones: telefonesDe(c.telefones), privacidade: c.privacidade || null,
     atalhos: urlsDasArtes(c.atalhos),
   };
 }

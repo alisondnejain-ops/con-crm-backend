@@ -28,6 +28,7 @@ import * as editorial from "./modelos/editorial.js";
 import * as lancamento from "./modelos/lancamento.js";
 import * as institucional from "./modelos/institucional.js";
 import * as prime from "./modelos/prime.js";
+import * as credito from "./modelos/credito.js";
 
 /* A ORDEM É A DA VITRINE (pedido do Ali, 12/10/2026): o Clássico primeiro — é o
    grátis, o que todo plano já tem, e precisa ser visto antes de tudo —; depois
@@ -72,6 +73,9 @@ export function modeloEfetivo(cfg) {
    modelo sem trocar o do site — é o "experimentar antes de contratar", com
    noindex e a faixa de prévia, então não concorre no Google com o site de verdade. */
 export function desenhar(ctx, pagina, arg, previa) {
+  /* Correspondente bancário (29/12/2026): o site é o de crédito, sempre, com
+     as cartas no lugar dos imóveis. Não depende do plano Cetrolab. */
+  if (ctx.org && ctx.org.correspondente && pagina === "portal") return credito.paginaPortal(ctx, arg);
   const id = previa && ehModelo(previa) ? previa : modeloEfetivo(ctx.cfg);
   const c = previa && ehModelo(previa) && previa !== modeloEfetivo(ctx.cfg) ? { ...ctx, previa } : ctx;
   return RENDER[id][pagina](c, arg);

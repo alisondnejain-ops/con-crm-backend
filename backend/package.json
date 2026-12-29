@@ -176,7 +176,8 @@
     "teste:funis-inteiros": "node testes/funis-inteiros.mjs",
     "teste:avisos-vencimento": "node testes/avisos-vencimento.mjs",
     "teste:destaque-site": "node testes/destaque-site.mjs",
-    "teste:etapa-aprovacao": "node testes/etapa-aprovacao.mjs"
+    "teste:etapa-aprovacao": "node testes/etapa-aprovacao.mjs",
+    "teste:cartas-credito": "node testes/cartas-credito.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1097.0",
