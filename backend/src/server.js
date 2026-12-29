@@ -66,6 +66,7 @@ import { backupSePassouDaHora } from "./services/backup.js";
 import { avisarPlantaoEmTodas } from "./services/plantao.js";
 import { avisarSemRespostaEmTodas } from "./services/alerta.js";
 import { garantirContaDemo, reseedDemoSePassouDaHora } from "./services/demo.js";
+import { garantirContaDemoCca, reseedDemoCcaSePassouDaHora } from "./services/demo-cca.js";
 import { processarDisparos } from "./services/disparo.js";
 import { processarRedes } from "./services/redes.js";
 import { garantirWebhooksEmTodas } from "./services/webhook-uazapi.js";
@@ -551,6 +552,9 @@ app.listen(PORT, () => {
      relógio) — ver services/demo.js. */
   garantirContaDemo();
   reseedDemoSePassouDaHora();
+  // A demo do correspondente bancário (services/demo-cca.js), mesma regra.
+  try { garantirContaDemoCca(); } catch (e) { console.error("[demo] correspondente:", e.message); }
+  reseedDemoCcaSePassouDaHora();
   /* Conta no modo empreendimento: só o número da casa. Confere no start (vale
      para a conta que ligou o modo antes desta regra existir). */
   try {
@@ -575,6 +579,7 @@ app.listen(PORT, () => {
     // `catch` explícito: é async, e promessa rejeitada solta derruba o Node.
     backupSePassouDaHora().catch(e => console.error("[backup] erro no ciclo:", e.message));
     reseedDemoSePassouDaHora();
+    reseedDemoCcaSePassouDaHora();
   }, 60000);
   /* Disparos em massa (services/disparo.js). Batimento curto porque é ele
      que respeita o intervalo entre mensagens; quem decide se algo sai é o

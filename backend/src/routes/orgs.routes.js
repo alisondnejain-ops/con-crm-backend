@@ -38,6 +38,7 @@ import { avisar as avisarPush } from "../services/push.js";
 import { podeTentar, faltamSegundos, zerarTentativas } from "../seguranca.js";
 import { sendMail, mailConfigured, inviteEmail } from "../services/mail.js";
 import { reseedDemo, ORG_ID as DEMO_ORG_ID, CREDENCIAIS as CREDENCIAIS_DEMO } from "../services/demo.js";
+import { reseedDemoCca, ORG_ID_CCA as DEMO_CCA_ORG_ID, CREDENCIAIS_CCA as CREDENCIAIS_DEMO_CCA } from "../services/demo-cca.js";
 
 const r = Router();
 r.use(authRequired, soMaster);
@@ -260,6 +261,12 @@ r.post("/:id/entrar", (req, res) => {
 r.post("/demo/atualizar", (req, res) => {
   const out = reseedDemo();
   res.json({ ok: true, ...out, org_id: DEMO_ORG_ID, credenciais: CREDENCIAIS_DEMO });
+});
+// A demo do correspondente bancário (services/demo-cca.js), sob pedido.
+r.post("/demo-cca/atualizar", (req, res) => {
+  const out = reseedDemoCca();
+  if (!out.ok) return res.status(500).json({ error: out.erro });
+  res.json({ ok: true, ...out, org_id: DEMO_CCA_ORG_ID, credenciais: CREDENCIAIS_DEMO_CCA });
 });
 
 /* ===== SÓCIOS E ADMINISTRADORES DA PLATAFORMA =====
