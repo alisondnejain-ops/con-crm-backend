@@ -6,14 +6,14 @@
    recebimento não existia.
 
    O motivo é de desenho, não de um cliente: a mensagem do cliente só chega ao
-   CRM se a INSTÂNCIA da Uazapi tiver o webhook apontando para
+   CRM se a INSTÂNCIA da Orkesio tiver o webhook apontando para
    `/webhooks/uazapi` — e isso era um passo MANUAL, o quinto do tutorial ("cole
    o webhook"). Na linha do corretor era pior: a tela "Meu WhatsApp" nem
    mencionava o webhook. Cada número novo dependia de alguém lembrar de colar
    uma URL no painel de outro sistema, e esquecer não dava erro nenhum: o CRM
    conectava, enviava, e simplesmente não recebia.
 
-   Agora o próprio CRM confere e configura, pela API da Uazapi (`GET/POST
+   Agora o próprio CRM confere e configura, pela API da Orkesio (`GET/POST
    /webhook`, com o token da instância):
    - ao salvar a conexão de qualquer linha (casa, corretor, disparo);
    - no start e a cada 30 minutos, para TODAS as linhas conectadas — é o que
@@ -81,20 +81,20 @@ async function pedir(host, token, metodo, corpo) {
     });
   } catch (e) {
     const tempo = e.name === "TimeoutError" || e.name === "AbortError";
-    throw new Error(tempo ? `a Uazapi não respondeu em ${TIMEOUT_MS / 1000}s` : `não consegui falar com a Uazapi (${e.message})`);
+    throw new Error(tempo ? `a Orkesio não respondeu em ${TIMEOUT_MS / 1000}s` : `não consegui falar com a Orkesio (${e.message})`);
   }
   const bruto = await res.text().catch(() => "");
   let data = null;
   try { data = bruto ? JSON.parse(bruto) : null; } catch { data = null; }
   if (!res.ok) {
-    if (res.status === 401) throw new Error("a Uazapi recusou o token desta instância (confira o token)");
+    if (res.status === 401) throw new Error("a Orkesio recusou o token desta instância (confira o token)");
     const motivo = data && (data.message || data.error);
-    throw new Error(`a Uazapi respondeu ${res.status}${motivo ? `: ${String(motivo).slice(0, 140)}` : ""}`);
+    throw new Error(`a Orkesio respondeu ${res.status}${motivo ? `: ${String(motivo).slice(0, 140)}` : ""}`);
   }
   return data;
 }
 
-// A Uazapi devolve uma lista; aceita também objeto único e { webhooks: [...] }.
+// A Orkesio devolve uma lista; aceita também objeto único e { webhooks: [...] }.
 function lista(data) {
   if (!data) return [];
   if (Array.isArray(data)) return data.filter(Boolean);
@@ -142,7 +142,7 @@ export async function garantirWebhook(orgId, canalId = null, { corrigir = true }
       gravar(a.canal, "ok", null);
       return { estado: "ok", acao: "ja_estava", url: certo.url };
     }
-    /* JÁ RECEBE POR OUTRO CAMINHO (29/09/2026): a Uazapi tem um webhook
+    /* JÁ RECEBE POR OUTRO CAMINHO (29/09/2026): a Orkesio tem um webhook
        GERAL, da conta de administração, que o token da instância não
        enxerga. Número que recebeu mensagem nos últimos 3 dias sem webhook
        próprio está sendo atendido por ele — ligar mais um faria cada
@@ -175,11 +175,11 @@ export async function garantirWebhook(orgId, canalId = null, { corrigir = true }
       console.log(`[webhook] recebimento LIGADO na ${a.canal && a.canal.tipo !== "imobiliaria" ? "linha de " + (a.canal.nome || a.canal.id) : "linha da imobiliária"} (org ${orgId || a.canal?.org_id})`);
       return { estado: "ok", acao: "configurado", url };
     }
-    const detalhe = "A Uazapi aceitou o pedido, mas o webhook não aparece configurado. Cole o endereço do webhook à mão no painel da Uazapi.";
+    const detalhe = "A Orkesio aceitou o pedido, mas o webhook não aparece configurado. Cole o endereço do webhook à mão no painel da Orkesio.";
     gravar(a.canal, "erro", detalhe);
     return { estado: "erro", detalhe };
   } catch (e) {
-    const detalhe = `Não consegui ligar o recebimento sozinho (${e.message}). Cole o endereço do webhook à mão no painel da Uazapi — ele está no passo a passo da Uazapi, na tela de Conexão.`;
+    const detalhe = `Não consegui ligar o recebimento sozinho (${e.message}). Cole o endereço do webhook à mão no painel da Orkesio — ele está no passo a passo da Orkesio, na tela de Conexão.`;
     gravar(a.canal, "erro", detalhe);
     console.warn(`[webhook] org ${orgId || a.canal?.org_id}: ${detalhe}`);
     return { estado: "erro", detalhe };
@@ -188,7 +188,7 @@ export async function garantirWebhook(orgId, canalId = null, { corrigir = true }
 
 /* Todas as linhas conectadas de uma imobiliária (ou da plataforma inteira).
    Uma de cada vez: são chamadas a um provedor externo, e disparar cem de uma
-   vez no start seria o jeito de a Uazapi começar a recusar. */
+   vez no start seria o jeito de a Orkesio começar a recusar. */
 export async function garantirWebhooksDaOrg(orgId) {
   const casa = canalDaCasa(orgId);
   const linhas = db.prepare(`SELECT id, tipo, nome FROM canais WHERE org_id = ? AND ativo = 1 AND token IS NOT NULL

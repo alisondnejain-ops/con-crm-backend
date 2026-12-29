@@ -223,15 +223,15 @@ r.get("/ia", soMaster, (req, res) => {
 
 /* ===== CONEXÃO =====
 
-   Uazapi (não oficial) e, desde 03/09/2026, a API oficial da Meta — os dois
+   Orkesio (não oficial) e, desde 03/09/2026, a API oficial da Meta — os dois
    ficam na mesma lista de provedores, cada um com o próprio risco escrito na
-   tela: quem assina a conta precisa saber que o número da Uazapi pode ser
+   tela: quem assina a conta precisa saber que o número da Orkesio pode ser
    banido pelo WhatsApp, e que na Meta oficial não dá para editar mensagem
    nem mandar texto livre fora da janela de 24h. */
 /* "MARQUEI A MENSAGEM NO CRM E NÃO APARECEU NO WHATSAPP" (22/09/2026,
    relatado pelo Ali). O código já manda o campo certo (`replyid`, conferido
-   contra a documentação oficial da Uazapi) junto de quatro apelidos — o que
-   falta não é adivinhar mais um nome de campo, é ENXERGAR o que a Uazapi
+   contra a documentação oficial da Orkesio) junto de quatro apelidos — o que
+   falta não é adivinhar mais um nome de campo, é ENXERGAR o que a Orkesio
    respondeu de verdade na última tentativa, porque essa citação falha
    CALADA: a conta pode responder 200 e simplesmente ignorar o campo.
 
@@ -256,17 +256,17 @@ function diagnosticoCitacao() {
   if (c.status === "recusado") {
     return {
       status: "recusado",
-      texto: `Na última tentativa (${quandoTxt}), a Uazapi RECUSOU marcar a mensagem — motivo: "${c.resposta}". A mensagem foi enviada mesmo assim, com o trecho citado escrito em cima do texto, para não se perder.`,
+      texto: `Na última tentativa (${quandoTxt}), a Orkesio RECUSOU marcar a mensagem — motivo: "${c.resposta}". A mensagem foi enviada mesmo assim, com o trecho citado escrito em cima do texto, para não se perder.`,
     };
   }
   // "aceito (200)" não é garantia nenhuma: é exatamente o caso em que a
-  // Uazapi engole o campo sem reclamar e sem aplicar a citação.
+  // Orkesio engole o campo sem reclamar e sem aplicar a citação.
   const avisoSemId = semId
     ? ` Além disso, pelo menos um envio recente voltou SEM nenhum identificador do WhatsApp (${new Date(semId.em).toLocaleString("pt-BR")}) — mensagens assim nunca poderão ser citadas, porque não existe o que citar.`
     : "";
   return {
     status: "aceito_sem_garantia",
-    texto: `Na última tentativa (${quandoTxt}), a Uazapi aceitou o envio (respondeu 200) — mas isso NÃO garante que a citação apareceu no WhatsApp do cliente. Se o corretor confirmar que não apareceu, o problema é que esta conta da Uazapi usa outro nome de campo para citação, diferente dos que o CRM já tenta.${avisoSemId} Me avise o que o corretor viu (apareceu ou não) que eu sigo a partir daqui.`,
+    texto: `Na última tentativa (${quandoTxt}), a Orkesio aceitou o envio (respondeu 200) — mas isso NÃO garante que a citação apareceu no WhatsApp do cliente. Se o corretor confirmar que não apareceu, o problema é que esta conta da Orkesio usa outro nome de campo para citação, diferente dos que o CRM já tenta.${avisoSemId} Me avise o que o corretor viu (apareceu ou não) que eu sigo a partir daqui.`,
   };
 }
 
@@ -297,7 +297,7 @@ r.get("/conexao", roles("adm", "sdr"), async (req, res) => {
     webhook: {
       uazapi: {
         url: `${base}/webhooks/uazapi`,
-        // O que precisa estar ligado do lado da Uazapi para a conversa chegar.
+        // O que precisa estar ligado do lado da Orkesio para a conversa chegar.
         eventos: ["Mensagens (messages)"],
         observacao: "Cole esta URL no campo de Webhook da instância. Sem ela, o CRM envia mas não recebe.",
       },
@@ -317,7 +317,7 @@ r.get("/conexao", roles("adm", "sdr"), async (req, res) => {
 
 /* Conectar a API OFICIAL da Meta, na linha da casa.
 
-   Diferente da Uazapi: aqui não há endereço para conferir formato, e sim
+   Diferente da Orkesio: aqui não há endereço para conferir formato, e sim
    quatro campos que só a própria Meta valida de verdade (o primeiro envio,
    ou o `instanceStatus` logo abaixo, é quem avisa se algum está errado).
    Só o gestor — é quem assina o aplicativo na Meta e responde pela conta. */
@@ -352,11 +352,11 @@ r.post("/conexao/oficial", roles("adm"), async (req, res) => {
 /* Conectar o WhatsApp DESTA imobiliária.
 
    O endereço e o token vêm da instância que a própria imobiliária contratou na
-   Uazapi (o tutorial da tela ensina onde achar). Ficam guardados na linha dela
+   Orkesio (o tutorial da tela ensina onde achar). Ficam guardados na linha dela
    — nunca em variável do servidor, que era o que fazia uma imobiliária enxergar
    o WhatsApp da outra.
 
-   Só o gestor: é ele quem assina a conta da Uazapi e quem responde se o número
+   Só o gestor: é ele quem assina a conta da Orkesio e quem responde se o número
    for bloqueado. */
 r.post("/conexao/credenciais", roles("adm"), async (req, res) => {
   const host = String(req.body?.host || "").trim();
@@ -364,7 +364,7 @@ r.post("/conexao/credenciais", roles("adm"), async (req, res) => {
   if (!host || !token)
     return res.status(400).json({ error: "Informe o endereço (host) e o token da instância." });
   if (!/^https?:\/\//i.test(host))
-    return res.status(400).json({ error: "O endereço precisa começar com https:// (é o que a Uazapi mostra no painel)." });
+    return res.status(400).json({ error: "O endereço precisa começar com https:// (é o que a Orkesio mostra no painel)." });
 
   /* Token repetido é quase sempre o mesmo da imobiliária vizinha, copiado por
      engano. Deixar passar recria o problema que esta mudança veio corrigir:
@@ -380,8 +380,8 @@ r.post("/conexao/credenciais", roles("adm"), async (req, res) => {
     .get(hashToken(token), token, casa ? casa.id : null);
   if (jaUsado)
     return res.status(409).json({ error: jaUsado.tipo === "corretor"
-      ? `Esse token já é o da linha pessoal de ${jaUsado.nome}. O número da imobiliária precisa da própria instância na Uazapi.`
-      : `Esse token já é usado por outra imobiliária (${jaUsado.imobiliaria}). Cada uma precisa da sua própria instância na Uazapi.` });
+      ? `Esse token já é o da linha pessoal de ${jaUsado.nome}. O número da imobiliária precisa da própria instância na Orkesio.`
+      : `Esse token já é usado por outra imobiliária (${jaUsado.imobiliaria}). Cada uma precisa da sua própria instância na Orkesio.` });
 
   /* Grava PELO CANAL, e não direto em `orgs`. É o único lugar que mantém as
      duas cópias em par — `orgs.uazapi_*`, que o resto do sistema lê, e a linha
@@ -397,14 +397,14 @@ r.post("/conexao/credenciais", roles("adm"), async (req, res) => {
   // Token errado só aparece na hora de perguntar o estado — e é melhor dizer
   // agora do que na primeira mensagem que não sair.
   res.json({ ok: true, whatsapp, recebimento,
-    aviso: !whatsapp.ok ? "Salvei, mas a Uazapi não respondeu com esses dados. Confira o endereço e o token da instância."
+    aviso: !whatsapp.ok ? "Salvei, mas a Orkesio não respondeu com esses dados. Confira o endereço e o token da instância."
       : recebimento && recebimento.estado !== "ok" ? `Conectado, mas o recebimento das mensagens não foi ligado: ${recebimento.detalhe}` : null });
 });
 
 /* "CONFERIR RECEBIMENTO": confere (e liga, faltando) o webhook de todas as
    linhas da imobiliária — a da casa e as dos corretores. É o botão que
    responde "por que a mensagem do cliente não chega?" sem ninguém precisar
-   abrir o painel da Uazapi. Supervisão, porque a atendente também cuida da
+   abrir o painel da Orkesio. Supervisão, porque a atendente também cuida da
    caixa de entrada. */
 r.post("/conexao/recebimento", roles("adm", "sdr"), async (req, res) => {
   res.json({ ok: true, linhas: await garantirWebhooksDaOrg(req.user.org_id), automatico: !!enderecoDoWebhook() });

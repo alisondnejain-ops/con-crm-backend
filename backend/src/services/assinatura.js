@@ -360,7 +360,7 @@ export function marcarAtraso(orgId, link) {
 /* Porteiro. Responde 402 (pagamento necessário) quando a conta está bloqueada.
 
    O que NUNCA passa por aqui, e é de propósito:
-   - os webhooks da Meta e da Uazapi, que continuam gravando lead. Lead que
+   - os webhooks da Meta e da Orkesio, que continuam gravando lead. Lead que
      chega com o sistema bloqueado e não é gravado está perdido para sempre, e
      a imobiliária pagaria a conta de um erro nosso
    - a exportação da base: bloquear o acesso de alguém aos próprios dados de

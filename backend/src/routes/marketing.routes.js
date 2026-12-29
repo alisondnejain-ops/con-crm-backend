@@ -132,7 +132,7 @@ r.delete("/fluxos/:id", trata((req, res) => {
 /* ===== MODELOS APROVADOS DA META (08/10/2026) =====
    Os modelos da conta do WhatsApp Business conectada pela API oficial. Sem
    linha na API oficial a lista vem vazia com o motivo — o bloco de mensagem
-   continua aceitando texto livre, que é o que a Uazapi manda. */
+   continua aceitando texto livre, que é o que a Orkesio manda. */
 r.get("/modelos-meta", trata(async (req, res) => {
   exigirPronto(req.user.org_id);
   const linha = linhaDaMeta(req.user.org_id);

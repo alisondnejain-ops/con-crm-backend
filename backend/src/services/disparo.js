@@ -114,7 +114,7 @@ const prazoLimpo = (p) => {
 };
 /* Modelo aprovado da Meta (08/10/2026): nome e idioma vêm da lista da conta;
    `texto` é o corpo do modelo (é o que sai, já preenchido, numa linha da
-   Uazapi — que não tem modelo); `variaveis` preenchem {{1}}, {{2}}… e
+   Orkesio — que não tem modelo); `variaveis` preenchem {{1}}, {{2}}… e
    aceitam {nome}. */
 const modeloLimpo = (m) => {
   if (!m || !String(m.nome || "").trim()) return null;

@@ -63,7 +63,7 @@ const inicio = Date.now();
    que toda rota autenticada já usa, com a MESMA conferência no banco (status
    ativo, carimbo de sessão). */
 /* CORRIGIDO EM 23/09/2026 (reauditoria de segurança) — `citacao`/`edicao`
-   guardam `resposta`, o CORPO BRUTO que a Uazapi devolveu para um envio real
+   guardam `resposta`, o CORPO BRUTO que a Orkesio devolveu para um envio real
    (`services/uazapi.js`). O comentário ao lado daquele campo promete "nada do
    conteúdo da conversa", mas o corpo cru de uma API de WhatsApp não-oficial
    costuma ecoar o número do destinatário — e esta rota é pública, sem login,
@@ -259,7 +259,7 @@ r.get("/integracoes", async (_req, res) => {
   });
 });
 
-// Últimos webhooks recebidos da Uazapi — para conferir a instalação.
+// Últimos webhooks recebidos da Orkesio — para conferir a instalação.
 // Mostra só o resultado do processamento, nunca o conteúdo das conversas.
 /* O nome do lead que chegou é dado pessoal de um cliente — e desta lista, que
    mistura as imobiliárias todas, só o master pode ler (29/09/2026). Sem login
@@ -267,11 +267,11 @@ r.get("/integracoes", async (_req, res) => {
 r.get("/integracoes/webhooks", (_req, res) => res.json({
   /* A lista vive na memória e zera a cada publicação. Dizer isso junto evita a
      leitura errada mais provável: lista vazia logo depois de um deploy não
-     significa que a Uazapi parou de chamar — significa que ainda não chamou
+     significa que a Orkesio parou de chamar — significa que ainda não chamou
      DESDE o deploy. */
   no_ar_desde: new Date(inicio).toISOString(),
   ha_minutos: Math.round((Date.now() - inicio) / 60000),
-  observacao: "Esta lista zera a cada publicação. Vazia logo após um deploy não quer dizer que a Uazapi parou — quer dizer que ela ainda não chamou desde então.",
+  observacao: "Esta lista zera a cada publicação. Vazia logo após um deploy não quer dizer que a Orkesio parou — quer dizer que ela ainda não chamou desde então.",
   recebidos: ultimosEventos.length,
   eventos: ehMaster(_req) ? ultimosEventos : ultimosEventos.map(({ lead, ...resto }) => resto),
 }));

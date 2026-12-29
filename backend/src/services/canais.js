@@ -163,7 +163,7 @@ export function criarCanalDoCorretor(orgId, userId, { quem = null } = {}) {
   const l = limites(orgId);
   // Conta os registros, não os ligados: dez telas abertas e nenhuma pareada
   // ainda são dez pessoas prestes a ligar, e recusar depois de o corretor ter
-  // pedido o token à Uazapi é pior do que recusar antes.
+  // pedido o token à Orkesio é pior do que recusar antes.
   const registrados = db.prepare("SELECT COUNT(*) n FROM canais WHERE org_id = ? AND ativo = 1 AND tipo <> 'disparo'").get(orgId).n;
   if (registrados >= l.limite)
     return { erro: `O plano desta imobiliária permite ${l.limite} número(s) de WhatsApp, e todos já estão em uso. Fale com o CETRO para aumentar o limite.` };
@@ -189,7 +189,7 @@ export function desligarCanal(canalId) {
 
   const rodar = db.transaction(() => {
     /* O índice único de `phone_number_id` não olha `ativo` — igual ao de
-       `token` da Uazapi. Sem limpar aqui, um número desligado ficaria
+       `token` da Orkesio. Sem limpar aqui, um número desligado ficaria
        "ocupado" para sempre, e reconectar o mesmo número (ou religar a linha)
        esbarraria numa constraint que ninguém entenderia olhando a tela. */
     if (c.provider === "meta")
@@ -207,7 +207,7 @@ export function desligarCanal(canalId) {
 
 /* DE QUEM É a mensagem que chegou.
 
-   O webhook é um endereço só para a plataforma inteira, e a Uazapi manda junto
+   O webhook é um endereço só para a plataforma inteira, e a Orkesio manda junto
    o token da instância. Ele identifica o canal, e o canal identifica a
    imobiliária.
 
@@ -263,10 +263,10 @@ export function canalDoWhatsapp({ token, numero }) {
      número. Uma trava que não recusa não é uma trava.
 
      Agora o token é o único caminho, e ele é um segredo de verdade (é a
-     credencial da instância na Uazapi). O reconhecimento pelo número continua
+     credencial da instância na Orkesio). O reconhecimento pelo número continua
      existindo como SAÍDA DE EMERGÊNCIA, atrás de `UAZAPI_ACEITAR_POR_NUMERO=1`,
      porque a falha que este projeto mais teme é "parou de entrar lead" — se
-     algum dia a Uazapi mandar um payload sem token, dá para religar em trinta
+     algum dia a Orkesio mandar um payload sem token, dá para religar em trinta
      segundos no painel da hospedagem, sem publicar nada.
 
      E a recusa NÃO é silenciosa: ela aparece em `/integracoes/webhooks` com o
@@ -288,7 +288,7 @@ export function canalDoWhatsapp({ token, numero }) {
 
 /* ===== CONEXÃO OFICIAL (META) — 03/09/2026 =====
 
-   Na Uazapi cada linha é dona da própria credencial (host+token — é o par que
+   Na Orkesio cada linha é dona da própria credencial (host+token — é o par que
    `salvarConexao` grava). Na API oficial da Meta o TOKEN, o APP SECRET, o
    WABA ID e o VERIFY TOKEN são do "aplicativo" que o gestor criou na Meta —
    são os MESMOS em toda linha da imobiliária, casa e corretores. O que muda
@@ -304,7 +304,7 @@ export function canalDoWhatsapp({ token, numero }) {
    - Na linha de um CORRETOR, ela recebe só o `phoneNumberId` dele e busca o
      resto na linha da casa — o corretor nunca vê nem digita o token que fala
      em nome da imobiliária inteira, do mesmo jeito que ele nunca via o token
-     da Uazapi da casa. */
+     da Orkesio da casa. */
 export function salvarConexaoOficial(canalId, { phoneNumberId, wabaId, token, appSecret, verifyToken, waNumber = null } = {}) {
   const c = canalPorId(canalId);
   if (!c) throw new Error("Canal não encontrado.");
@@ -392,7 +392,7 @@ export function garantirCasa(orgId) {
   if (!o) return null;
   const casa = canalDaCasa(orgId);
   if (casa) {
-    /* O realinhamento com `orgs.uazapi_*` só vale para uma linha Uazapi —
+    /* O realinhamento com `orgs.uazapi_*` só vale para uma linha Orkesio —
        são exatamente as duas colunas que `salvarConexao` mantém em par. Numa
        linha oficial da Meta, `orgs.uazapi_token` fica para sempre vazio (a
        Meta não escreve ali; ver `salvarConexaoOficial`), e sincronizar aqui

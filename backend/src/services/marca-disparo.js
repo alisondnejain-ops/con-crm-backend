@@ -33,7 +33,7 @@ export const ehDeDisparo = (m) =>
   !!m && m.direction === "out" && !m.from_user_id
     && (String(m.from_name || "").startsWith(ROTULO_DISPARO) || String(m.from_name || "").startsWith(ROTULO_AUTOMACAO));
 
-/* ENVIOS EM CURSO. A Uazapi às vezes entrega o eco de uma mensagem enviada
+/* ENVIOS EM CURSO. A Orkesio às vezes entrega o eco de uma mensagem enviada
    (webhook com fromMe) ANTES de a chamada de envio devolver a resposta — e
    então o disparo ainda não gravou o registro que permite reconhecer o eco.
    Pelo número de atendimento, esse eco entrava como "enviada pelo celular":
@@ -61,7 +61,7 @@ export function envioEmCurso(orgId, telefone) {
 
 /* TODO ENVIO DO CRM, NÃO SÓ O DO DISPARO (29/09/2026, relato do Ali: "as
    mensagens ainda aparecem duplicadas"). O CRM grava a mensagem que enviou
-   DEPOIS que a Uazapi responde — e o eco dela (webhook com fromMe) pode
+   DEPOIS que a Orkesio responde — e o eco dela (webhook com fromMe) pode
    chegar antes disso, ou sem um id que case com o que a resposta trouxe.
    Nos dois casos o eco virava uma segunda cópia, "Enviada pelo WhatsApp".
    Piorou quando o CRM passou a ligar sozinho o webhook de cada número, que
@@ -93,11 +93,11 @@ export function fimDeEnvioDoCrm(k, messageid) {
   if (messageid) v.ids.set(String(messageid).split(":").pop(), Date.now());
 }
 /* Este webhook com fromMe é o eco de algo que o próprio CRM mandou?
-   - o id bate com um que a Uazapi devolveu num envio recente: sim;
+   - o id bate com um que a Orkesio devolveu num envio recente: sim;
    - há um envio para este número no ar agora: sim — a não ser que a
-     Uazapi diga com todas as letras que NÃO saiu pela API (`wasSentByApi`
+     Orkesio diga com todas as letras que NÃO saiu pela API (`wasSentByApi`
      falso), que é gente digitando no celular;
-   - houve envio para este número nos últimos 3 minutos e a Uazapi diz
+   - houve envio para este número nos últimos 3 minutos e a Orkesio diz
      que saiu pela API: sim (resposta que não trouxe id).
    Fora disso é gente digitando no celular, e a mensagem entra. */
 export function ecoDoCrm(orgId, telefone, messageid, enviadaPelaApi) {

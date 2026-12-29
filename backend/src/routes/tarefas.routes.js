@@ -27,7 +27,7 @@ import { eventoDaTarefa, apagarEvento, moverEvento } from "../services/google-ag
    Este arquivo já foi montado como `app.use(cobrando, tarefasRoutes)` — sem
    caminho. Sem caminho, o middleware de login passa a valer para TODA rota
    registrada depois dele no server.js, e as que vinham depois eram os webhooks
-   da Meta e da Uazapi. Resultado: todo lead que chegava pelo WhatsApp levava
+   da Meta e da Orkesio. Resultado: todo lead que chegava pelo WhatsApp levava
    401 e era descartado.
 
    O comentário logo acima daquela linha no server.js avisava exatamente isso.

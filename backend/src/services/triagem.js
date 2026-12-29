@@ -164,7 +164,7 @@ export function estado(orgId, user) {
 /* O que o cliente escreveu enquanto esperava a decisão (28/10/2026, pedido do
    Fernando: a primeira mensagem — "Olá, vim do Instagram" — se perdia). Só
    depois do "É lead", só desde a chegada do número na triagem (com 10 min de
-   folga para o relógio da Uazapi), e só texto: foto e áudio desse intervalo
+   folga para o relógio da Orkesio), e só texto: foto e áudio desse intervalo
    entram como o rótulo, sem baixar o arquivo. Nunca lança. */
 const ROTULO_MIDIA = [[/image/i, "Foto"], [/video/i, "Vídeo"], [/audio|ptt/i, "Áudio"], [/document/i, "Documento"], [/sticker/i, "Figurinha"], [/location/i, "Localização"]];
 async function recuperarConversa(orgId, canal, lead, desde) {
@@ -219,7 +219,7 @@ export async function decidir(orgId, user, id, decisao) {
     if (!lead) lead = nascerLeadDoWhatsapp({ canal, phone: n.phone, nome: n.nome });
     db.prepare("DELETE FROM contatos_novos WHERE id = ?").run(n.id);
   })();
-  // Teto de 8s: a resposta do botão não pode ficar esperando uma Uazapi lenta.
+  // Teto de 8s: a resposta do botão não pode ficar esperando uma Orkesio lenta.
   const recuperadas = await Promise.race([recuperarConversa(orgId, canal, lead, n.primeira_em),
     new Promise(r => setTimeout(() => r(0), 8000))]);
   // Caiu na mão de outra pessoa (a catraca do número da casa): ela precisa saber.
