@@ -85,6 +85,19 @@ await caso("4. o botão do hub recria sem duplicar e é só do master", async ()
   assert.equal(r.d.credenciais.gestor, "gestor@correspondentedemo.com.br");
 });
 
+await caso("6. enviar carta na conversa: prévia só com o público, vendida recusada", async () => {
+  db.prepare("UPDATE cartas_credito SET observacoes = 'SEGREDO-INTERNO', cota = 'COTA-999' WHERE id = 'cc_dcca_C-102'").run();
+  const r = await chamar(tGestora, "/leads/l_dcca_7/carta", "POST", { carta_id: "cc_dcca_C-102", previa: true });
+  assert.equal(r.status, 200, JSON.stringify(r.d));
+  assert.match(r.d.texto, /Carta de crédito · Imóvel/);
+  assert.match(r.d.texto, /R\$ 180\.000/);
+  assert.ok(!/SEGREDO|COTA-999/.test(r.d.texto), "nada interno no texto");
+  const v = await chamar(tGestora, "/leads/l_dcca_7/carta", "POST", { carta_id: "cc_dcca_C-104", previa: true });
+  assert.equal(v.status, 409, "carta vendida não sai");
+  const o = await chamar(tGestora, "/leads/l_dcca_7/carta", "POST", { carta_id: "cc_dcca_nao_existe", previa: true });
+  assert.equal(o.status, 404);
+});
+
 await caso("5. a demo de imobiliária continua", async () => {
   const org = db.prepare("SELECT * FROM orgs WHERE id = 'org_demo'").get();
   assert.ok(org && !org.correspondente, "demo de imobiliária existe e não virou correspondente");

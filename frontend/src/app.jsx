@@ -141,8 +141,10 @@ const todaEquipe=()=>contaAutonoma()?"Todos":"Toda a equipe";
 /* O número da casa, dito como quem lê: no autônomo é o WhatsApp DELE (para o
    atendente que ele contratou, o do corretor); no ambiente interno, o do CETRO. */
 let DONO_DA_CONTA=false, NOME_DONO="";
-const numeroCasa=()=>contaInterna()?"Número do CETRO":contaAutonoma()?(DONO_DA_CONTA?"Seu WhatsApp":"WhatsApp do corretor"):"Número da imobiliária";
-const whatsCasa=()=>contaInterna()?"WhatsApp do CETRO":contaAutonoma()?(DONO_DA_CONTA?"seu WhatsApp":"WhatsApp do corretor"):"WhatsApp da imobiliária";
+/* Correspondente e conta de outro ramo não são imobiliária (29/12/2026, pedido do Ali). */
+const NOME_CASA=()=>contaCorrespondente()||contaNegocio()?"empresa":"imobiliária";
+const numeroCasa=()=>contaInterna()?"Número do CETRO":contaAutonoma()?(DONO_DA_CONTA?"Seu WhatsApp":"WhatsApp do corretor"):`Número da ${NOME_CASA()}`;
+const whatsCasa=()=>contaInterna()?"WhatsApp do CETRO":contaAutonoma()?(DONO_DA_CONTA?"seu WhatsApp":"WhatsApp do corretor"):`WhatsApp da ${NOME_CASA()}`;
 /* A tabela de ferramentas de quem está logado (aba Permissões; partes desde
    05/12/2026). Escrita pelo Workspace quando o alcance chega; qualquer tela lê
    se uma parte ficou sem "Consultar" para esconder a aba dela. Sem tabela, ou
@@ -2239,6 +2241,8 @@ function ConCRM(){
     linkNovaSenha:(userId)=>api(`/auth/users/${userId}/redefinir-senha`,{method:"POST"}),
     produtos:(params)=>api("/produtos?"+new URLSearchParams(params||{})),
     cartas:()=>api("/cartas"),
+    previaCarta:(leadId,cartaId)=>api(`/leads/${leadId}/carta`,{method:"POST",body:{carta_id:cartaId,previa:true}}),
+    enviarCarta:(leadId,cartaId)=>api(`/leads/${leadId}/carta`,{method:"POST",body:{carta_id:cartaId}}),
     salvarCarta:(id,corpo)=>api(id?`/cartas/${id}`:"/cartas",{method:id?"PATCH":"POST",body:corpo}),
     apagarCarta:(id)=>api(`/cartas/${id}`,{method:"DELETE"}),
     produtoOpcoes:()=>api("/produtos/opcoes"),
@@ -3445,7 +3449,7 @@ function PlantoesDaImobiliaria({locais,acoes,isMobile,fechar,aoMudar}){
   return <div onClick={fechar} style={{position:"fixed",inset:0,background:"rgba(10,45,36,.45)",zIndex:60,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
     <div onClick={e=>e.stopPropagation()} style={{background:C.card,borderRadius:16,width:"100%",maxWidth:560,maxHeight:"88vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(10,45,36,.25)"}}>
       <div style={{display:"flex",alignItems:"center",gap:10,padding:"16px 18px",borderBottom:`1px solid ${C.line}`}}>
-        <span style={{flex:1,color:C.ink,fontFamily:DISPLAY,fontSize:15,fontWeight:700}}>Plantões da imobiliária</span>
+        <span style={{flex:1,color:C.ink,fontFamily:DISPLAY,fontSize:15,fontWeight:700}}>Plantões da {NOME_CASA()}</span>
         <button onClick={fechar} aria-label="Fechar" style={{border:`1px solid ${C.line}`,background:C.card,borderRadius:10,width:32,height:32,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:C.sub}}><Icon n="x" size={15}/></button>
       </div>
       <div style={{padding:16,display:"flex",flexDirection:"column",gap:8}}>
@@ -3614,7 +3618,7 @@ function TermoMarketing({d,org,acoes,aoMudar,isMobile}){
       ?<React.Fragment>
         <label style={{display:"flex",gap:9,alignItems:"flex-start",fontSize:13,color:C.ink,lineHeight:1.5,marginBottom:10,cursor:"pointer"}}>
           <input type="checkbox" checked={li} onChange={e=>setLi(e.target.checked)} style={{marginTop:3,width:17,height:17,flexShrink:0}}/>
-          <span>Li o termo e aceito em nome de <b>{org&&org.nome||"esta imobiliária"}</b>, com poderes para representá-la.</span>
+          <span>Li o termo e aceito em nome de <b>{org&&org.nome||("esta "+NOME_CASA())}</b>, com poderes para representá-la.</span>
         </label>
         {erro&&<div style={{color:C.hot,fontSize:12.5,marginBottom:8}}>{erro}</div>}
         <button onClick={aceitar} disabled={!li||ocupado} style={botaoMkt(li&&!ocupado)}>{ocupado?"Registrando…":"Aceitar termo"}</button>
@@ -4732,7 +4736,7 @@ function NumeroDoGatilho({valor,aoMudar,acoes,isMobile,rot}){
     <select value={valor||""} onChange={e=>aoMudar(e.target.value)} aria-label="Por qual WhatsApp"
       style={{width:"100%",boxSizing:"border-box",fontSize:isMobile?16:13,border:`1px solid ${C.line}`,background:C.surface,borderRadius:10,padding:"8px 10px",color:C.ink}}>
       <option value="">Qualquer número da conta</option>
-      <option value="casa">WhatsApp da imobiliária</option>
+      <option value="casa">{whatsCasa()}</option>
       {(linhas||[]).filter(l=>l.tipo!=="imobiliaria").map(l=><option key={l.id} value={l.id}>WhatsApp {l.pessoa||l.nome||"da linha"}{l.wa_number?` · ${fmtTel(l.wa_number)}`:""}</option>)}
     </select></div>;
 }
@@ -7867,7 +7871,7 @@ function Bloqueado({assinatura,session,acoes,aoSair,aoRever,org}){
             :`É rápido: escolha um plano logo abaixo e você cai na tela segura do Asaas — a cobrança só acontece depois dos ${DIAS_TESTE} dias de teste.`)
           :gestor
           ?"Assim que o pagamento for confirmado, o sistema volta sozinho — não precisa avisar ninguém."
-          :(contaAutonoma()?"Fale com o corretor dono da conta.":"Fale com a gestão da imobiliária.")+" Assim que a mensalidade for regularizada, tudo volta ao normal."}
+          :(contaAutonoma()?"Fale com o corretor dono da conta.":`Fale com a gestão da ${NOME_CASA()}.`)+" Assim que a mensalidade for regularizada, tudo volta ao normal."}
       </div>
       {aguardandoCartao
         ?<div style={{background:C.surface,borderRadius:11,padding:12,marginBottom:16,fontSize:12.5,color:C.sub,lineHeight:1.7}}>
@@ -9803,7 +9807,7 @@ function usarLinhas(acoes,session,lista){
   const equipe=(d&&d.equipe)||(d&&d.meu?[d.meu]:[]);
   const porId=new Map(equipe.map(c=>[c.id,c]));
   const rotulo=(canalId)=>{
-    if(!canalId) return {texto:contaInterna()?"CETRO":contaAutonoma()?(DONO_DA_CONTA?"Meu número":"Corretor"):"Imobiliária",pessoal:false};
+    if(!canalId) return {texto:contaInterna()?"CETRO":contaAutonoma()?(DONO_DA_CONTA?"Meu número":"Corretor"):NOME_CASA()==="empresa"?"Empresa":"Imobiliária",pessoal:false};
     const c=porId.get(canalId);
     if(!c) return {texto:"Outro número",pessoal:true};
     if(c.tipo==="disparo") return {texto:"Disparo",pessoal:false};
@@ -9823,7 +9827,7 @@ function SeloDaLinha({linha,grande}){
       fontSize:grande?11:10,fontWeight:700,padding:grande?"2px 8px":"1px 6px",borderRadius:999,
       color:linha.pessoal?C.greenDeep:C.sub,background:linha.pessoal?C.greenSoft:C.surface,
       border:`1px solid ${linha.pessoal?C.green+"55":C.line}`}}>
-    <Icon n="whatsapp" size={grande?11:10}/>{grande?(linha.grande?linha.grande:linha.pessoal?"Nº de "+linha.texto:contaInterna()?"Nº do CETRO":contaAutonoma()?numeroCasa():"Nº da imobiliária"):linha.texto}</span>;
+    <Icon n="whatsapp" size={grande?11:10}/>{grande?(linha.grande?linha.grande:linha.pessoal?"Nº de "+linha.texto:contaInterna()?"Nº do CETRO":contaAutonoma()?numeroCasa():`Nº da ${NOME_CASA()}`):linha.texto}</span>;
 }
 
 function ItemLead({l,ativo,onClick,isMobile,mostrarDono,cutucar,linha}){
@@ -10324,6 +10328,7 @@ function FaixaMensagensProntas({lead,acoes,session,versao,onEscolher,onEnviarImo
     {erroArq&&<span style={{color:C.hot,fontSize:11.5,width:"100%"}}>{erroArq}</span>}
   </div>}
   <div style={{display:"flex",gap:6,marginBottom:8,overflowX:"auto",paddingBottom:4}}>
+    {contaCorrespondente()&&<button onClick={onEnviarImovel} style={{fontSize:11,fontWeight:600,padding:"6px 10px",borderRadius:9,border:`1px solid ${C.line}`,cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:4,color:C.greenDeep,background:"#fff",flexShrink:0,fontFamily:FONT}}><Icon n="cartao" size={13} color={C.green}/>Enviar carta</button>}
     {!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&!contaNegocio()&&<button onClick={onEnviarImovel} style={{fontSize:11,fontWeight:600,padding:"6px 10px",borderRadius:9,border:"1px solid #dce5d4",cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:4,color:"#2c4a35",background:"#fff",flexShrink:0,fontFamily:FONT}}>Enviar imóvel</button>}
     {daEtapa.length>0&&rotulo(`${lead.status}:`)}
     {daEtapa.map(m=>chip(m,true))}
@@ -11566,7 +11571,7 @@ function Atendimento({myLeads,sel,abrir,draft,setDraft,send,enviando,setStatus,c
       <TopoDaCaixa isMobile={isMobile} busca={busca} setBusca={setBusca} onNovoLead={()=>setNovoLead(true)}
         vista={vista} setVista={setVista} contagem={contagem} lista={daLinha} campanha={campanha} setCampanha={setCampanha}
         seletor={minhaLinha?{rotulo:"Número",valor:linha,mudar:setLinha,opcoes:[
-          {v:"todas",t:"Todos os números"},{v:"casa",t:contaInterna()?"Do CETRO":contaAutonoma()?numeroCasa():"Da imobiliária"},{v:"minha",t:"Meu WhatsApp"}]}:null}
+          {v:"todas",t:"Todos os números"},{v:"casa",t:contaInterna()?"Do CETRO":contaAutonoma()?numeroCasa():`Da ${NOME_CASA()}`},{v:"minha",t:"Meu WhatsApp"}]}:null}
         filtrosAtivos={filtrosAtivos} gaveta={gaveta} setGaveta={setGaveta} ordem={ordemCaixa} setOrdem={setOrdemCaixa}
         contador={(filtrosAtivos||busca.trim()||vista!=="todos")?`${list.length} ${list.length===1?"conversa":"conversas"}`:""}>
         {filtrosAtivos>0&&<button onClick={limparFiltros}
@@ -11610,7 +11615,7 @@ function Atendimento({myLeads,sel,abrir,draft,setDraft,send,enviando,setStatus,c
                 fica na faixa acima do campo, que diz a mesma coisa. */}
             {!isMobile&&<SeloDaLinha grande linha={sel.canal&&sel.canal.onde==="corretor"
               ?(sel.canal.atual&&sel.canal.atual.minha===false?{pessoal:true,texto:first(sel.canal.atual.nome||"corretor")}:{pessoal:true,texto:"você",grande:"Seu número"})
-              :{pessoal:false,texto:"imobiliária"}}/>}</div></div>
+              :{pessoal:false,texto:NOME_CASA()}}/>}</div></div>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:7,flexShrink:0}}>
           <BotaoLigar tel={sel.tel} compacto={isMobile||fichaAberta} leadId={sel.id} acoes={acoes} nome={sel.nome}/>
@@ -11676,7 +11681,7 @@ function Atendimento({myLeads,sel,abrir,draft,setDraft,send,enviando,setStatus,c
       <div style={{background:"#fff",borderTop:"1px solid #dce6d3",padding:12,flexShrink:0}}>
         <FaixaMensagensProntas lead={sel} acoes={acoes} session={session} versao={versaoMsgs}
           onEscolher={setDraft} onEnviarImovel={()=>setEnviandoImovel(true)}/>
-        {enviandoImovel&&<EnviarImovel lead={sel} acoes={acoes} isMobile={isMobile} aoFechar={()=>setEnviandoImovel(false)}/>}
+        {enviandoImovel&&(contaCorrespondente()?<EnviarCarta lead={sel} acoes={acoes} isMobile={isMobile} aoFechar={()=>setEnviandoImovel(false)}/>:<EnviarImovel lead={sel} acoes={acoes} isMobile={isMobile} aoFechar={()=>setEnviandoImovel(false)}/>)}
         <PreviaColagem arquivos={colados} legenda={draft} enviando={mandandoColados} isMobile={isMobile}
           onRemover={(i)=>setColados(a=>a.filter((_,k)=>k!==i))}
           onEnviar={enviarColados} onCancelar={()=>setColados([])}/>
@@ -13158,7 +13163,7 @@ function Disponibilidade({avail,toggle,name,acoes,isMobile,ehPonto}){
         <div onClick={()=>!enviando&&setPerguntando(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.4)",zIndex:40}}/>
         <div style={{position:"fixed",left:"50%",top:"50%",transform:"translate(-50%,-50%)",zIndex:41,
           width:"min(420px, calc(100vw - 32px))",background:C.card,borderRadius:18,padding:20,boxShadow:"0 20px 60px rgba(0,0,0,.28)"}}>
-          <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:17,fontWeight:700,marginBottom:6}}>Você já está na imobiliária?</div>
+          <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:17,fontWeight:700,marginBottom:6}}>Você já está na {NOME_CASA()}?</div>
 
           <button onClick={()=>baterPonto("imobiliaria")} disabled={enviando}
             style={{width:"100%",display:"flex",alignItems:"center",gap:10,textAlign:"left",
@@ -13166,7 +13171,7 @@ function Disponibilidade({avail,toggle,name,acoes,isMobile,ehPonto}){
             <Icon n="check" size={17} color={C.greenDeep}/>
             <span style={{flex:1}}>
               <span style={{display:"block",color:C.greenDeep,fontSize:13.5,fontWeight:700}}>Sim, iniciei o atendimento</span>
-              <span style={{display:"block",color:C.sub,fontSize:11.5}}>Estou na imobiliária agora</span>
+              <span style={{display:"block",color:C.sub,fontSize:11.5}}>Estou na {NOME_CASA()} agora</span>
             </span>
           </button>
 
@@ -13176,7 +13181,7 @@ function Disponibilidade({avail,toggle,name,acoes,isMobile,ehPonto}){
               borderRadius:12,padding:"13px 14px",cursor:"pointer"}}>
             <Icon n="pin" size={17} color={local==="fora"?"#8a6d1f":C.sub}/>
             <span style={{flex:1}}>
-              <span style={{display:"block",color:local==="fora"?"#8a6d1f":C.ink,fontSize:13.5,fontWeight:700}}>Ainda estou fora da imobiliária</span>
+              <span style={{display:"block",color:local==="fora"?"#8a6d1f":C.ink,fontSize:13.5,fontWeight:700}}>Ainda estou fora da {NOME_CASA()}</span>
               <span style={{display:"block",color:C.sub,fontSize:11.5}}>Preciso explicar o motivo</span>
             </span>
           </button>
@@ -13960,12 +13965,12 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
 
     <div style={rotulo}>De onde vêm os leads</div>
     <div style={{display:"flex",flexDirection:"column",gap:5}}>
-      {marca(canais.whatsapp,()=>setCanais(c=>({...c,whatsapp:!c.whatsapp})),"WhatsApp da imobiliária","Quem escreve no número da imobiliária.","w")}
+      {marca(canais.whatsapp,()=>setCanais(c=>({...c,whatsapp:!c.whatsapp})),whatsCasa(),`Quem escreve no número da ${NOME_CASA()}.`,"w")}
       {linhasConta.map(l=>marca(numeros.has(l.id),()=>setNumeros(s=>{const n=new Set(s);n.has(l.id)?n.delete(l.id):n.add(l.id);return n;}),
         `WhatsApp ${l.pessoa||l.nome||"da linha"}${l.wa_number?` · ${fmtTel(l.wa_number)}`:""}`,
         "Quem escreve pela primeira vez neste número vai para esta catraca, e não para o dono da linha.","n"+l.id))}
       {marca(canais.portal,()=>setCanais(c=>({...c,portal:!c.portal})),"Portais","ZAP, VivaReal, OLX, Chaves na Mão e os outros ligados em Imóveis → Portais.","p")}
-      {marca(canais.site,()=>setCanais(c=>({...c,site:!c.site})),"Site","Quem chega pelo botão de WhatsApp do site da imobiliária.","s")}
+      {marca(canais.site,()=>setCanais(c=>({...c,site:!c.site})),"Site",`Quem chega pelo botão de WhatsApp do site da ${NOME_CASA()}.`,"s")}
     </div>
     {acoes&&<>
       <div style={{...rotulo,marginTop:10}}>Formulários dos anúncios{ligados.size?` (${ligados.size})`:""}</div>
@@ -14141,7 +14146,7 @@ function ChipsDisponibilidade({gente,toggleAvail,vazio}){
   {ponto&&<div style={{marginTop:12,border:`1px solid ${C.line}`,borderRadius:12,padding:12,background:C.surface,display:"flex",flexDirection:"column",gap:8}}>
     <div style={{color:C.ink,fontSize:13,fontWeight:600}}>Onde {first(ponto.name)} está?</div>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-      <button onClick={()=>bater("imobiliaria")} style={{...BOTAO_PRIMARIO,padding:"8px 12px",fontSize:12}}>Na imobiliária</button>
+      <button onClick={()=>bater("imobiliaria")} style={{...BOTAO_PRIMARIO,padding:"8px 12px",fontSize:12}}>Na {NOME_CASA()}</button>
       <input value={motivo} onChange={e=>setMotivo(e.target.value)} placeholder="Fora: motivo" style={{flex:"1 1 160px",minWidth:0,border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",fontSize:12.5}}/>
       <button onClick={()=>bater("fora")} disabled={motivo.trim().length<3} style={{...BOTAO_SECUNDARIO,padding:"8px 12px",fontSize:12,opacity:motivo.trim().length<3?.5:1}}>Fora</button>
       <button onClick={()=>setPonto(null)} style={{...BOTAO_SECUNDARIO,padding:"8px 12px",fontSize:12}}>Cancelar</button>
@@ -15175,7 +15180,7 @@ function ComentariosAutomaticos({acoes,isMobile,pagina,irParaAnuncios}){
     aoSalvar={()=>{setEditando(null);carregar();}} aoCancelar={()=>setEditando(null)}/>;
   return <div>
     <div style={{...CARTAO_MKT,background:C.surface,fontSize:12.5,color:C.sub,lineHeight:1.55}}>
-      Quem comentar a palavra num post recebe uma <b>resposta no comentário</b> e uma <b>mensagem no privado</b> — por exemplo, com o link do WhatsApp da imobiliária.
+      Quem comentar a palavra num post recebe uma <b>resposta no comentário</b> e uma <b>mensagem no privado</b> — por exemplo, com o link do {whatsCasa()}.
       A conversa no direct não entra no CRM: o link leva ao WhatsApp, e é lá que a pessoa vira lead, pela catraca de sempre.
     </div>
     {!pagina.comentarios_ligados&&<div style={{background:C.amberSoft,color:"#6b561a",fontSize:12.5,borderRadius:10,padding:"10px 12px",marginBottom:12,lineHeight:1.55}}>
@@ -15481,11 +15486,11 @@ function LinhaDaConversa({canal,acoes,leadId,aoTrocar,isMobile,sugerir}){
     </span>
     {canal.pode_trocar&&<button disabled={ocupado} onClick={()=>trocar(noMeu?"imobiliaria":"minha")}
       style={btnFaixa}>
-      {ocupado?"…":noMeu?(isMobile?"Voltar à imobiliária":"Voltar para o número da imobiliária"):(isMobile?"Usar meu WhatsApp":"Continuar no meu WhatsApp")}</button>}
+      {ocupado?"…":noMeu?(isMobile?`Voltar à ${NOME_CASA()}`:`Voltar para o número da ${NOME_CASA()}`):(isMobile?"Usar meu WhatsApp":"Continuar no meu WhatsApp")}</button>}
     {!canal.pode_trocar&&canal.pode_voltar_casa&&<button disabled={ocupado} onClick={()=>trocar("imobiliaria")}
-      title="A conversa volta a sair pelo número da imobiliária. Para o WhatsApp pessoal, só quem está com o lead leva."
+      title={`A conversa volta a sair pelo número da ${NOME_CASA()}. Para o WhatsApp pessoal, só quem está com o lead leva.`}
       style={btnFaixa}>
-      {ocupado?"…":"Trazer para o número da imobiliária"}</button>}
+      {ocupado?"…":`Trazer para o número da ${NOME_CASA()}`}</button>}
     {erro&&<span style={{color:C.hot,fontSize:11}}>{erro}</span>}
   </div>;
 }
@@ -17422,7 +17427,7 @@ function ComporADM({lead,session,acoes,isMobile,citando,setCitando,editando,setE
   <div style={{background:"#fff",borderTop:"1px solid #dce6d3",padding:12,flexShrink:0}}>
     <FaixaMensagensProntas lead={lead} acoes={acoes} session={session} versao={versaoMsgs}
       onEscolher={setDraft} onEnviarImovel={()=>setEnviandoImovel(true)}/>
-    {enviandoImovel&&<EnviarImovel lead={lead} acoes={acoes} isMobile={isMobile} aoFechar={()=>setEnviandoImovel(false)}/>}
+    {enviandoImovel&&(contaCorrespondente()?<EnviarCarta lead={lead} acoes={acoes} isMobile={isMobile} aoFechar={()=>setEnviandoImovel(false)}/>:<EnviarImovel lead={lead} acoes={acoes} isMobile={isMobile} aoFechar={()=>setEnviandoImovel(false)}/>)}
     <PreviaColagem arquivos={colados} legenda={draft} enviando={mandandoColados} isMobile={isMobile}
       onRemover={(i)=>setColados(a=>a.filter((_,k)=>k!==i))}
       onEnviar={enviarColados} onCancelar={()=>setColados([])}/>
@@ -17715,7 +17720,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
     setAviso(null);setOcupado(true);
     try{ const r=await acoes.desligarMeuCanal();
       setConfirmando(false);
-      setAviso({ok:true,txt:`Número desligado. ${r.devolvidos||0} conversa(s) voltaram para o WhatsApp da imobiliária.`});
+      setAviso({ok:true,txt:`Número desligado. ${r.devolvidos||0} conversa(s) voltaram para o ${whatsCasa()}.`});
       aoMudar&&aoMudar();
     }catch(e){ setAviso({ok:false,txt:e.message}); }
     finally{ setOcupado(false); }
@@ -17771,7 +17776,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
           </div>
         </React.Fragment>:<React.Fragment>
           <div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,lineHeight:1.55,borderRadius:10,padding:"10px 12px",marginBottom:10}}>
-            Use uma <b>instância só sua</b> na Uazapi, não a da imobiliária. Cole aqui o endereço e o token dela.
+            Use uma <b>instância só sua</b> na Uazapi, não a da {NOME_CASA()}. Cole aqui o endereço e o token dela.
           </div>
           {campo("Endereço (host)","host","https://suainstancia.uazapi.com")}
           {campo("Token da SUA instância","token","cole aqui")}
@@ -17835,7 +17840,7 @@ function MeuWhatsapp({acoes,session,isMobile,canais,aoMudar}){
         :<div style={{background:C.hotSoft,border:`1px solid ${C.hot}44`,borderRadius:11,padding:12}}>
           <div style={{color:C.hot,fontSize:12.5,fontWeight:700,marginBottom:4}}>Desligar o seu número?</div>
           <div style={{color:C.sub,fontSize:12,lineHeight:1.55,marginBottom:9}}>
-            As conversas dele <b>voltam para o WhatsApp da imobiliária</b>. O histórico fica.
+            As conversas dele <b>voltam para o {whatsCasa()}</b>. O histórico fica.
           </div>
           <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
             <button onClick={desligar} disabled={ocupado}
@@ -20494,6 +20499,56 @@ const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor
 /* ===== ENVIAR IMÓVEL PARA O LEAD =====
    O corretor escolhe o produto e o que vai junto. A localização fica DESMARCADA
    por padrão: mandar endereço sem querer não tem desfazer no WhatsApp. */
+/* ENVIAR CARTA DE CRÉDITO (29/12/2026, conta de correspondente): o "Enviar
+   imóvel" do correspondente. Escolhe uma carta disponível, vê o texto que vai
+   sair (montado pelo servidor, só com o que é público) e envia. */
+function EnviarCarta({lead,acoes,isMobile,aoFechar}){
+  const [lista,setLista]=useState(null);
+  const [tipo,setTipo]=useState("");
+  const [sel,setSel]=useState(null);
+  const [texto,setTexto]=useState("");
+  const [enviando,setEnviando]=useState(false);
+  const [erro,setErro]=useState("");
+  useEffect(()=>{acoes.cartas().then(d=>setLista((d.cartas||[]).filter(c=>c.situacao==="disponivel"||c.situacao==="reservada"))).catch(e=>setErro(e.message));},[]);
+  useEffect(()=>{setTexto(""); if(sel) acoes.previaCarta(lead.id,sel.id).then(r=>setTexto(r.texto||"")).catch(e=>setErro(e.message));},[sel&&sel.id]);
+  const visiveis=(lista||[]).filter(c=>!tipo||c.tipo===tipo);
+  async function enviar(){ if(!sel||enviando) return; setEnviando(true); setErro("");
+    try{ await acoes.enviarCarta(lead.id,sel.id); acoes.abrir&&acoes.abrir(lead.id); aoFechar(); }
+    catch(e){ setErro(e.message); setEnviando(false); } }
+  const TIPOS=[["","Todas"],["imovel","Imóvel"],["veiculo","Veículo"],["pesado","Pesados"],["servico","Serviços"]];
+  return <div className="tela-cheia" style={{zIndex:40,background:"rgba(0,0,0,.4)",display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}} onClick={aoFechar}>
+    <div onClick={e=>e.stopPropagation()} style={{background:C.card,width:"100%",maxWidth:520,maxHeight:"100%",borderRadius:isMobile?"18px 18px 0 0":16,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{padding:"14px 16px",borderBottom:`1px solid ${C.line}`,display:"flex",alignItems:"center",gap:10}}>
+        <div style={{flex:1,color:C.ink,fontSize:15,fontWeight:700}}>Enviar carta para {first(lead.nome)}</div>
+        <button onClick={aoFechar} style={{border:"none",background:"transparent",color:C.faint,fontSize:22,cursor:"pointer",lineHeight:1}}>×</button>
+      </div>
+      <div style={{padding:"10px 16px",borderBottom:`1px solid ${C.line}`,display:"flex",gap:6,flexWrap:"wrap"}}>
+        {TIPOS.map(([v,t])=><button key={v} onClick={()=>setTipo(v)} style={{padding:"6px 11px",borderRadius:9,fontSize:12,fontWeight:600,cursor:"pointer",
+          border:`1px solid ${tipo===v?C.green:C.line}`,background:tipo===v?C.greenSoft:C.card,color:tipo===v?C.greenMid:C.sub}}>{t}</button>)}
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"8px 16px",minHeight:120}}>
+        {lista===null&&!erro&&<div style={{color:C.faint,fontSize:13,padding:16,textAlign:"center"}}>Carregando…</div>}
+        {lista&&visiveis.length===0&&<div style={{color:C.faint,fontSize:13,padding:16,textAlign:"center"}}>Nenhuma carta disponível. Cadastre em Cartas de crédito.</div>}
+        {visiveis.map(c=><button key={c.id} onClick={()=>setSel(c)} style={{width:"100%",textAlign:"left",display:"flex",gap:10,alignItems:"center",padding:10,marginBottom:6,borderRadius:11,cursor:"pointer",
+            border:`1px solid ${sel&&sel.id===c.id?C.green:C.line}`,background:sel&&sel.id===c.id?C.greenSoft:C.card}}>
+          <div style={{minWidth:0,flex:1}}>
+            <div style={{color:C.ink,fontSize:13.5,fontWeight:700}}>{c.tipo_nome||({imovel:"Imóvel",veiculo:"Veículo",pesado:"Pesados",servico:"Serviços"}[c.tipo])||c.tipo} · {c.credito?fmtMoeda(c.credito):"—"}{c.contemplada?" · contemplada":""}</div>
+            <div style={{color:C.faint,fontSize:11.5}}>{[c.parcela?`parcela ${fmtMoeda(c.parcela)}`:null,c.prazo?`${c.prazo} meses`:null,c.administradora].filter(Boolean).join(" · ")}</div>
+          </div>
+          <span style={{color:C.faint,fontSize:10.5,flexShrink:0}}>{c.situacao==="reservada"?"reservada · ":""}{c.codigo||""}</span>
+        </button>)}
+      </div>
+      {sel&&<div style={{padding:"12px 16px",borderTop:`1px solid ${C.line}`,display:"flex",flexDirection:"column",gap:8}}>
+        <div style={{background:C.surface,borderRadius:10,padding:"10px 12px",maxHeight:170,overflowY:"auto",fontSize:13,color:C.ink,lineHeight:1.5}}>
+          {texto?<TextoDaMensagem texto={texto}/>:<span style={{color:C.faint,fontSize:12}}>Montando o texto…</span>}
+        </div>
+        <button onClick={enviar} disabled={enviando||!texto} style={{...BOTAO_PRIMARIO,width:"100%",justifyContent:"center",opacity:enviando||!texto?.6:1}}>{enviando?"Enviando…":"Enviar carta"}</button>
+      </div>}
+      {erro&&<div style={{color:C.hot,fontSize:12,padding:"0 16px 12px"}}>{erro}</div>}
+    </div>
+  </div>;
+}
+
 function EnviarImovel({lead,acoes,isMobile,aoFechar}){
   const [lista,setLista]=useState(null);
   const [busca,setBusca]=useState("");
@@ -21498,7 +21553,7 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
       {!contaCorrespondente()&&<ArtesDosAtalhos c={c} acoes={acoes} isMobile={isMobile} aoAtualizar={r=>setC(x=>({...x,atalhos:r.atalhos}))}/>}
       <div>{rotulo("Sobre nós")}
         <textarea value={f.sobre} onChange={e=>setF({...f,sobre:e.target.value})} rows={5} maxLength={1500}
-          placeholder="Quem é a imobiliária, há quanto tempo atua, onde, o que a diferencia." style={{...entrada,resize:"vertical",lineHeight:1.55}}/>
+          placeholder={`Quem é a ${NOME_CASA()}, há quanto tempo atua, onde, o que a diferencia.`} style={{...entrada,resize:"vertical",lineHeight:1.55}}/>
         <div style={{color:C.faint,fontSize:11,textAlign:"right"}}>{f.sobre.length}/1500</div></div>
       <div>{rotulo("Redes sociais")}
         <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(3,minmax(0,1fr))",gap:8}}>
@@ -21519,7 +21574,7 @@ function ConteudoDoSite({acoes,isMobile,cartao,embutido,aoResumo}){
       <div>{rotulo("Política de privacidade")}
         <div style={{color:C.faint,fontSize:11.5,marginBottom:8,lineHeight:1.5}}>Com texto, o site ganha a página "Política de privacidade" no menu e no rodapé. {"{imobiliaria}"} vira o nome da imobiliária. Confira com o jurídico antes de publicar.</div>
         <textarea value={f.privacidade} maxLength={8000} rows={6} onChange={e=>setF({...f,privacidade:e.target.value})}
-          placeholder="Como a imobiliária trata os dados de quem visita o site e entra em contato." style={{...entrada,resize:"vertical",lineHeight:1.55}}/>
+          placeholder={`Como a ${NOME_CASA()} trata os dados de quem visita o site e entra em contato.`} style={{...entrada,resize:"vertical",lineHeight:1.55}}/>
         <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}>
           {!f.privacidade.trim()?<button type="button" onClick={()=>setF({...f,privacidade:TEXTO_BASE_PRIVACIDADE})}
             style={{border:`1px dashed ${C.green}88`,background:C.greenSoft,color:C.greenMid,borderRadius:10,padding:"8px 12px",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>Usar um texto base</button>:<span/>}
@@ -21590,13 +21645,25 @@ function CartasDeCredito({acoes,session,isMobile}){
   const pilula=(on)=>({border:`1px solid ${on?C.green:C.line}`,background:on?C.greenSoft:C.card,color:on?C.greenMid:C.sub,borderRadius:999,padding:"7px 13px",fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:FONT});
   const corSit={disponivel:C.green,reservada:C.amber,vendida:C.sub,inativa:C.faint};
   return <div style={{height:"100%",overflowY:"auto",background:C.surface}}><div style={{maxWidth:1200,margin:"0 auto",padding:isMobile?"14px 14px 90px":"22px 24px 40px"}}>
-    <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",marginBottom:16}}>
-      {[["disponivel",`Disponíveis (${cont("disponivel")})`],["reservada",`Reservadas (${cont("reservada")})`],["vendida",`Vendidas (${cont("vendida")})`],["todas","Todas"]].map(([k,t])=>
-        <button key={k} onClick={()=>setFiltro(k)} style={pilula(filtro===k)}>{t}</button>)}
-      <select value={tipo} onChange={e=>setTipo(e.target.value)} style={{...pilula(!!tipo),appearance:"auto"}}>
-        <option value="">Todos os tipos</option>{Object.entries(tipos).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
+    {/* Filtros em duas linhas (29/12/2026, pedido do Ali): a situação num
+        seletor de abas e o tipo em pastilhas com a contagem — o select nativo
+        abria a lista do navegador, fora do desenho do CETRO. */}
+    <div style={{display:"flex",flexWrap:"wrap",gap:10,alignItems:"center",marginBottom:10}}>
+      <div style={{display:"inline-flex",background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:3,gap:2,flexWrap:"wrap"}}>
+        {[["disponivel","Disponíveis",cont("disponivel")],["reservada","Reservadas",cont("reservada")],["vendida","Vendidas",cont("vendida")],["todas","Todas",d.cartas.length]].map(([k,t,n])=>
+          <button key={k} onClick={()=>setFiltro(k)} style={{border:"none",borderRadius:9,padding:"7px 12px",fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:FONT,
+            background:filtro===k?C.greenSoft:"transparent",color:filtro===k?C.greenMid:C.sub,display:"inline-flex",alignItems:"center",gap:6}}>
+            {t}<span style={{fontSize:11,fontWeight:700,color:filtro===k?C.greenMid:C.faint}}>{n}</span></button>)}
+      </div>
       <div style={{flex:1}}/>
       {d.pode_editar&&<button onClick={()=>abrir(null)} style={{...BOTAO_PRIMARIO,display:"inline-flex",alignItems:"center",gap:6}}><Icon n="plus" size={15}/>Cadastrar carta</button>}
+    </div>
+    <div style={{display:"flex",flexWrap:"wrap",gap:6,alignItems:"center",marginBottom:16}}>
+      {[["","Todos os tipos"],...Object.entries(tipos)].map(([k,t])=>{const ativo=tipo===k;
+        const n=d.cartas.filter(c=>(filtro==="todas"||c.situacao===filtro)&&(!k||c.tipo===k)).length;
+        return <button key={k||"todos"} onClick={()=>setTipo(k)} style={{border:`1px solid ${ativo?C.green:C.line}`,borderRadius:999,padding:"6px 12px",fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:FONT,
+          background:ativo?C.green:C.card,color:ativo?"#fff":C.sub,display:"inline-flex",alignItems:"center",gap:6}}>
+          {t}<span style={{fontSize:10.5,fontWeight:700,opacity:ativo?.9:.7}}>{n}</span></button>;})}
     </div>
     {erro&&!edit&&<div style={{color:C.hot,fontSize:12.5,marginBottom:10}}>{erro}</div>}
     {!lista.length?<div style={{background:C.card,border:`1px dashed ${C.line}`,borderRadius:14,padding:28,textAlign:"center",color:C.faint,fontSize:13}}>
@@ -21619,44 +21686,54 @@ function CartasDeCredito({acoes,session,isMobile}){
         <div style={{color:C.faint,fontSize:11,marginTop:10}}>Código {c.codigo||c.id.slice(0,6).toUpperCase()}{!c.publicar_site?" · fora do site":""}</div>
       </div>)}
     </div>}
-    {edit&&<div onClick={()=>!salvando&&setEdit(null)} style={{position:"fixed",inset:0,background:"rgba(20,15,10,.45)",zIndex:60,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center"}}>
-      <div onClick={e=>e.stopPropagation()} className="tela-cheia" style={{background:C.card,width:isMobile?"100%":640,maxHeight:isMobile?"92vh":"88vh",height:"auto",overflowY:"auto",borderRadius:isMobile?"16px 16px 0 0":16,padding:isMobile?18:24,boxSizing:"border-box"}}>
-        <div style={{display:"flex",alignItems:"center",marginBottom:14}}>
+    {edit&&(()=>{
+      const sec=(t)=><div style={{fontSize:11,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",color:C.faint,margin:"18px 0 8px"}}>{t}</div>;
+      const g2={display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:12};
+      const marca=(chave,texto)=><label style={{display:"flex",alignItems:"center",gap:8,fontSize:13.5,color:C.ink,fontWeight:600,cursor:"pointer"}}>
+        <input type="checkbox" checked={edit[chave]} onChange={e=>setEdit({...edit,[chave]:e.target.checked})} style={{width:17,height:17,accentColor:C.green}}/>{texto}</label>;
+      return <div onClick={()=>!salvando&&setEdit(null)} style={{position:"fixed",inset:0,background:"rgba(20,15,10,.45)",zIndex:60,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20,boxSizing:"border-box"}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.card,width:"100%",maxWidth:isMobile?"100%":620,maxHeight:isMobile?"92dvh":"90vh",display:"flex",flexDirection:"column",borderRadius:isMobile?"16px 16px 0 0":16,overflow:"hidden",boxShadow:"0 20px 60px rgba(0,0,0,.18)"}}>
+        <div style={{display:"flex",alignItems:"center",padding:isMobile?"14px 18px":"18px 24px",borderBottom:`1px solid ${C.line}`,flexShrink:0}}>
           <div style={{fontFamily:DISPLAY,fontWeight:700,fontSize:17,color:C.ink,flex:1}}>{edit.id?"Editar carta":"Nova carta de crédito"}</div>
           <button onClick={()=>setEdit(null)} aria-label="Fechar" style={{border:`1px solid ${C.line}`,background:C.card,borderRadius:9,width:34,height:34,cursor:"pointer"}}><Icon n="x" size={15}/></button>
         </div>
-        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:12}}>
-          <div>{rot("Tipo")}<select value={edit.tipo} onChange={e=>setEdit({...edit,tipo:e.target.value})} style={entrada}>{Object.entries(tipos).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></div>
-          <div>{rot("Situação")}<select value={edit.situacao} onChange={e=>setEdit({...edit,situacao:e.target.value})} style={entrada}>{Object.entries(situacoes).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></div>
-          <div>{rot("Valor do crédito (R$)")}<input value={edit.credito} inputMode="decimal" onChange={e=>setEdit({...edit,credito:e.target.value})} placeholder="200.000" style={entrada}/></div>
-          <div>{rot("Parcela (R$)")}<input value={edit.parcela} inputMode="decimal" onChange={e=>setEdit({...edit,parcela:e.target.value})} placeholder="1.250" style={entrada}/></div>
-          <div>{rot("Prazo (meses)")}<input value={edit.prazo} inputMode="numeric" onChange={e=>setEdit({...edit,prazo:e.target.value.replace(/\D/g,"")})} style={entrada}/></div>
-          <div>{rot("Taxa de administração (%)")}<input value={edit.taxa_adm} inputMode="decimal" onChange={e=>setEdit({...edit,taxa_adm:e.target.value})} placeholder="16" style={entrada}/></div>
-          <div>{rot("Administradora")}<input value={edit.administradora} maxLength={80} onChange={e=>setEdit({...edit,administradora:e.target.value})} placeholder="Caixa Consórcio" style={entrada}/></div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+        <div style={{flex:1,overflowY:"auto",padding:isMobile?"0 18px 18px":"0 24px 22px"}}>
+          {sec("A carta")}
+          <div style={g2}>
+            <div>{rot("Tipo")}<select value={edit.tipo} onChange={e=>setEdit({...edit,tipo:e.target.value})} style={entrada}>{Object.entries(tipos).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></div>
+            <div>{rot("Situação")}<select value={edit.situacao} onChange={e=>setEdit({...edit,situacao:e.target.value})} style={entrada}>{Object.entries(situacoes).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></div>
+            <div>{rot("Administradora")}<input value={edit.administradora} maxLength={80} onChange={e=>setEdit({...edit,administradora:e.target.value})} placeholder="Caixa Consórcio" style={entrada}/></div>
+            <div>{rot("Código (opcional)")}<input value={edit.codigo} maxLength={30} onChange={e=>setEdit({...edit,codigo:e.target.value})} style={entrada}/></div>
             <div>{rot("Grupo")}<input value={edit.grupo} maxLength={30} onChange={e=>setEdit({...edit,grupo:e.target.value})} style={entrada}/></div>
-            <div>{rot("Cota")}<input value={edit.cota} maxLength={30} onChange={e=>setEdit({...edit,cota:e.target.value})} style={entrada}/></div></div>
+            <div>{rot("Cota")}<input value={edit.cota} maxLength={30} onChange={e=>setEdit({...edit,cota:e.target.value})} style={entrada}/></div>
+          </div>
+          {sec("Valores")}
+          <div style={g2}>
+            <div>{rot("Valor do crédito (R$)")}<input value={edit.credito} inputMode="decimal" onChange={e=>setEdit({...edit,credito:e.target.value})} placeholder="200.000" style={entrada}/></div>
+            <div>{rot("Parcela (R$)")}<input value={edit.parcela} inputMode="decimal" onChange={e=>setEdit({...edit,parcela:e.target.value})} placeholder="1.250" style={entrada}/></div>
+            <div>{rot("Prazo (meses)")}<input value={edit.prazo} inputMode="numeric" onChange={e=>setEdit({...edit,prazo:e.target.value.replace(/\D/g,"")})} style={entrada}/></div>
+            <div>{rot("Taxa de administração (%)")}<input value={edit.taxa_adm} inputMode="decimal" onChange={e=>setEdit({...edit,taxa_adm:e.target.value})} placeholder="16" style={entrada}/></div>
+          </div>
+          {sec("Contemplação")}
+          {marca("contemplada","Carta contemplada (o crédito já pode ser usado)")}
+          {edit.contemplada&&<div style={{...g2,marginTop:10}}>
+            <div>{rot("Parcelas pagas")}<input value={edit.pagas} inputMode="numeric" onChange={e=>setEdit({...edit,pagas:e.target.value.replace(/\D/g,"")})} style={entrada}/></div>
+            <div>{rot("Entrada para assumir (R$)")}<input value={edit.entrada} inputMode="decimal" onChange={e=>setEdit({...edit,entrada:e.target.value})} style={entrada}/></div></div>}
+          {sec("No site")}
+          <div style={{display:"flex",gap:18,flexWrap:"wrap",marginBottom:10}}>{marca("publicar_site","Mostrar no site")}{marca("destaque","Destaque")}</div>
+          {rot("Descrição (opcional)")}<textarea value={edit.descricao} maxLength={1500} rows={2} onChange={e=>setEdit({...edit,descricao:e.target.value})} style={{...entrada,resize:"vertical"}}/>
+          {sec("Interno")}
+          {rot("Observações internas")}<textarea value={edit.observacoes} maxLength={2000} rows={2} onChange={e=>setEdit({...edit,observacoes:e.target.value})} placeholder="Não aparece no site nem para o cliente." style={{...entrada,resize:"vertical"}}/>
         </div>
-        <label style={{display:"flex",alignItems:"center",gap:8,margin:"14px 0 0",fontSize:13.5,color:C.ink,fontWeight:600,cursor:"pointer"}}>
-          <input type="checkbox" checked={edit.contemplada} onChange={e=>setEdit({...edit,contemplada:e.target.checked})}/>Carta contemplada (o crédito já pode ser usado)</label>
-        {edit.contemplada&&<div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:12,marginTop:10}}>
-          <div>{rot("Parcelas pagas")}<input value={edit.pagas} inputMode="numeric" onChange={e=>setEdit({...edit,pagas:e.target.value.replace(/\D/g,"")})} style={entrada}/></div>
-          <div>{rot("Entrada para assumir (R$)")}<input value={edit.entrada} inputMode="decimal" onChange={e=>setEdit({...edit,entrada:e.target.value})} style={entrada}/></div></div>}
-        <div style={{marginTop:12}}>{rot("Descrição no site (opcional)")}<textarea value={edit.descricao} maxLength={1500} rows={2} onChange={e=>setEdit({...edit,descricao:e.target.value})} style={{...entrada,resize:"vertical"}}/></div>
-        <div style={{marginTop:12}}>{rot("Observações internas")}<textarea value={edit.observacoes} maxLength={2000} rows={2} onChange={e=>setEdit({...edit,observacoes:e.target.value})} placeholder="Não aparece no site." style={{...entrada,resize:"vertical"}}/></div>
-        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:12,marginTop:12}}>
-          <div>{rot("Código (opcional)")}<input value={edit.codigo} maxLength={30} onChange={e=>setEdit({...edit,codigo:e.target.value})} style={entrada}/></div>
-          <div style={{display:"flex",flexDirection:"column",justifyContent:"flex-end",gap:6}}>
-            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.ink,cursor:"pointer"}}><input type="checkbox" checked={edit.publicar_site} onChange={e=>setEdit({...edit,publicar_site:e.target.checked})}/>Mostrar no site</label>
-            <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.ink,cursor:"pointer"}}><input type="checkbox" checked={edit.destaque} onChange={e=>setEdit({...edit,destaque:e.target.checked})}/>Destaque</label></div>
-        </div>
-        {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:12}}>{erro}</div>}
-        <div style={{display:"flex",gap:8,marginTop:18,flexWrap:"wrap"}}>
-          <button onClick={salvar} disabled={salvando} style={{...BOTAO_PRIMARIO,flex:isMobile?1:"none"}}>{salvando?"Salvando…":"Salvar"}</button>
+        <div style={{display:"flex",gap:8,alignItems:"center",padding:isMobile?"12px 18px":"14px 24px",borderTop:`1px solid ${C.line}`,flexShrink:0,flexWrap:"wrap"}}>
+          {erro&&<div style={{color:C.hot,fontSize:12.5,flexBasis:"100%"}}>{erro}</div>}
           {edit.id&&<button onClick={apagar} style={{...BOTAO_SECUNDARIO,color:C.hot}}>Apagar</button>}
+          <div style={{flex:1}}/>
+          <button onClick={()=>setEdit(null)} style={BOTAO_SECUNDARIO}>Cancelar</button>
+          <button onClick={salvar} disabled={salvando} style={BOTAO_PRIMARIO}>{salvando?"Salvando…":"Salvar"}</button>
         </div>
       </div>
-    </div>}
+    </div>;})()}
   </div></div>;
 }
 
@@ -21745,7 +21822,7 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
               {slugMudou&&<div style={{background:C.amberSoft,color:"#6b561a",fontSize:12,borderRadius:10,padding:"8px 10px",marginTop:7,lineHeight:1.5}}>Trocar o endereço faz os links que já foram enviados e os anúncios que apontam para eles pararem de funcionar.</div>}
             </div>
             <div>
-              {rotulo("WhatsApp da imobiliária")}
+              {rotulo(whatsCasa())}
               <input value={f.whatsapp} onChange={e=>setF({...f,whatsapp:e.target.value})} inputMode="tel" placeholder="(87) 99999-0000" style={entrada}/>
               {ajuda("Todo botão de contato do site leva para este número. A conversa entra no CRM como qualquer lead do WhatsApp.")}
             </div>
@@ -21816,7 +21893,7 @@ function TelaSite({acoes,isMobile,aoFechar,irPara}){
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
             <div>
               {rotulo("Nome da marca no site")}
-              <input value={f.nome_site} onChange={e=>setF({...f,nome_site:e.target.value.slice(0,60)})} placeholder={d.org_nome||"Nome da imobiliária"} style={entrada}/>
+              <input value={f.nome_site} onChange={e=>setF({...f,nome_site:e.target.value.slice(0,60)})} placeholder={d.org_nome||`Nome da ${NOME_CASA()}`} style={entrada}/>
               {ajuda(`Aparece no topo, no rodapé, nos títulos e na mensagem do WhatsApp do site. Vazio, vale o nome da conta${d.org_nome?` (“${d.org_nome}”)`:""}.`)}
             </div>
             <div>
@@ -22862,7 +22939,7 @@ const ESCOPOS_TEXTO={
   "":["Padrão da função","Gestor e atendente veem os leads da operação; corretor vê a carteira própria."],
   proprio:["Carteira própria","Só os leads que estão no nome da pessoa."],
   equipe:["Leads da equipe","Os leads das pessoas das equipes autorizadas, mais os dela."],
-  operacao:["Leads da operação","Todos os leads da imobiliária."],
+  operacao:["Leads da operação","Todos os leads da conta."],
 };
 const QUEM_TEXTO={todos:"Todos do grupo",responsavel:"Só o responsável do nível",diretor:"Só os diretores",gestor:"Só os gestores",corretor:"Só os corretores",atendente:"Só as atendentes"};
 /* QUEM ENTRA NA CATRACA (11/12/2026, pedido do Fernando): diretor, gestor ou
@@ -23463,7 +23540,7 @@ function ConfigAtendimento({acoes,isMobile,irParaAba,irPara,org}){
     ["Funis e etapas","columns","Etapas, prazos e regras de cada funil.",()=>irParaAba("funis")],
     ["Mensagens automáticas","msg","Textos prontos da conversa.",()=>irParaAba("mensagens")],
     ...(contaInterna()?[]:[["Autoatendimento","spark","A IA que atende o cliente.",()=>irParaAba("robo")]]),
-    ["Conexão","link",autonomo?"O seu WhatsApp.":"O WhatsApp da imobiliária e dos corretores.",()=>irParaAba("conexao")],
+    ["Conexão","link",autonomo?"O seu WhatsApp.":contaCorrespondente()||contaNegocio()?"O WhatsApp da empresa e da equipe.":"O WhatsApp da imobiliária e dos corretores.",()=>irParaAba("conexao")],
   ];
   return <div>
     {(erro||ok)&&<div style={{background:erro?C.hotSoft:C.greenSoft,color:erro?C.hot:C.greenDeep,fontSize:12.5,borderRadius:10,padding:"9px 12px",marginBottom:12}}>{erro||ok}</div>}
@@ -24195,7 +24272,7 @@ function IdentidadeConfig({acoes,isMobile}){
       if(tirando&&!logoNova) d=await acoes.removerLogo();
       if(logoNova) d=await acoes.enviarLogo(logoNova.mime,logoNova.base64);
       setSalvo(d); setCor(d.cor); setLogoNova(null); setTirando(false);
-      setFeito("Pronto. O site da imobiliária já usa a nova marca.");
+      setFeito(`Pronto. O site da ${NOME_CASA()} já usa a nova marca.`);
     }catch(e){
       setErro(e.message);
       if(e.dados&&e.dados.sugestao) setSugestao(e.dados.sugestao);
@@ -24210,7 +24287,7 @@ function IdentidadeConfig({acoes,isMobile}){
 
   return <div>
     <div style={cartao}>
-      <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Logo da imobiliária</div>
+      <div style={{color:C.ink,fontSize:13,fontWeight:700,marginBottom:3}}>Logo da {NOME_CASA()}</div>
       <div style={{color:C.faint,fontSize:11.5,lineHeight:1.55,marginBottom:12}}>
         Aparece no topo do site da imobiliária. O CRM continua com a marca CETRO.
         PNG com fundo transparente fica melhor. Até 2 MB.
@@ -27111,10 +27188,10 @@ function ConexaoConfig({acoes,session,isMobile}){
       {avisoCred&&ligando===p.id&&<div style={{background:C.amberSoft,color:"#8a6d1f",fontSize:11.5,lineHeight:1.5,borderRadius:10,padding:"9px 11px",marginTop:11}}>{avisoCred}</div>}
 
       {ligando==="uazapi"&&p.id==="uazapi"&&<div style={{background:C.surface,border:`1px solid ${C.line}`,borderRadius:11,padding:12,marginTop:11}}>
-        <div style={{color:C.greenDeep,fontSize:12.5,fontWeight:700,marginBottom:3}}>Conectar a instância {contaAutonoma()?"do seu WhatsApp":"da sua imobiliária"}</div>
+        <div style={{color:C.greenDeep,fontSize:12.5,fontWeight:700,marginBottom:3}}>Conectar a instância {contaAutonoma()?"do seu WhatsApp":`da sua ${NOME_CASA()}`}</div>
         <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:10}}>
           Os dois campos estão no painel da Uazapi, na <b>sua</b> instância — o tutorial acima mostra onde.
-          Use o <b>token da instância</b>, nunca o de administrador. Cada imobiliária precisa da própria instância:
+          Use o <b>token da instância</b>, nunca o de administrador. Cada conta precisa da própria instância:
           duas contas no mesmo número misturam as conversas.
         </div>
         {campo("Endereço (host)",cred.host,e=>setCred({...cred,host:e.target.value}))}
@@ -27182,7 +27259,7 @@ function RecebimentoDasLinhas({acoes,isMobile,automatico}){
   useEffect(()=>{ conferir(); },[]);
   const visiveis=(linhas||[]).filter(l=>l.estado!=="sem_conexao"&&l.estado!=="meta");
   const faltando=visiveis.filter(l=>l.estado!=="ok");
-  const nomeDa=(l)=>l.tipo==="imobiliaria"?"Número da imobiliária":l.tipo==="disparo"?"Número de disparo":(l.nome||"Corretor");
+  const nomeDa=(l)=>l.tipo==="imobiliaria"?numeroCasa():l.tipo==="disparo"?"Número de disparo":(l.nome||"Corretor");
   return <div style={{background:faltando.length?C.hotSoft:C.card,border:`1px solid ${faltando.length?C.hot+"44":C.line}`,
     borderRadius:14,padding:isMobile?13:16,marginBottom:14}}>
     <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:6}}>
@@ -27292,9 +27369,9 @@ function NumerosDaEquipe({acoes,isMobile}){
 /* O passo a passo escrito para quem nunca ouviu falar de API. */
 function TutorialUazapi({webhook,site,copiar,copiado,isMobile}){
   const passos=[
-    ["Crie a conta na Uazapi",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e cadastre-se. É um serviço pago por instância (cada número conectado é uma instância), contratado {contaAutonoma()?"por você":"pela imobiliária"} direto com eles — o CETRO não revende nem cobra por isso.</React.Fragment>],
-    ["Crie uma instância",<React.Fragment>No painel da Uazapi, crie uma instância para {contaAutonoma()?"o seu número":"o número da imobiliária"}. Use um <b>número dedicado</b>, nunca o WhatsApp pessoal de alguém.</React.Fragment>],
-    ["Conecte o WhatsApp",<React.Fragment>A Uazapi mostra um <b>QR Code</b>. No celular {contaAutonoma()?"do seu número":"do número da imobiliária"}, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> e leia o código, igual ao WhatsApp Web.</React.Fragment>],
+    ["Crie a conta na Uazapi",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e cadastre-se. É um serviço pago por instância (cada número conectado é uma instância), contratado {contaAutonoma()?"por você":`pela ${NOME_CASA()}`} direto com eles — o CETRO não revende nem cobra por isso.</React.Fragment>],
+    ["Crie uma instância",<React.Fragment>No painel da Uazapi, crie uma instância para {contaAutonoma()?"o seu número":`o número da ${NOME_CASA()}`}. Use um <b>número dedicado</b>, nunca o WhatsApp pessoal de alguém.</React.Fragment>],
+    ["Conecte o WhatsApp",<React.Fragment>A Uazapi mostra um <b>QR Code</b>. No celular {contaAutonoma()?"do seu número":`do número da ${NOME_CASA()}`}, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar aparelho</b> e leia o código, igual ao WhatsApp Web.</React.Fragment>],
     ["Copie o endereço e o token",<React.Fragment>No painel, copie o <b>host</b> (algo como suaempresa.uazapi.com) e o <b>token da instância</b> — não o token de administrador. São essas duas informações que o CETRO precisa.</React.Fragment>],
     ["Cole o host e o token aqui no CETRO",<React.Fragment>No botão <b>Conectar</b> desta tela. <b>Nunca mande o token em grupo</b> — ele dá acesso ao {whatsCasa()}.</React.Fragment>],
     ["O recebimento liga sozinho",<React.Fragment>Ao salvar, o CETRO configura o <b>webhook</b> da instância — é por ele que a resposta do cliente chega. Se o quadro "Recebimento das mensagens" avisar que não conseguiu, cole o endereço abaixo no campo <b>Webhook</b> da instância, no painel da Uazapi.</React.Fragment>],
@@ -27328,9 +27405,9 @@ function TutorialUazapi({webhook,site,copiar,copiado,isMobile}){
    empresa) e por isso não cabe reaproveitar o texto, só a moldura visual. */
 function TutorialMeta({webhook,site,copiar,copiado,isMobile}){
   const passos=[
-    ["Crie (ou use) um Gerenciador de Negócios",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e crie um Gerenciador de Negócios {contaAutonoma()?"do seu negócio":"da sua imobiliária"}. A Meta pode pedir a <b>verificação da empresa</b> (CNPJ e documentos) — isso pode levar alguns dias, então vale começar antes de precisar.</React.Fragment>],
+    ["Crie (ou use) um Gerenciador de Negócios",<React.Fragment>Acesse <b>{site.replace("https://","")}</b> e crie um Gerenciador de Negócios {contaAutonoma()?"do seu negócio":`da sua ${NOME_CASA()}`}. A Meta pode pedir a <b>verificação da empresa</b> (CNPJ e documentos) — isso pode levar alguns dias, então vale começar antes de precisar.</React.Fragment>],
     ["Crie um aplicativo e adicione o WhatsApp",<React.Fragment>Dentro do Gerenciador, crie um <b>App</b> do tipo Empresa e adicione o produto <b>WhatsApp</b>. É lá que aparecem o <b>App Secret</b> e, depois de registrar o número, o <b>Phone Number ID</b> e o <b>WABA ID</b>.</React.Fragment>],
-    [contaAutonoma()?"Registre o seu número":"Registre o número da imobiliária",<React.Fragment>No produto WhatsApp, registre o número que vai atender. Ele precisa estar <b>livre</b> — não pode já estar em uso no WhatsApp comum ou no Business App, e a Meta explica na tela como liberar um número que já usa.</React.Fragment>],
+    [contaAutonoma()?"Registre o seu número":`Registre o número da ${NOME_CASA()}`,<React.Fragment>No produto WhatsApp, registre o número que vai atender. Ele precisa estar <b>livre</b> — não pode já estar em uso no WhatsApp comum ou no Business App, e a Meta explica na tela como liberar um número que já usa.</React.Fragment>],
     ["Gere um token de acesso PERMANENTE",<React.Fragment>O token que a tela mostra de início dura só 24h e cai sozinho. Crie um <b>usuário do sistema</b> (System User) no Gerenciador de Negócios e gere para ele um token <b>permanente</b>, com a permissão <b>whatsapp_business_messaging</b>.</React.Fragment>],
     ["Cole o webhook e o Verify Token",<React.Fragment>Na configuração do WhatsApp do aplicativo, procure <b>Webhook</b> e cole os dois campos abaixo. Marque a inscrição no campo <b>messages</b> — sem isso a Meta não avisa o CRM quando o cliente responde.</React.Fragment>],
     ["Cole os quatro dados aqui no CETRO",<React.Fragment>Phone Number ID, WABA ID, o token permanente e o App Secret — os quatro ficam no painel do aplicativo, na configuração do WhatsApp.</React.Fragment>],
@@ -27575,7 +27652,7 @@ function PontoDaEquipe({acoes,isMobile,ehGestor}){
                   {x.local==="fora"
                     ?<span style={{color:"#8a6d1f",background:C.amberSoft,fontSize:10.5,fontWeight:700,padding:"2px 7px",borderRadius:999,whiteSpace:"nowrap"}}>fora</span>
                     :x.local==="imobiliaria"
-                    ?<span style={{color:C.greenDeep,background:C.greenSoft,fontSize:10.5,fontWeight:700,padding:"2px 7px",borderRadius:999,whiteSpace:"nowrap"}}>imobiliária</span>
+                    ?<span style={{color:C.greenDeep,background:C.greenSoft,fontSize:10.5,fontWeight:700,padding:"2px 7px",borderRadius:999,whiteSpace:"nowrap"}}>{NOME_CASA()}</span>
                     :<span style={{color:C.faint,fontSize:10.5}}>—</span>}
                 </td>
               </tr>
@@ -27741,7 +27818,7 @@ function RelatorioParaReuniao({acoes,linha,dados,periodo,funil,org,isMobile,aoFe
           <div style={{color:C.greenDeep,fontFamily:DISPLAY,fontSize:isMobile?18:21,fontWeight:700,lineHeight:1.15}}>
             {linha.nome}</div>
           <div style={{color:C.sub,fontSize:12.5,marginTop:3}}>
-            {linha.papel==="sdr"?"Atendente (SDR)":roleParaTexto(linha.papel,linha.cargo)} · {org&&org.nome?org.nome:"a imobiliária"}</div>
+            {linha.papel==="sdr"?"Atendente (SDR)":roleParaTexto(linha.papel,linha.cargo)} · {org&&org.nome?org.nome:("a "+NOME_CASA())}</div>
           <div style={{color:C.faint,fontSize:11.5,marginTop:2}}>
             Período: <b style={{color:C.sub}}>{fmtData(dados.periodo.de)} a {fmtData(dados.periodo.ate)}</b></div>
         </div>
@@ -28987,7 +29064,7 @@ function ConfigurarMetasModal({acoes,isMobile,aoFechar}){
       <div style={{padding:"14px 16px",borderBottom:`1px solid ${C.line}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{flex:1}}>
           <div style={{color:C.ink,fontSize:15,fontWeight:700}}>Metas de {mesLegivel(mes)}</div>
-          <div style={{color:C.faint,fontSize:11.5}}>{d&&!d.operacao?"Sua gerência e os corretores dela.":contaAutonoma()?"As suas metas do mês.":"A da operação vale para a imobiliária inteira. Cada corretor tem a própria."}</div>
+          <div style={{color:C.faint,fontSize:11.5}}>{d&&!d.operacao?"Sua gerência e os corretores dela.":contaAutonoma()?"As suas metas do mês.":`A da operação vale para a ${NOME_CASA()} inteira. Cada ${contaCorrespondente()||contaNegocio()?"consultor":"corretor"} tem a própria.`}</div>
         </div>
         <button onClick={aoFechar} style={{border:"none",background:"transparent",color:C.faint,fontSize:22,cursor:"pointer",lineHeight:1}}>×</button>
       </div>
