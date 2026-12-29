@@ -243,7 +243,7 @@ function situacaoDaCobranca(orgId, { dono = true } = {}) {
     if (!pagos)
       return conforme({ status: "aguardando_cartao", cobranca: true,
         plano: org.plano, valor: org.valor_mensal, link: org.link_pagamento,
-        motivo: `Cadastre um cartão de crédito para começar o seu teste de ${TRIAL_DIAS} dias grátis.` });
+        motivo: `Cadastre um cartão de crédito para começar o seu teste de ${org.correspondente ? 90 : TRIAL_DIAS} dias grátis.` });
   }
 
   /* O TESTE GRÁTIS, que é um estado só do corretor autônomo.

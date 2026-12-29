@@ -1,3 +1,4 @@
+import { TRIAL_DIAS_CCA } from "../services/kit-cca.js";
 import { propostaPorPedido, confirmarProposta, estornarProposta, recusarProposta, lerProposta, cancelarRecorrentes, propostaPorAsaas, confirmarAsaas, faturaAsaasCaiu } from "../services/propostas.js";
 import { ehInterna } from "../services/interno.js";
 import { Router } from "express";
@@ -228,9 +229,10 @@ async function tentarConfirmarCartao(org) {
   try {
     if (await cartaoRegistrado(org.asaas_subscription_id)) {
       const agora = Date.now();
+      const dias = org.correspondente ? TRIAL_DIAS_CCA : TRIAL_DIAS;
       db.prepare("UPDATE orgs SET cartao_confirmado_em = ?, trial_ate = ? WHERE id = ?")
-        .run(agora, agora + TRIAL_DIAS * 86400000, org.id);
-      console.log(`[asaas] cartão confirmado para "${org.name}" — teste de ${TRIAL_DIAS} dias começou agora`);
+        .run(agora, agora + dias * 86400000, org.id);
+      console.log(`[asaas] cartão confirmado para "${org.name}" — teste de ${dias} dias começou agora`);
     }
   } catch (e) {
     console.warn(`[asaas] não consegui confirmar o cartão de "${org.name}": ${e.message}`);
@@ -861,8 +863,9 @@ r.post("/assinatura/cartao", authRequired, soDono, async (req, res) => {
 
     if (org.exige_cartao && !org.cartao_confirmado_em) {
       const agora = Date.now();
-      db.prepare("UPDATE orgs SET cartao_confirmado_em = ?, trial_ate = ? WHERE id = ?").run(agora, agora + TRIAL_DIAS * 86400000, org.id);
-      console.log(`[pagarme] cartão confirmado para "${org.name}" — teste de ${TRIAL_DIAS} dias começou agora`);
+      const dias = org.correspondente ? TRIAL_DIAS_CCA : TRIAL_DIAS;
+      db.prepare("UPDATE orgs SET cartao_confirmado_em = ?, trial_ate = ? WHERE id = ?").run(agora, agora + dias * 86400000, org.id);
+      console.log(`[pagarme] cartão confirmado para "${org.name}" — teste de ${dias} dias começou agora`);
     }
     res.json({ ok: true, cartao: resumo,
       aviso: todasTrocaram ? null : "O cartão novo foi guardado, mas uma das assinaturas continuou no cartão antigo. Fale com o CETRO.",
