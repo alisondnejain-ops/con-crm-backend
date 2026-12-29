@@ -96,7 +96,7 @@
       <ul class="steps">
         <li><b>1.</b> Cadastre o correspondente aqui ao lado.</li>
         <li><b>2.</b> Crie sua senha. Os funis de consórcio, consignado e financiamento já vêm prontos.</li>
-        <li><b>3.</b> Conecte o WhatsApp e comece a atender. São 3 meses grátis, sem cartão.</li>
+        <li><b>3.</b> Cadastre o cartão na tela segura do Asaas. São 3 meses grátis: a primeira cobrança só acontece no 4º mês.</li>
       </ul>
     </div>
     <div style="color:rgba(255,255,255,.45);font-size:11px">CETRO · plataforma de atendimento</div>
@@ -105,7 +105,7 @@
   <div class="form">
     <div id="formView">
       <h2>Cadastrar meu correspondente</h2>
-      <p class="lead">3 meses grátis. Não pedimos cartão.</p>
+      <p class="lead">3 meses grátis. Nada é cobrado agora.</p>
       <div class="msg" id="msg"></div>
       <div class="field">
         <label>Como você trabalha</label>
@@ -130,6 +130,10 @@
         <label for="phone">Seu WhatsApp</label>
         <div class="tel-linha"><select id="pais" aria-label="País do número"></select><input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(87) 9 9999-9999" maxlength="20"/></div>
       </div>
+      <div class="field">
+        <label for="doc">CPF ou CNPJ</label>
+        <input id="doc" inputmode="numeric" autocomplete="off" placeholder="Só os números" maxlength="18"/>
+      </div>
       <button id="go">Começar meus 3 meses grátis</button>
       <div class="rodape">Já tem conta? <a href="/app">Entrar no CETRO</a></div>
     </div>
@@ -139,7 +143,11 @@
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#EC7000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
       </div>
       <h2 id="doneTitulo">Conta criada</h2>
-      <p class="lead">Crie sua senha para entrar. Os 3 meses grátis começam nesse momento.</p>
+      <p class="lead" id="doneTexto">Crie sua senha para entrar. Os 3 meses grátis começam nesse momento.</p>
+      <div id="cartaoBox" style="display:none;margin-bottom:14px">
+        <a id="cartao" href="#" target="_blank" rel="noopener"><button>1. Cadastrar meu cartão (Asaas)</button></a>
+        <p class="hint" id="cartaoAviso" style="text-align:center;margin:8px 0 0"></p>
+      </div>
       <div class="presente"><b style="color:#C95A00">Já vem pronto:</b> funis de consórcio, consignado, financiamento habitacional e serviços, os campos de cada produto e as mensagens do dia a dia.</div>
       <a id="senha" href="#"><button>Criar minha senha</button></a>
       <p class="hint" id="emailAviso" style="text-align:center;margin-top:12px"></p>
@@ -169,8 +177,10 @@
       nome: document.getElementById("name").value.trim(),
       email: document.getElementById("email").value.trim(),
       telefone: phone.value.trim(),
-      pais: tel.pais()
+      pais: tel.pais(),
+      cpfCnpj: document.getElementById("doc").value.replace(/\D/g, "")
     };
+    if (body.cpfCnpj.length !== 11 && body.cpfCnpj.length !== 14) return erro("Informe o CPF (11 números) ou o CNPJ (14 números).");
     if (!body.marca || !body.nome || !body.email || !body.telefone) return erro("Preencha todos os campos para continuar.");
     if (tel.conferir()) return erro(tel.conferir());
     btn.disabled = true; btn.textContent = "Criando…";
@@ -185,6 +195,16 @@
       document.getElementById("doneView").style.display = "block";
       document.getElementById("doneTitulo").textContent = body.marca + " está criado";
       document.getElementById("senha").href = data.link;
+      if (data.cartao) {
+        var valor = Number(data.cartao.valor).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+        var dia = String(data.cartao.primeira_cobranca || "").split("-").reverse().join("/");
+        document.getElementById("doneTexto").textContent = "Falta cadastrar o cartão e criar a sua senha. Nada é cobrado agora.";
+        document.getElementById("cartaoAviso").textContent = "A primeira cobrança de " + valor + " só acontece no 4º mês" + (dia ? " (" + dia + ")" : "") + ", depois todo mês.";
+        if (data.cartao.fatura) { document.getElementById("cartao").href = data.cartao.fatura; }
+        else { document.getElementById("cartao").style.display = "none"; document.getElementById("cartaoAviso").textContent += " Ao entrar no CETRO, cadastre o cartão pela tela que aparece."; }
+        document.getElementById("cartaoBox").style.display = "block";
+        document.querySelector("#senha button").textContent = "2. Criar minha senha";
+      }
       document.getElementById("emailAviso").textContent = data.email_enviado ? "Também mandamos o link para " + data.email + "." : "";
     } catch (e) {
       erro("Sem conexão com o servidor. Tente de novo em instantes.");

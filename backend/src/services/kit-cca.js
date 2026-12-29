@@ -31,6 +31,11 @@ import { criarPipeline, inserirEtapa } from "./pipelines.js";
 
 // Os 3 meses grátis do Ali: contam do dia em que o dono cria a senha.
 export const TRIAL_DIAS_CCA = 90;
+/* A mensalidade do correspondente que entra pelo link /correspondente
+   (29/12/2026, pedido do Ali): R$ 297 por mês, com o cartão cadastrado no
+   próprio cadastro, pelo Asaas, e a primeira cobrança no fim dos 90 dias.
+   `CCA_VALOR_MENSAL` no servidor troca o valor sem publicar nada. */
+export const VALOR_CCA = () => { const n = Number(process.env.CCA_VALOR_MENSAL); return Number.isFinite(n) && n > 0 ? n : 297; };
 
 const chave = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const chaveDoCampo = (nome) => chave(nome).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);

@@ -49,7 +49,8 @@ import bcrypt from "bcryptjs";
 import * as pagarme from "../services/pagarme.js";
 import { pagarmePadrao } from "../services/cobranca.js";
 import { assinarPlanoNoPagarme } from "./assinatura.routes.js";
-import { aplicarKitCca, TRIAL_DIAS_CCA } from "../services/kit-cca.js";
+import { aplicarKitCca, TRIAL_DIAS_CCA, VALOR_CCA } from "../services/kit-cca.js";
+import { asaasConfigurado, criarCliente as criarClienteAsaas, criarAssinatura as criarAssinaturaAsaas, linkDaPrimeiraFatura } from "../services/asaas.js";
 import { aplicarKitNegocio, ramoDe, TRIAL_DIAS_NEGOCIO } from "../services/kit-negocio.js";
 
 const r = Router();
@@ -229,6 +230,32 @@ r.post("/publico/comecar", async (req, res) => {
   if (!cadastroPodeReaproveitar(jaExiste))
     return res.status(409).json({ error: EMAIL_EM_USO, ja_tem_conta: true, entrar: `${siteUrl(req)}/app` });
 
+  /* O CARTÃO DO CORRESPONDENTE NO PRÓPRIO CADASTRO (29/12/2026, pedido do Ali).
+     Com o Asaas ligado, o cadastro pelo /correspondente já cria o cliente e a
+     assinatura mensal no Asaas, com a primeira cobrança no fim dos 90 dias, e
+     devolve a fatura onde a pessoa cadastra o cartão (o cartão nunca passa
+     pelo CETRO). A conta nasce pedindo o cartão: até o Asaas confirmar, o CRM
+     mostra a tela de cadastrar o cartão, e os 90 dias contam da confirmação.
+     O Asaas vem ANTES de a conta nascer: recusado, nada é criado e o e-mail
+     não fica preso. Sem o Asaas configurado, segue o caminho antigo (sem cartão). */
+  let cobrancaCca = null;
+  if (cca && asaasConfigurado()) {
+    const doc = String(req.body?.cpfCnpj || "").replace(/\D/g, "");
+    if (doc.length !== 11 && doc.length !== 14) return res.status(400).json({ error: "Informe o CPF ou o CNPJ (só os números) para cadastrar o cartão." });
+    const fim = new Date(Date.now() + TRIAL_DIAS_CCA * 86400000 - 3 * 3600000).toISOString().slice(0, 10);
+    try {
+      const cliente = await criarClienteAsaas({ nome, cpfCnpj: doc, email, telefone });
+      const assinatura = await criarAssinaturaAsaas({ clienteId: cliente.id, valor: VALOR_CCA(), vencimento: fim,
+        descricao: `CETRO para correspondente · ${marca} (R$ ${VALOR_CCA().toFixed(2).replace(".", ",")}/mês)` });
+      let fatura = null;
+      try { fatura = await linkDaPrimeiraFatura(assinatura.id); } catch (e) { console.warn("[publico] fatura do Asaas não lida:", e.message); }
+      cobrancaCca = { cliente: cliente.id, assinatura: assinatura.id, fatura, vence: fim };
+    } catch (e) {
+      console.error("[publico] Asaas recusou o cadastro do correspondente:", e.message);
+      return res.status(502).json({ error: "Não deu para preparar o cadastro do cartão no Asaas: " + e.message });
+    }
+  }
+
   const token = randomBytes(24).toString("hex");
   const expira = Date.now() + 7 * 86400000;
   const orgId = "org_" + randomUUID().slice(0, 8);
@@ -242,7 +269,10 @@ r.post("/publico/comecar", async (req, res) => {
        contratado durante os 14 dias de teste. Ver o comentário em `db.js`. */
     db.prepare(`INSERT INTO orgs (id,name,adm_code,wa_number,wa_connected,distribution_ptr,created_at,tipo,plano_escolhido,exige_cartao,correspondente)
       VALUES (?,?,?,'',0,0,?,?,?,?,?)`)
-      .run(orgId, marca, codigoLivre(marca), agora, tipo, plano ? plano.id : null, cca || negocio ? 0 : 1, cca ? 1 : null);
+      .run(orgId, marca, codigoLivre(marca), agora, tipo, plano ? plano.id : null, cobrancaCca ? 1 : cca || negocio ? 0 : 1, cca ? 1 : null);
+    if (cobrancaCca)
+      db.prepare(`UPDATE orgs SET cobranca = 'asaas', asaas_customer_id = ?, asaas_subscription_id = ?, valor_mensal = ?, link_pagamento = ? WHERE id = ?`)
+        .run(cobrancaCca.cliente, cobrancaCca.assinatura, VALOR_CCA(), cobrancaCca.fatura, orgId);
     /* Conta que existe mas nunca foi ativada (pendente, recusada) é
        reaproveitada: quem tentou uma vez e não terminou não pode ficar preso
        para sempre sem conseguir se cadastrar de novo. */
@@ -313,6 +343,7 @@ r.post("/publico/comecar", async (req, res) => {
      depende de um e-mail chegar é um cadastro que falha em silêncio para uma
      parte das pessoas, e essa parte nunca reclama: ela desiste. */
   res.status(201).json({
+    cartao: cobrancaCca ? { fatura: cobrancaCca.fatura, valor: VALOR_CCA(), primeira_cobranca: cobrancaCca.vence } : null,
     ok: true, nome, email, link, email_enviado: enviado, dias: cca ? TRIAL_DIAS_CCA : negocio ? TRIAL_DIAS_NEGOCIO : TRIAL_DIAS, correspondente: cca, negocio: ramo,
     tipo,
     plano: plano ? { id: plano.id, nome: plano.nome, mensal: plano.mensal } : null,

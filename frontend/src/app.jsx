@@ -7827,7 +7827,10 @@ function Bloqueado({assinatura,session,acoes,aoSair,aoRever,org}){
      este comentário já descrevia para o autônomo. Quem tem preço negociado
      fora da tabela não perde nada — o servidor recusa e o seletor nem
      aparece (`GerenciarAssinatura` volta `null` sem planos). */
-  const temPrateleira=!!org&&(org.tipo==="autonomo"||org.tipo==="imobiliaria")&&gestor;
+  /* Correspondente que entrou pelo /correspondente (29/12/2026): a assinatura
+     de R$ 297 já existe no Asaas, e o bloqueio só pede o cartão na fatura dela. */
+  const ccaCartao=contaCorrespondente()&&assinatura.status==="aguardando_cartao"&&!!assinatura.link;
+  const temPrateleira=!!org&&(org.tipo==="autonomo"||org.tipo==="imobiliaria")&&gestor&&!ccaCartao;
   /* O TESTE AINDA NEM COMEÇOU (22/09/2026, cartão obrigatório) — é a MESMA
      tela do vencimento (a pergunta de quem está vendo é a mesma: "o sistema
      não deixa eu trabalhar"), só que aqui não há nada "vencido" para mostrar:
@@ -7856,7 +7859,8 @@ function Bloqueado({assinatura,session,acoes,aoSair,aoRever,org}){
         {aguardandoCartao?"Cadastre um cartão para começar":"Acesso suspenso"}</div>
       <div style={{color:C.sub,fontSize:13.5,lineHeight:1.6,marginBottom:16}}>
         {assinatura.motivo||"Mensalidade em atraso."}{" "}
-        {aguardandoCartao
+        {ccaCartao?"Toque no botão abaixo e cadastre o cartão na tela segura do Asaas. Nada é cobrado agora."
+          :aguardandoCartao
           ?(assinatura.provedor==="pagarme"
             ?`É rápido: escolha um plano logo abaixo e cadastre o cartão aqui mesmo — a cobrança só acontece depois dos ${DIAS_TESTE} dias de teste.`
             :`É rápido: escolha um plano logo abaixo e você cai na tela segura do Asaas — a cobrança só acontece depois dos ${DIAS_TESTE} dias de teste.`)
@@ -7866,7 +7870,8 @@ function Bloqueado({assinatura,session,acoes,aoSair,aoRever,org}){
       </div>
       {aguardandoCartao
         ?<div style={{background:C.surface,borderRadius:11,padding:12,marginBottom:16,fontSize:12.5,color:C.sub,lineHeight:1.7}}>
-          <div>Teste grátis de <b style={{color:C.ink}}>{DIAS_TESTE} dias</b> — os dias só começam a contar quando o cartão for cadastrado.</div>
+          <div>Teste grátis de <b style={{color:C.ink}}>{contaCorrespondente()?90:DIAS_TESTE} dias</b>: os dias só começam a contar quando o cartão for cadastrado.</div>
+          {ccaCartao&&assinatura.valor?<div>Depois, <b style={{color:C.ink}}>{fmtMoeda(assinatura.valor)}/mês</b> no cartão.</div>:null}
           <div style={{color:C.greenMid,marginTop:6,display:"flex",alignItems:"center",gap:5}}>
             <Icon n="check" size={12}/> Sem cobrança nenhuma agora.
           </div>
@@ -7879,6 +7884,10 @@ function Bloqueado({assinatura,session,acoes,aoSair,aoRever,org}){
           </div>
         </div>}
 
+      {ccaCartao&&gestor&&<a href={assinatura.link} target="_blank" rel="noreferrer"
+        style={{display:"flex",alignItems:"center",justifyContent:"center",gap:7,textDecoration:"none",background:C.green,color:"#fff",
+          borderRadius:12,padding:"13px",fontSize:14,fontWeight:600,marginBottom:9}}>
+        <Icon n="cartao" size={15}/> Cadastrar meu cartão</a>}
       {!aguardandoCartao&&assinatura.link&&<a href={assinatura.link} target="_blank" rel="noreferrer"
         style={{display:"flex",alignItems:"center",justifyContent:"center",gap:7,textDecoration:"none",background:C.green,color:"#fff",
           borderRadius:12,padding:"13px",fontSize:14,fontWeight:600,marginBottom:9}}>
