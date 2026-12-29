@@ -13977,7 +13977,7 @@ function EditorDeCatraca({inicial,pessoas,isMobile,onSalvar,onCancelar,onApagar,
         `WhatsApp ${l.pessoa||l.nome||"da linha"}${l.wa_number?` · ${fmtTel(l.wa_number)}`:""}`,
         "Quem escreve pela primeira vez neste número vai para esta catraca, e não para o dono da linha.","n"+l.id))}
       {marca(canais.portal,()=>setCanais(c=>({...c,portal:!c.portal})),"Portais","ZAP, VivaReal, OLX, Chaves na Mão e os outros ligados em Imóveis → Portais.","p")}
-      {marca(canais.site,()=>setCanais(c=>({...c,site:!c.site})),"Site",`Quem chega pelo botão de WhatsApp do site da ${NOME_CASA()}.`,"s")}
+      {marca(canais.site,()=>setCanais(c=>({...c,site:!c.site})),"Site e formulário do site",`Quem preenche o formulário do site ou da landing page (Configurações → Atendimento → Formulário do seu site) e quem chega pelo botão de WhatsApp do site.`,"s")}
     </div>
     {acoes&&<>
       <div style={{...rotulo,marginTop:10}}>Formulários dos anúncios{ligados.size?` (${ligados.size})`:""}</div>

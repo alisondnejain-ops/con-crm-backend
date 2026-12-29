@@ -11,6 +11,7 @@
    7. Site não liberado: 403.
    8. Ninguém disponível: fica na fila (sem atendente), não vai a indisponível.
    9. Desligado: 403.
+   9c. Catraca com o canal Site marcado recebe o lead do formulário.
    10. Limite por IP: 429.
 
    Rodar:  npm run teste:formulario-site */
@@ -180,6 +181,19 @@ await caso("9b. Webhook de construtor de página (GreatPages): token no endereç
   assert.equal(r2.status, 201, "sem o campo de privacidade o lead entra");
   const obs2 = db.prepare("SELECT texto FROM observacoes WHERE lead_id = ?").all(r2.d.lead_id).map(o => o.texto).join("\n");
   assert.ok(obs2.includes("o formulário não informou"), obs2);
+});
+
+await caso("9c. Catraca com o canal Site marcado recebe o lead do formulário", async () => {
+  db.prepare("UPDATE users SET available = 1 WHERE id = 'u_bia'").run();
+  db.prepare("INSERT INTO catracas (id,org_id,nome,entrega,ativa,created_at) VALUES ('k_taj','org_rr','Taj','corretor',1,?)").run(Date.now());
+  db.prepare("INSERT INTO catraca_membros (catraca_id,user_id,org_id,added_at) VALUES ('k_taj','u_bia','org_rr',?)").run(Date.now());
+  db.prepare("INSERT INTO catraca_canais (catraca_id,org_id,canal,ref) VALUES ('k_taj','org_rr','site','')").run();
+  const r = await enviar(corpo({ nome: "Lead Taj", telefone: "+5527991110000" }));
+  assert.equal(r.status, 201, JSON.stringify(r.d));
+  const l = db.prepare("SELECT assigned_to, catraca_id FROM leads WHERE id = ?").get(r.d.lead_id);
+  assert.equal(l.assigned_to, "u_bia", "o membro da catraca recebe");
+  assert.equal(l.catraca_id, "k_taj");
+  db.prepare("UPDATE catracas SET ativa = 0 WHERE id = 'k_taj'").run();
 });
 
 await caso("10. Limite por IP: 429", async () => {
