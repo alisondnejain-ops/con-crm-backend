@@ -44,6 +44,7 @@ const MIME_POR_EXT = {
 const mimeDaUrl = (url) => MIME_POR_EXT[String(url || "").split(".").pop().toLowerCase()] || "application/octet-stream";
 import { inferStage } from "../services/stages.js";
 import { unidadesDo } from "../services/unidades.js";
+import { textoDaCarta } from "../services/cartas.js";
 import { caminhoDoImovel } from "../services/site.js";
 import { ROTULO_CARACTERISTICA, ROTULO_PAGAMENTO, ROTULO_GARANTIA } from "../services/ficha-imovel.js";
 
@@ -121,6 +122,25 @@ export async function enviarTextoDoCrm({ user, lead, text, citada = null }) {
 
   advanceStage(lead.id);
 }
+
+/* ENVIAR UMA CARTA DE CRÉDITO NA CONVERSA (29/12/2026, conta de
+   correspondente). Sai pelo mesmo envio do botão Enviar (`enviarTextoDoCrm`):
+   mesma linha, assinatura, registro e efeito no relatório. `previa: true`
+   devolve o texto sem enviar. Só carta desta conta, e não vendida/inativa. */
+r.post("/:id/carta", async (req, res) => {
+  const lead = db.prepare("SELECT * FROM leads WHERE id = ?").get(req.params.id);
+  if (!lead) return res.status(404).json({ error: "Lead não encontrado" });
+  if (!podeVerLead(req.user, lead)) return res.status(403).json({ error: "Este lead não está com você" });
+  const carta = db.prepare("SELECT * FROM cartas_credito WHERE id = ? AND org_id = ?").get(String(req.body?.carta_id || ""), lead.org_id);
+  if (!carta) return res.status(404).json({ error: "Carta não encontrada." });
+  if (carta.situacao === "vendida" || carta.situacao === "inativa")
+    return res.status(409).json({ error: "Esta carta não está mais disponível." });
+  const texto = textoDaCarta(carta);
+  if (req.body?.previa) return res.json({ texto });
+  try { await enviarTextoDoCrm({ user: req.user, lead, text: texto }); }
+  catch (e) { return res.status(502).json({ error: "Falha ao enviar pelo WhatsApp", detail: e.message }); }
+  res.json({ ok: true });
+});
 
 /* MENSAGENS AGENDADAS (28/10/2026) — regras em services/agendadas.js.
    Agendar e ver é de quem pode abrir a conversa (dono + supervisão). O master

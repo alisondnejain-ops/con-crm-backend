@@ -77,6 +77,27 @@ export function publica(c) {
     pagas: c.pagas, restantes: c.prazo && c.pagas != null ? Math.max(0, c.prazo - c.pagas) : null, taxa_adm: c.taxa_adm,
     entrada: c.entrada, contemplada: !!c.contemplada, destaque: !!c.destaque, descricao: c.descricao || null };
 }
+/* O TEXTO QUE VAI PARA O CLIENTE NO WHATSAPP (29/12/2026, pedido do Ali:
+   mandar a carta pelo Atender como se manda o anúncio de um imóvel). Sai só
+   o que é público (`publica`): nunca a observação interna nem a cota.
+   `*negrito*` é o do WhatsApp. */
+const reais = (v) => "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const ICONE_CARTA = { imovel: "🏠", veiculo: "🚗", pesado: "🚛", servico: "🛠️" };
+export function textoDaCarta(linha) {
+  const c = publica(linha);
+  const l = [`${ICONE_CARTA[c.tipo] || "💳"} *Carta de crédito · ${c.tipo_nome}*${c.contemplada ? " · *Contemplada*" : ""}`, ""];
+  if (c.credito) l.push(`💰 Crédito: *${reais(c.credito)}*`);
+  if (c.parcela) l.push(`📅 Parcela: ${reais(c.parcela)}${c.prazo ? ` em ${c.prazo} meses` : ""}`);
+  else if (c.prazo) l.push(`📅 Prazo: ${c.prazo} meses`);
+  if (c.contemplada && c.pagas != null) l.push(`✅ ${c.pagas} parcela(s) paga(s)${c.restantes != null ? `, faltam ${c.restantes}` : ""}`);
+  if (c.entrada) l.push(`🔑 Entrada para assumir: ${reais(c.entrada)}`);
+  if (c.taxa_adm != null) l.push(`📊 Taxa de administração: ${String(c.taxa_adm).replace(".", ",")}%`);
+  if (c.administradora) l.push(`🏦 ${c.administradora}`);
+  if (c.descricao) l.push("", c.descricao);
+  l.push("", `Código ${c.codigo}`);
+  return l.join("\n");
+}
+
 export function cartasDoSite(orgId) {
   return db.prepare(`SELECT * FROM cartas_credito WHERE org_id = ? AND situacao = 'disponivel' AND publicar_site = 1
     ORDER BY destaque DESC, contemplada DESC, credito ASC`).all(orgId).map(publica);
