@@ -36,16 +36,17 @@ const C = {
 };
 const SOMBRA="0 8px 26px rgba(23,60,40,.06)";
 /* AMBIENTE POR NICHO (29/12/2026, pedido do Ali): a conta de correspondente
-   bancário (CCA) usa laranja e branco, no lugar do verde. Troca os valores do
+   bancário (CCA) usa laranja e branco com o azul-marinho do Itaú (barra
+   lateral, títulos e o cartão de destaque), no lugar do verde. Troca os valores do
    `C` antes de a tela desenhar, então toda tela que já lê `C` muda junto. O
    coral de urgência vira vermelho ali: perto do laranja ele deixaria de ser
    sinal. Um tema por conta; trocar de conta pelo hub volta ao verde. */
 const TEMA_VERDE={...C};
 const TEMA_LARANJA={
-  ink:"#2B2018", sub:"#62574F", faint:"#877D75", line:"#EDE4DC", surface:"#FAF6F2", panel:"#F5EDE5",
-  green:"#EC7000", greenDeep:"#C95A00", greenMid:"#B04E00", greenSoft:"#FFF0E2", accent:"#FF8A1F",
+  ink:"#14213D", sub:"#555E70", faint:"#7E8594", line:"#EDE4DC", surface:"#FAF6F2", panel:"#F5EDE5",
+  green:"#EC7000", greenDeep:"#0A2A6B", greenMid:"#B04E00", greenSoft:"#FFF0E2", accent:"#FF8A1F",
   hot:"#C62828", hotSoft:"#FCE4E4",
-  btnA:"#FF8A1F", btnB:"#EC7000", btnBorda:"#FF9A3C", btnFundo:"#C95A00", destA:"#F07A10", destB:"#C25400", destBorda:"#E06A00",
+  btnA:"#FF8A1F", btnB:"#EC7000", btnBorda:"#FF9A3C", btnFundo:"#C95A00", destA:"#123C8C", destB:"#0A2A6B", destBorda:"#1E4BA0",
   colFundo:"#F6EEE6", avisoBorda:"#F3DCC6", avisoFundo:"#FFF4EA", avisoTexto:"#7A4A1E", avisoForte:"#8A3F00",
 };
 let TEMA_ATUAL="verde";
@@ -80,7 +81,7 @@ const marcaDe=()=>MARCA_PADRAO;
 /* O marcador do item ativo é verde no tema padrão e branco em cima de qualquer
    outra cor: um risco verde numa barra azul-marinho vira sujeira, e o branco
    funciona sobre todas as cores que passam na regra de contraste. */
-const realceDa=(marca)=>marca.cor===MARCA_PADRAO.cor&&TEMA_ATUAL!=="laranja"?C.green:"rgba(255,255,255,.92)";
+const realceDa=(marca)=>marca.cor===MARCA_PADRAO.cor?(TEMA_ATUAL==="laranja"?C.accent:C.green):"rgba(255,255,255,.92)";
 
 /* ===== API (backend hospedado) =====
    Para apontar para outro servidor sem recompilar, defina window.CON_CRM_API no index.html. */
@@ -1454,10 +1455,10 @@ function ConHubLogo({variant="lockup",tone="default",size,style}){
   if(variant==="app"){
     const s=size||40, pequeno=s<=32;
     return <svg {...comum} viewBox="0 0 200 200" width={s} height={s}>
-      <rect width="200" height="200" rx="46" fill="#10906E"/>
+      <rect width="200" height="200" rx="46" fill={TEMA_ATUAL==="laranja"?"#EC7000":"#10906E"}/>
       <g transform="translate(28 28) scale(.72)">
         <path d={pequeno?LOGO_ANEL_P:LOGO_ANEL} fill="#FFFFFF"/>
-        <circle cx="145.25" cy="54.75" r={pequeno?19.5:14.5} fill="#E0563A"/>
+        <circle cx="145.25" cy="54.75" r={pequeno?19.5:14.5} fill={TEMA_ATUAL==="laranja"?"#0A2A6B":"#E0563A"}/>
       </g>
     </svg>;
   }
