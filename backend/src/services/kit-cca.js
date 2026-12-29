@@ -48,6 +48,43 @@ export function ligarCorrespondente(orgId, ligado) {
   db.prepare("UPDATE orgs SET correspondente = ? WHERE id = ?").run(ligado ? 1 : null, orgId);
 }
 
+/* A ATENDENTE DO CORRESPONDENTE TEM O ACESSO SIMPLES (29/12/2026, pedido do
+   Ali). Numa imobiliária a atendente (SDR) é supervisora: vê a equipe, os
+   relatórios de todos e cadastra gente. No correspondente quem atende é quem
+   vende, e o acesso dela tem que ser o do corretor — só os leads e os números
+   dela. Por isso, na conta de correspondente com equipe, quem se cadastra ou é
+   posto como "atendente" vira o papel `corretor` (a tela chama de Atendente),
+   e o lead novo é entregue pela roleta da etapa "Novo lead" do funil de
+   entrada, entre as atendentes disponíveis. O autônomo fica de fora (lá a
+   atendente é a assistente do dono, regra do plano) e nenhuma imobiliária muda. */
+export function atendenteSimples(org) {
+  return !!(org && org.correspondente && (org.tipo || "imobiliaria") !== "autonomo");
+}
+export function papelNaConta(org, role) {
+  return role === "sdr" && atendenteSimples(org) ? "corretor" : role;
+}
+function ligarRoletaDaEntrada(orgId) {
+  const e = db.prepare(`SELECT s.id, s.automation_config FROM pipeline_stages s JOIN pipelines p ON p.id = s.pipeline_id
+    WHERE s.org_id = ? AND p.name = 'Atendimento inicial' AND s.name = 'Novo lead' AND s.is_active = 1`).get(orgId);
+  if (!e) return false;
+  let cfg = {}; try { cfg = JSON.parse(e.automation_config || "{}") || {}; } catch (x) { cfg = {}; }
+  if (cfg.distribuir || cfg.limpar_responsavel) return false;   // a conta já escolheu
+  db.prepare("UPDATE pipeline_stages SET automation_config = ?, updated_at = ? WHERE id = ?")
+    .run(JSON.stringify({ ...cfg, distribuir: "rodizio", so_sem_corretor: true }), Date.now(), e.id);
+  return true;
+}
+/* Roda no start (idempotente): as contas de correspondente com equipe que
+   já tinham atendente com o papel de supervisão passam ao acesso simples, e a
+   roleta da entrada é ligada onde a conta não escolheu outra coisa. */
+export function ajustarAtendentesDoCorrespondente() {
+  for (const o of db.prepare("SELECT id, correspondente, tipo FROM orgs WHERE correspondente = 1").all()) {
+    if (!atendenteSimples(o)) continue;
+    const r = db.prepare("UPDATE users SET role = 'corretor' WHERE org_id = ? AND role = 'sdr' AND COALESCE(master,0) = 0").run(o.id);
+    if (r.changes) console.log(`[cca] ${r.changes} atendente(s) da conta ${o.id} passaram ao acesso simples`);
+    ligarRoletaDaEntrada(o.id);
+  }
+}
+
 /* Os funis. Os marcos (qualificado, agendado, proposta) são escolhidos aqui,
    e não deixados ao nome da etapa: "Simulação apresentada" é a proposta do
    CCA, e nenhum nome dela tem "proposta" escrito. Assim o Painel, os
@@ -235,6 +272,10 @@ export function aplicarKitCca(orgId, user) {
       .run(randomUUID(), orgId, t, ++ordem, autor, agora);
     feito.orientacoes++;
   }
+
+  // A atendente tem o acesso simples: o lead novo vai pela roleta da entrada.
+  const org = db.prepare("SELECT id, correspondente, tipo FROM orgs WHERE id = ?").get(orgId);
+  if (atendenteSimples(org)) ligarRoletaDaEntrada(orgId);
 
   return feito;
 }
