@@ -109,6 +109,7 @@
     "teste:formularios-meta": "node testes/formularios-meta.mjs",
     "teste:catracas": "node testes/catracas.mjs",
     "teste:gatilhos": "node testes/gatilhos.mjs",
+    "teste:criar-anuncio": "node testes/criar-anuncio.mjs",
     "teste:anuncios-desempenho": "node testes/anuncios-desempenho.mjs",
     "teste:redes-sociais": "node testes/redes-sociais.mjs",
     "teste:varios-gatilhos": "node testes/varios-gatilhos.mjs",

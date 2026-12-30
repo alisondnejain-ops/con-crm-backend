@@ -30,6 +30,7 @@ import {
   guardarTokenDoUsuario, estado as estadoAnuncios, contasDeAnuncio, escolherConta, desligar as desligarAnuncios, desempenho, ErroAnuncios,
 } from "../services/anuncios-desempenho.js";
 import { listarFormularios, definirFunil, definirCatraca, ErroFormulario } from "../services/formularios.js";
+import * as criarAnuncio from "../services/anuncios-criar.js";
 import { ligarFichaAoFormulario, ErroFicha } from "../services/ia-produtos.js";
 
 const ESCOPO = "meta-conectar";
@@ -119,6 +120,20 @@ gestao.post("/conta-anuncio", trataAnuncios((req) => escolherConta(req.user.org_
 gestao.delete("/conta-anuncio", trataAnuncios((req) => { desligarAnuncios(req.user.org_id); return estadoAnuncios(req.user.org_id); }));
 gestao.get("/desempenho", trataAnuncios((req) => desempenho(req.user.org_id,
   resolverPeriodo({ periodo: req.query.periodo, de: req.query.de, ate: req.query.ate }), { atualizar: req.query.atualizar === "1" })));
+
+/* ===== Criar campanha pelo CETRO (30/12/2026, services/anuncios-criar.js) ===== */
+const trataCriar = (fn) => async (req, res) => {
+  try { res.json(await fn(req)); }
+  catch (e) {
+    if (e instanceof criarAnuncio.ErroCriar) return res.status(e.status).json({ error: e.message });
+    console.error("[criar-anuncio]", e.message); res.status(500).json({ error: "Não consegui falar com a Meta agora." });
+  }
+};
+gestao.get("/criar", trataCriar(async (req) => ({ ...criarAnuncio.estado(req.user.org_id), ctas: criarAnuncio.CTAS, categorias: criarAnuncio.CATEGORIAS })));
+gestao.get("/criar/formularios", trataCriar(async (req) => ({ formularios: await criarAnuncio.formularios(req.user.org_id, req.query.page_id) })));
+gestao.get("/criar/cidades", trataCriar(async (req) => ({ cidades: await criarAnuncio.cidades(req.user.org_id, req.query.q) })));
+gestao.post("/criar", trataCriar(async (req) => ({ campanha: await criarAnuncio.criar(req.user.org_id, req.user.id, req.body || {}) })));
+gestao.post("/criar/:id/status", trataCriar(async (req) => ({ campanha: await criarAnuncio.mudarStatus(req.user.org_id, req.params.id, !!req.body?.ativa) })));
 
 /* Os formulários da página, com o funil próprio e as catracas de cada um —
    a lista que o editor da catraca e o gatilho de formulário dos fluxos

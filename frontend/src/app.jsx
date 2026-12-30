@@ -1294,6 +1294,7 @@ const ICO={
   // Megafone: a seção Marketing (disparos em massa, e depois os fluxos do bot).
   globo:<React.Fragment><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></React.Fragment>,
   redes:<React.Fragment><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></React.Fragment>,
+  foguete:<React.Fragment><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0"/><path d="M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/></React.Fragment>,
   megafone:<React.Fragment><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></React.Fragment>,
   /* WhatsApp: o balão com o fone dentro, desenhado com traço como os outros
      ícones da casa. Não é a logo oficial (que é sólida e tem cor própria) —
@@ -9212,6 +9213,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
     .map(item=>item[0]==="marketing"&&!(org&&org.marketing_liberado)?[item[0],item[1],item[2],item[3],SO_FORMULARIOS]:item)
     // O gerente não vê os formulários dos anúncios: são da imobiliária inteira (05/12/2026).
     .map(item=>item[0]==="marketing"&&session&&session.gerente&&!liberou("marketing.formularios")?[item[0],item[1],item[2],item[3],(item[4]||[]).filter(f=>f[0]!=="formularios")]:item)
+    // Criar anúncio gasta o dinheiro da imobiliária: só o gestor, e o gerente só com a liberação dos anúncios.
+    .map(item=>item[0]==="marketing"&&(!podeGerir(session)||(session&&session.gerente&&!liberou("configuracoes.anuncios")))?[item[0],item[1],item[2],item[3],(item[4]||[]).filter(f=>f[0]!=="anuncios")]:item)
     .filter(item=>!(item[0]==="marketing"&&Array.isArray(item[4])&&!item[4].length))
     /* As catracas de produto moram em ABAS dentro da tela da Catraca
        (13/11/2026, layout do protótipo CETRO): o item do menu é um só. */
@@ -9229,7 +9232,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   NAV.splice(0,NAV.length,...ordenarMenu(NAV,session.menu_ordem));
   const sozinho=!!(org&&org.tipo==="autonomo");
   ORG_ATUAL.nome=(org&&org.nome)||"";
-  const TITLES={dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cartas:"Cartas de crédito",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
+  const TITLES={dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cartas:"Cartas de crédito",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",anuncios:"Marketing · Criar anúncio",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
   /* Dentro do sistema o título segue a tela aberta, e leva o nome da
      imobiliária junto: o master trabalha com várias abas, uma por cliente, e
      "Atendimento | CETRO" repetido quatro vezes não ajudaria em nada. */
@@ -9368,6 +9371,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
             dentro dele porque responde outra pergunta — Relatórios é a
             produtividade de cada pessoa, isto é o estado da operação agora. */}
         {supervisor&&view==="gestao"&&<PainelGestao acoes={acoes} session={session} isMobile={isMobile} abrirConversa={openLead} irPara={setView} org={org}/>}
+        {podeGerir(session)&&!(session.gerente&&!liberou("configuracoes.anuncios"))&&view==="anuncios"&&<CriarAnuncio acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {(podeGerir(session)||liberou("marketing.formularios"))&&!(session.gerente&&!liberou("marketing.formularios"))&&view==="formularios"&&<Formularios acoes={acoes} isMobile={isMobile} irPara={setView} semCatraca={!!(org&&org.tipo==="autonomo")}/>}
         {(podeGerir(session)||liberou("marketing.disparos"))&&view==="marketing"&&<Marketing acoes={acoes} org={org} isMobile={isMobile} irParaFluxos={()=>setView("fluxos")}/>}
         {(podeGerir(session)||liberou("marketing.fluxos"))&&view==="fluxos"&&<FluxosDeMarketing acoes={acoes} org={org} isMobile={isMobile}/>}
@@ -9442,8 +9446,9 @@ const OPERACAO_FILHOS=[["gestao","target","Visão geral"],["relatorios","chart",
    e dos fluxos (de 03/10 até aqui ficavam em Atender). Disparos e Fluxos só
    existem com o Marketing liberado pelo CETRO; Formulários não depende
    disso, e a conta sem a ferramenta vê o grupo só com ele. */
-const MARKETING_FILHOS=[["marketing","send","Disparos em massa"],["fluxos","zap","Fluxos"],["redes","redes","Redes sociais"],["formularios","form","Formulários"]];
-const SO_FORMULARIOS=MARKETING_FILHOS.filter(f=>f[0]==="formularios");
+const MARKETING_FILHOS=[["marketing","send","Disparos em massa"],["fluxos","zap","Fluxos"],["redes","redes","Redes sociais"],["formularios","form","Formulários"],["anuncios","foguete","Criar anúncio"]];
+// Formulários e Criar anúncio não dependem da ferramenta Marketing: são da conexão com a Meta.
+const SO_FORMULARIOS=MARKETING_FILHOS.filter(f=>f[0]==="formularios"||f[0]==="anuncios");
 const filhosDe=(item)=>Array.isArray(item[4])?item[4]:null;
 /* Aplica a ordem escolhida pela pessoa. O que não está na lista dela (uma
    tela nova, por exemplo) fica depois, na ordem padrão. A barra do computador
@@ -14810,6 +14815,166 @@ function Formularios({acoes,isMobile,irPara,semCatraca}){
       Arquivados ({arquivados.length})</button>}
     {verArquivados&&<div style={{...grade,marginTop:8}}>{arquivados.map(f=><LinhaFormulario key={f.id} f={f} pipelines={pipelines} catracas={catracas} semCatraca={semCatraca} irPara={irPara} acoes={acoes} isMobile={isMobile} aoSalvar={carregar} semLista={(d?.erros||[]).length>0}/>)}</div>}
   </div>;
+}
+
+/* ===== CRIAR ANÚNCIO (30/12/2026, pedido do Ali: "subir campanhas de anúncio
+   diretamente pela ferramenta… para pessoas que não têm vivência com tráfego
+   pago"). Um passo a passo de uma tela: página e formulário, onde e para
+   quem, quanto por dia, foto e texto, com a prévia do anúncio ao lado. Quem
+   cria a estrutura na Meta é o servidor (services/anuncios-criar.js); tudo
+   nasce pausado e só gasta depois do "Ativar". Sem a permissão ads_management
+   aprovada, o passo a passo funciona e o Publicar diz o que falta. */
+const STATUS_CAMPANHA={pausada:["Pausada",C.amber],ativa:["Ativa",C.green],simulada:["Simulada · pausada",C.faint],simulada_ativa:["Simulada · ativa",C.faint]};
+function CriarAnuncio({acoes,isMobile,irPara}){
+  const [d,setD]=useState(null);
+  const [erro,setErro]=useState("");
+  const [abrindo,setAbrindo]=useState(false);
+  const carregar=()=>api("/anuncios-meta/criar").then(r=>{setD(r);setErro("");}).catch(e=>setErro(e.message));
+  useEffect(()=>{carregar();},[]);
+  const mudar=async(c,ativa)=>{
+    if(ativa&&!window.confirm(`Ativar "${c.nome}"? A Meta começa a entregar o anúncio e a cobrar até ${fmtMoeda(c.verba_dia)} por dia no cartão da conta de anúncios.`)) return;
+    try{ await api(`/anuncios-meta/criar/${encodeURIComponent(c.id)}/status`,{method:"POST",body:{ativa}}); carregar(); }
+    catch(e){ setErro(e.message); }
+  };
+  const aviso=(txt,acao)=><div style={{background:"#FFF8E6",border:"1px solid #E8D9A8",color:"#8a6d1f",borderRadius:12,padding:"11px 14px",fontSize:12.5,lineHeight:1.5,marginBottom:14,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+    <div style={{flex:"1 1 240px"}}>{txt}</div>{acao}</div>;
+  return <div style={molduraMkt(isMobile)}>
+    <CabecalhoTela isMobile={isMobile} acoes={d&&!abrindo&&<button onClick={()=>setAbrindo(true)} style={BOTAO_PRIMARIO}><Icon n="plus" size={14} color="#fff"/>Nova campanha</button>}/>
+    {erro&&<div style={{...CARTAO_MKT,color:C.hot,fontSize:13}}>{erro}</div>}
+    {!d&&!erro&&<div style={{color:C.faint,fontSize:13,padding:20,textAlign:"center"}}>Carregando…</div>}
+    {d&&d.demo&&aviso("Conta de demonstração: a página, os formulários e as cidades são de exemplo, e nada é enviado à Meta.")}
+    {d&&!d.demo&&!d.conectado&&aviso("Conecte o Facebook para criar campanhas.",<button onClick={()=>irPara("config")} style={BOTAO_SECUNDARIO}>Conectar</button>)}
+    {d&&!d.demo&&d.conectado&&!d.conta&&aviso("Escolha a conta de anúncios em Configurações → Anúncios do Meta.",<button onClick={()=>irPara("config")} style={BOTAO_SECUNDARIO}>Escolher</button>)}
+    {d&&!d.demo&&d.conectado&&d.conta&&!d.pedida&&aviso("A publicação aguarda a aprovação da Meta. Dá para montar a campanha e ver como o anúncio fica.")}
+    {d&&!d.demo&&d.pedida&&d.concedida===false&&aviso("Falta autorizar a criação de campanhas: conecte o Facebook de novo e aceite a nova permissão.",<button onClick={()=>irPara("config")} style={BOTAO_SECUNDARIO}>Conectar de novo</button>)}
+    {d&&abrindo&&<NovaCampanha d={d} isMobile={isMobile} aoFechar={()=>setAbrindo(false)} aoCriar={()=>{setAbrindo(false);carregar();}}/>}
+    {d&&!abrindo&&<div style={CARTAO_MKT}>
+      <div style={TITULO_MKT}><LogoFacebook size={16}/>Campanhas criadas pelo CETRO</div>
+      {!d.campanhas.length&&<div style={{color:C.sub,fontSize:13,padding:"10px 0"}}>Nenhuma ainda. Toque em <b>Nova campanha</b>.</div>}
+      {d.campanhas.map(c=>{ const [rot,cor]=STATUS_CAMPANHA[c.status]||[c.status,C.faint]; const ativa=c.status==="ativa"||c.status==="simulada_ativa";
+        return <div key={c.id} style={{borderTop:`1px solid ${C.line}`,padding:"12px 0",display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+          <div style={{flex:"1 1 240px",minWidth:0}}>
+            <div style={{color:C.ink,fontSize:13.5,fontWeight:700}}>{c.nome}</div>
+            <div style={{color:C.sub,fontSize:12,marginTop:2}}>{fmtMoeda(c.verba_dia)}/dia · {(c.resumo?.cidades||[]).map(x=>x.nome).join(", ")}{c.form_nome?` · ${c.form_nome}`:""} · criada em {new Date(c.criado_em).toLocaleDateString("pt-BR")}</div>
+          </div>
+          <span style={{fontSize:11.5,fontWeight:700,color:cor,border:`1px solid ${cor}`,borderRadius:99,padding:"3px 10px"}}>{rot}</span>
+          <button onClick={()=>mudar(c,!ativa)} style={ativa?BOTAO_SECUNDARIO:BOTAO_PRIMARIO}>{ativa?"Pausar":"Ativar"}</button>
+        </div>; })}
+      {d.campanhas.length>0&&<div style={{color:C.faint,fontSize:12,marginTop:8}}>Investimento, cliques e leads de cada campanha aparecem em Operação → Visão geral → Campanhas.</div>}
+    </div>}
+  </div>;
+}
+
+function NovaCampanha({d,isMobile,aoFechar,aoCriar}){
+  const [f,setF]=useState({nome:"",page_id:d.paginas[0]?.page_id||"",form_id:"",categoria:"",cidades:[],raio_km:15,idade_min:25,idade_max:55,
+    verba_dia:"30",dias:"15",semFim:false,texto:"",titulo:"",cta:"SIGN_UP",imagem:null});
+  const muda=(k,v)=>setF(x=>({...x,[k]:v}));
+  const [forms,setForms]=useState(null);
+  const [busca,setBusca]=useState(""); const [achadas,setAchadas]=useState([]);
+  const [erro,setErro]=useState(""); const [enviando,setEnviando]=useState(false); const [confirmar,setConfirmar]=useState(false);
+  useEffect(()=>{ if(!f.page_id){setForms([]);return;} setForms(null);
+    api("/anuncios-meta/criar/formularios?page_id="+encodeURIComponent(f.page_id)).then(r=>{setForms(r.formularios);
+      setF(x=>({...x,form_id:r.formularios.some(y=>y.id===x.form_id)?x.form_id:(r.formularios[0]?.id||"")}));}).catch(e=>{setForms([]);setErro(e.message);}); },[f.page_id]);
+  useEffect(()=>{ const q=busca.trim(); if(q.length<2){setAchadas([]);return;}
+    const t=setTimeout(()=>api("/anuncios-meta/criar/cidades?q="+encodeURIComponent(q)).then(r=>setAchadas(r.cidades)).catch(e=>setErro(e.message)),350);
+    return ()=>clearTimeout(t); },[busca]);
+  const escolherFoto=(ev)=>{ const arq=ev.target.files&&ev.target.files[0]; ev.target.value=""; if(!arq) return;
+    if(!/^image\/(jpeg|png)$/.test(arq.type)) return setErro("Envie uma foto em JPG ou PNG.");
+    if(arq.size>8*1024*1024) return setErro("A foto passa de 8 MB.");
+    const r=new FileReader(); r.onload=()=>{ const url=String(r.result); muda("imagem",{url,mime:arq.type,base64:url.split(",")[1],nome:arq.name}); setErro(""); }; r.readAsDataURL(arq); };
+  const especial=!!f.categoria;
+  const verba=Number(String(f.verba_dia).replace(",","."))||0;
+  const dias=f.semFim?null:(parseInt(f.dias,10)||0);
+  const pagina=d.paginas.find(p=>p.page_id===f.page_id);
+  const falta=[!f.nome.trim()&&"nome",!f.page_id&&"página",!f.form_id&&"formulário",!f.cidades.length&&"cidade",
+    !(verba>=6)&&"verba (mínimo R$ 6)",!f.semFim&&!(dias>=1&&dias<=90)&&"duração",f.texto.trim().length<10&&"texto",
+    f.titulo.trim().length<3&&"título",!f.imagem&&"foto"].filter(Boolean);
+  const publicar=async()=>{ setEnviando(true); setErro("");
+    try{ await api("/anuncios-meta/criar",{method:"POST",body:{...f,dias:f.semFim?null:dias,imagem:f.imagem&&{mime:f.imagem.mime,base64:f.imagem.base64}}}); aoCriar(); }
+    catch(e){ setErro(e.message); setConfirmar(false); } finally{ setEnviando(false); } };
+  const campo=campoMkt(isMobile);
+  const rotulo={color:C.sub,fontSize:12,fontWeight:600,margin:"12px 0 5px",display:"block"};
+  const passo=(n,t)=><div style={{...TITULO_MKT,marginTop:n>1?18:0}}><span style={{width:22,height:22,borderRadius:99,background:C.green,color:"#fff",fontSize:12,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>{n}</span>{t}</div>;
+  const formulario=<div style={{...CARTAO_MKT,flex:"1 1 420px",minWidth:0}}>
+    {passo(1,"Página e formulário")}
+    <label style={rotulo}>Nome da campanha (só para você)</label>
+    <input value={f.nome} onChange={e=>muda("nome",e.target.value)} placeholder="Ex.: Lançamento Jardim das Flores" style={campo}/>
+    <label style={rotulo}>Página do Facebook</label>
+    {d.paginas.length?<select value={f.page_id} onChange={e=>muda("page_id",e.target.value)} style={campo}>{d.paginas.map(p=><option key={p.page_id} value={p.page_id}>{p.nome}</option>)}</select>
+      :<div style={{color:C.sub,fontSize:12.5}}>Nenhuma página conectada.</div>}
+    <label style={rotulo}>Formulário que o cliente preenche</label>
+    {forms===null?<div style={{color:C.faint,fontSize:12.5}}>Buscando…</div>:forms.length?
+      <select value={f.form_id} onChange={e=>muda("form_id",e.target.value)} style={campo}>{forms.map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+      :<div style={{color:C.sub,fontSize:12.5}}>Nenhum formulário ativo nesta página. Crie um no Gerenciador de Anúncios da Meta.</div>}
+
+    {passo(2,"Onde e para quem")}
+    <label style={rotulo}>Cidades</label>
+    <input value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Digite o nome da cidade" style={campo}/>
+    {achadas.length>0&&<div style={{border:`1px solid ${C.line}`,borderRadius:10,marginTop:4,overflow:"hidden"}}>
+      {achadas.map(c=><button key={c.key} onClick={()=>{ if(!f.cidades.some(x=>x.key===c.key)) muda("cidades",[...f.cidades,c]); setBusca(""); setAchadas([]); }}
+        style={{display:"block",width:"100%",textAlign:"left",background:C.card,border:"none",borderBottom:`1px solid ${C.line}`,padding:"9px 12px",fontSize:13,color:C.ink,cursor:"pointer"}}>
+        {c.nome}{c.regiao?<span style={{color:C.faint}}> · {c.regiao}</span>:null}</button>)}</div>}
+    {f.cidades.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>{f.cidades.map(c=><span key={c.key} style={{background:"#eef5ea",color:C.greenDeep,borderRadius:99,padding:"4px 10px",fontSize:12,fontWeight:600,display:"inline-flex",gap:6,alignItems:"center"}}>
+      {c.nome}<button onClick={()=>muda("cidades",f.cidades.filter(x=>x.key!==c.key))} style={{background:"none",border:"none",cursor:"pointer",color:C.sub,padding:0,display:"flex"}}><Icon n="x" size={12}/></button></span>)}</div>}
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+      <div><label style={rotulo}>Raio (km)</label><input type="number" min={especial?25:0} max={80} value={especial?Math.max(25,f.raio_km):f.raio_km} onChange={e=>muda("raio_km",e.target.value)} style={campo}/></div>
+      <div><label style={rotulo}>Idade de</label><input type="number" min={18} max={65} disabled={especial} value={especial?18:f.idade_min} onChange={e=>muda("idade_min",e.target.value)} style={campo}/></div>
+      <div><label style={rotulo}>até</label><input type="number" min={18} max={65} disabled={especial} value={especial?65:f.idade_max} onChange={e=>muda("idade_max",e.target.value)} style={campo}/></div>
+    </div>
+    <label style={rotulo}>Categoria especial da Meta</label>
+    <select value={f.categoria} onChange={e=>muda("categoria",e.target.value)} style={campo}>{Object.entries(d.categorias).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+    {especial&&<div style={{color:C.faint,fontSize:12,marginTop:5}}>Com categoria especial, a Meta não deixa escolher idade e o raio mínimo é 25 km.</div>}
+
+    {passo(3,"Quanto investir")}
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+      <div><label style={rotulo}>Por dia (R$)</label><input inputMode="decimal" value={f.verba_dia} onChange={e=>muda("verba_dia",e.target.value.replace(/[^\d,.]/g,""))} style={campo}/></div>
+      <div><label style={rotulo}>Por quantos dias</label><input inputMode="numeric" disabled={f.semFim} value={f.semFim?"":f.dias} onChange={e=>muda("dias",e.target.value.replace(/\D/g,""))} style={campo}/></div>
+    </div>
+    <label style={{display:"flex",gap:8,alignItems:"center",fontSize:12.5,color:C.sub,marginTop:8,cursor:"pointer"}}><input type="checkbox" checked={f.semFim} onChange={e=>muda("semFim",e.target.checked)}/>Sem data para acabar</label>
+    <div style={{color:C.ink,fontSize:13,marginTop:8}}>{verba>=6?<>Até <b>{fmtMoeda(verba)}</b> por dia{dias?<>, <b>{fmtMoeda(verba*dias)}</b> no total</>:" enquanto estiver ativa"}. Cobrado pela Meta no cartão da conta de anúncios.</>:"A verba mínima é R$ 6 por dia."}</div>
+
+    {passo(4,"O anúncio")}
+    <label style={rotulo}>Foto (JPG ou PNG, quadrada fica melhor)</label>
+    <label style={{...BOTAO_SECUNDARIO,display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer"}}><Icon n="upload" size={14}/>{f.imagem?"Trocar a foto":"Escolher foto"}
+      <input type="file" accept="image/jpeg,image/png" onChange={escolherFoto} style={{display:"none"}}/></label>
+    <label style={rotulo}>Texto</label>
+    <textarea value={f.texto} onChange={e=>muda("texto",e.target.value.slice(0,1500))} rows={4} placeholder="Ex.: Casas com 3 quartos a 5 minutos do centro. Preencha e receba as condições." style={{...campo,resize:"vertical"}}/>
+    <label style={rotulo}>Título</label>
+    <input value={f.titulo} onChange={e=>muda("titulo",e.target.value.slice(0,80))} placeholder="Ex.: Condições especiais de lançamento" style={campo}/>
+    <label style={rotulo}>Botão</label>
+    <select value={f.cta} onChange={e=>muda("cta",e.target.value)} style={campo}>{Object.entries(d.ctas).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+
+    {erro&&<div style={{color:C.hot,fontSize:12.5,marginTop:14}}>{erro}</div>}
+    {!confirmar?<div style={{display:"flex",gap:10,marginTop:18,flexWrap:"wrap",alignItems:"center"}}>
+      <button disabled={falta.length>0} onClick={()=>setConfirmar(true)} style={{...BOTAO_PRIMARIO,opacity:falta.length?.5:1,cursor:falta.length?"default":"pointer"}}>Revisar e publicar</button>
+      <button onClick={aoFechar} style={BOTAO_SECUNDARIO}>Cancelar</button>
+      {falta.length>0&&<span style={{color:C.faint,fontSize:12}}>Falta: {falta.join(", ")}</span>}
+    </div>:<div style={{background:"#f5f8ef",border:"1px solid #e1e9d7",borderRadius:12,padding:14,marginTop:18}}>
+      <div style={{color:C.ink,fontSize:13,lineHeight:1.6}}>A campanha <b>{f.nome}</b> vai para a conta <b>{d.conta?.nome||"de anúncios"}</b>, nas cidades {f.cidades.map(c=>c.nome).join(", ")}, com até {fmtMoeda(verba)} por dia. Ela é criada <b>pausada</b>: nada é gasto até você tocar em Ativar.</div>
+      <div style={{display:"flex",gap:10,marginTop:12,flexWrap:"wrap"}}>
+        <button disabled={enviando} onClick={publicar} style={BOTAO_PRIMARIO}>{enviando?"Publicando…":d.demo?"Publicar (demonstração)":"Publicar na Meta"}</button>
+        <button disabled={enviando} onClick={()=>setConfirmar(false)} style={BOTAO_SECUNDARIO}>Voltar</button>
+      </div></div>}
+  </div>;
+  const previa=<div style={{flex:isMobile?"1 1 auto":"0 0 360px",position:isMobile?"static":"sticky",top:0,alignSelf:"flex-start"}}>
+    <div style={{color:C.sub,fontSize:12,fontWeight:700,marginBottom:8}}>Como o anúncio aparece no Facebook</div>
+    <div style={{background:"#fff",border:"1px solid #dddfe2",borderRadius:12,overflow:"hidden",fontFamily:"Helvetica, Arial, sans-serif",boxShadow:SOMBRA}}>
+      <div style={{display:"flex",gap:9,alignItems:"center",padding:"12px 12px 8px"}}>
+        <div style={{width:36,height:36,borderRadius:99,background:"#e4e6eb",display:"flex",alignItems:"center",justifyContent:"center"}}><LogoFacebook size={20}/></div>
+        <div><div style={{fontSize:13.5,fontWeight:700,color:"#050505"}}>{pagina?.nome||"Sua página"}</div><div style={{fontSize:12,color:"#65676b"}}>Patrocinado</div></div>
+      </div>
+      <div style={{padding:"0 12px 10px",fontSize:14,color:"#050505",whiteSpace:"pre-wrap",lineHeight:1.35}}>{f.texto||"O texto do anúncio aparece aqui."}</div>
+      <div style={{aspectRatio:"1 / 1",background:"#f0f2f5",display:"flex",alignItems:"center",justifyContent:"center",color:"#8a8d91",fontSize:13}}>
+        {f.imagem?<img src={f.imagem.url} alt="" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>:"Sua foto"}</div>
+      <div style={{background:"#f0f2f5",padding:"10px 12px",display:"flex",gap:10,alignItems:"center"}}>
+        <div style={{flex:"1 1 auto",minWidth:0}}><div style={{fontSize:12,color:"#65676b",textTransform:"uppercase"}}>Formulário</div>
+          <div style={{fontSize:15,fontWeight:700,color:"#050505",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.titulo||"Título do anúncio"}</div></div>
+        <span style={{background:"#e4e6eb",color:"#050505",borderRadius:6,padding:"8px 12px",fontSize:14,fontWeight:600,whiteSpace:"nowrap"}}>{d.ctas[f.cta]}</span>
+      </div>
+    </div>
+    <div style={{color:C.faint,fontSize:11.5,marginTop:8}}>Prévia aproximada: a Meta ajusta o corte e o tamanho em cada lugar onde o anúncio aparece.</div>
+  </div>;
+  return <div style={{display:"flex",gap:18,flexWrap:isMobile?"wrap":"nowrap",alignItems:"flex-start"}}>{formulario}{previa}</div>;
 }
 
 /* ===== REDES SOCIAIS (20/10/2026, pedido do Ali: "conectar facebook e
@@ -22939,7 +23104,7 @@ function EstruturaDaEquipe({isMobile,ehGestor,gerente,parte,pedirNovo}){
    estrutura), quais leads vê, os indicadores (só pessoa) e o que pode fazer
    em cada ferramenta. Sem regra, vale o padrão da função. */
 const SECOES_MENU=["Principal","Ferramentas","Gestão","Minha conta","Configurações"];
-const PARTE_DO_MENU={marketing:"marketing.disparos",fluxos:"marketing.fluxos",redes:"marketing.redes",formularios:"marketing.formularios"};
+const PARTE_DO_MENU={marketing:"marketing.disparos",fluxos:"marketing.fluxos",redes:"marketing.redes",formularios:"marketing.formularios",anuncios:"configuracoes.anuncios"};
 const FERRAMENTA_DO_MENU={dashboard:"painel",funil:"funil",atendimento:"funil",catraca:"catracas",imoveis:"imoveis",cartas:"imoveis",cetrolab:"cetrolab",
   plantao:"plantao",gestao:"relatorios",marketing:"marketing",base:"base",equipe:"equipe",config:"configuracoes"};
 const ESCOPOS_TEXTO={

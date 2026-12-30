@@ -40,8 +40,12 @@ export const PERMISSOES_REDES = [
 /* pages_manage_ads (18/12/2026, aprovada pela Meta): é a que deixa ler a lista de formulários da página (`leadgen_forms`). */
 const PERMISSOES_ANUNCIOS = ["pages_show_list", "pages_read_engagement", "pages_manage_metadata", "pages_manage_ads", "leads_retrieval", "business_management", "ads_read"];
 export const redesNoPedido = () => process.env.META_PERMISSOES_REDES === "1";
+/* ads_management (30/12/2026, services/anuncios-criar.js): criar campanha pelo
+   CETRO. Mesma regra das redes: só entra no pedido com META_CRIAR_CAMPANHAS=1,
+   ligado depois de adicionar o caso de uso de anúncios no app. */
 export const PERMISSOES = (process.env.META_PERMISSOES ||
-  [...PERMISSOES_ANUNCIOS, ...(redesNoPedido() ? PERMISSOES_REDES : [])].join(","))
+  [...PERMISSOES_ANUNCIOS, ...(process.env.META_CRIAR_CAMPANHAS === "1" ? ["ads_management"] : []),
+    ...(redesNoPedido() ? PERMISSOES_REDES : [])].join(","))
   .split(",").map(x => x.trim()).filter(Boolean);
 
 export const botaoConfigurado = () => !!(process.env.META_APP_ID && process.env.META_APP_SECRET);
