@@ -204,6 +204,8 @@ function limparLeadsDemo() {
     db.prepare(`DELETE FROM ligacoes WHERE lead_id IN (SELECT id FROM leads WHERE org_id = ?)`).run(ORG_ID);
     db.prepare(`DELETE FROM lead_etapas WHERE org_id = ?`).run(ORG_ID);
     db.prepare(`DELETE FROM leads WHERE org_id = ?`).run(ORG_ID);
+    // As campanhas simuladas em Marketing → Criar anúncio também recomeçam.
+    try { db.prepare(`DELETE FROM meta_campanhas WHERE org_id = ?`).run(ORG_ID); } catch (e) {}
   });
   rodar();
 }
