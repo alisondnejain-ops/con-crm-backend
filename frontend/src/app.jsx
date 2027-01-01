@@ -147,7 +147,7 @@ const NOME_CASA=()=>contaCorrespondente()||contaNegocio()?"empresa":"imobiliári
    simples, services/kit-cca.js): a tela chama esse papel de "atendente". Na
    conta de outro ramo e no correspondente autônomo, "consultor". */
 const ATENDENTE_SIMPLES=()=>contaCorrespondente()&&!contaAutonoma();
-const NOME_CORRETOR=()=>ATENDENTE_SIMPLES()?"atendente":contaCorrespondente()||contaNegocio()?"consultor":"corretor";
+const NOME_CORRETOR=()=>OBRA?"colega":ATENDENTE_SIMPLES()?"atendente":contaCorrespondente()||contaNegocio()?"consultor":"corretor";
 const Corretor_=()=>{const n=NOME_CORRETOR();return n[0].toUpperCase()+n.slice(1);};
 const semCorretor=(t)=>NOME_CORRETOR()==="corretor"||typeof t!=="string"?t:t.replace(/corretores/g,NOME_CORRETOR()+"s").replace(/Corretores/g,Corretor_()+"s").replace(/corretor/g,NOME_CORRETOR()).replace(/Corretor/g,Corretor_());
 const numeroCasa=()=>contaInterna()?"Número do CETRO":contaAutonoma()?(DONO_DA_CONTA?"Seu WhatsApp":"WhatsApp do corretor"):`Número da ${NOME_CASA()}`;
@@ -177,6 +177,8 @@ const contaCorrespondente=()=>CORRESPONDENTE;
    cadastro. PAINEL_PADRAO são os indicadores que a conta escolheu (a montagem
    com o assistente grava). */
 let NEGOCIO=null;
+/* Empresa de obra (01/01/2027): só o escritório usa, sem corretor, consultor nem catraca. */
+let OBRA=false;
 const contaNegocio=()=>!!NEGOCIO;
 let PAINEL_PADRAO=null;
 /* O CRACHÁ É DA ABA, NÃO DO NAVEGADOR (17/11/2026, relato do Ali: "entro na
@@ -1803,6 +1805,7 @@ function ConCRM(){
   CORRESPONDENTE=!!(org&&org.correspondente);
   aplicarTema(CORRESPONDENTE?"laranja":"verde");
   NEGOCIO=(org&&org.negocio)||null;
+  OBRA=!!(org&&org.obra);
   PAINEL_PADRAO=(org&&Array.isArray(org.painel_kpis)&&org.painel_kpis.length)?org.painel_kpis:null;
   LEITURA_MIDIA=(org&&org.leitura_midia)||{audio:false,imagem:false};
   if(org&&org.id!==PAIS_CONTA_DE){ PAIS_CONTA_DE=org.id; PAIS_CONTA=org.pais_padrao||"BR"; }
@@ -16094,8 +16097,8 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
     {/* No autônomo o dono é o único corretor: não há para quem direcionar.
         Sobra só o responsável, quando ele tem um atendente na conta. */}
     {supervisor&&!(DONO_DA_CONTA&&(opcoesDono||[]).length<2)&&<div style={card}>
-      <div style={tituloCard}>{DONO_DA_CONTA?"Responsável":contaAutonoma()?"Passar para o corretor":semCorretor("Direcionar para um corretor")}</div>
-      {!DONO_DA_CONTA&&<React.Fragment>
+      <div style={tituloCard}>{DONO_DA_CONTA||OBRA?"Responsável":contaAutonoma()?"Passar para o corretor":semCorretor("Direcionar para um corretor")}</div>
+      {!DONO_DA_CONTA&&!OBRA&&<React.Fragment>
       <div style={subCard}>{catrNome&&<div>Catraca: {catrNome}</div>}
         {proximoDaVez?<div>Próxima da vez: {first(proximoDaVez.name)}</div>:!corretoresDisponiveis.length&&<div>Ninguém disponível agora. Marque alguém na catraca.</div>}</div>
       <Recomendacao leadId={lead.id} acoes={acoes} onDirecionar={(id)=>acoes.repassar(lead.id,id)}/>
@@ -16110,7 +16113,7 @@ function FichaLateral({lead,acoes,session,isMobile,aoFechar,aoVoltar,mudarEtapa,
         {(opcoesDono||[]).map(o=><option key={o.id} value={o.id}>Responsável: {o.name}</option>)}
       </select>
       {erroDono&&<div style={{color:C.hot,fontSize:10.5}}>{erroDono}</div>}
-      {!contaAutonoma()&&<CatracaDoLead lead={lead} acoes={acoes}/>}
+      {!contaAutonoma()&&!OBRA&&<CatracaDoLead lead={lead} acoes={acoes}/>}
     </div>}
     {!supervisor&&podeRepassarProprio&&<div style={card}><div style={tituloCard}>{semCorretor("Direcionar para um corretor")}</div><RepasseDoCorretor lead={lead} acoes={acoes} session={session}/></div>}
 
@@ -20701,7 +20704,7 @@ function Recomendacao({leadId,acoes,onDirecionar,isMobile}){
   </div>;
 }
 
-const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):r==="sdr"?"Atendente":(ATENDENTE_SIMPLES()?"Atendente":CORRESPONDENTE||NEGOCIO?"Consultor(a)":"Corretor(a)");
+const roleParaTexto=(r,cargo)=>r==="adm"?(cargo==="diretor"?"Diretor(a)":"Gestor(a)"):OBRA?(r==="sdr"?"Atendimento":"Equipe"):r==="sdr"?"Atendente":(ATENDENTE_SIMPLES()?"Atendente":CORRESPONDENTE||NEGOCIO?"Consultor(a)":"Corretor(a)");
 
 /* ===== ENVIAR IMÓVEL PARA O LEAD =====
    O corretor escolhe o produto e o que vai junto. A localização fica DESMARCADA
@@ -23406,7 +23409,7 @@ function Equipe({acoes,session,org,isMobile,versao}){
         {u.status!=="removido"&&<select value={formaDoPapel(u)} onChange={e=>trocarFuncao(u.id,e.target.value)} title="Mudar a função"
           style={{fontSize:isMobile?16:12,fontWeight:600,color:C.sub,background:C.surface,border:`1px solid ${C.line}`,borderRadius:10,padding:"7px 9px",outline:"none",cursor:"pointer"}}>
           <option value="corretor">{roleParaTexto("corretor")}</option>
-          {!ATENDENTE_SIMPLES()&&<option value="atendente">Atendente</option>}
+          {!ATENDENTE_SIMPLES()&&<option value="atendente">{roleParaTexto("sdr")}</option>}
           {podeGerir(session)&&<option value="gestor">Gestor(a)</option>}
           {(ehDiretoria(session)||formaDoPapel(u)==="diretor")&&<option value="diretor">Diretor(a)</option>}
         </select>}
@@ -24965,7 +24968,7 @@ function RoboConfig({acoes,session,isMobile}){
             a IA lia só o começo. O servidor recusa acima de 500 e diz onde
             descrever produto (Fichas de produto). */}
         <textarea value={novaLinha} onChange={e=>setNovaLinha(e.target.value)} rows={2}
-          placeholder="Ex.: Nunca fale o valor do condomínio; diga que o corretor confirma."
+          placeholder={contaNegocio()?"Ex.: Nunca fale o preço; diga que a equipe confirma.":"Ex.: Nunca fale o valor do condomínio; diga que o corretor confirma."}
           style={{flex:1,minWidth:220,boxSizing:"border-box",fontSize:isMobile?16:12.5,fontFamily:FONT,
             border:`1px solid ${C.line}`,background:C.card,borderRadius:10,padding:"9px 11px",
             color:C.ink,outline:"none",resize:"vertical"}}/>
@@ -25043,7 +25046,7 @@ function RoboConfig({acoes,session,isMobile}){
           padding:"3px 10px",fontSize:11,fontWeight:700,fontFamily:MONO}}>{fila.length}</span>}
       </div>
       <div style={{color:C.faint,fontSize:11.5,lineHeight:1.5,marginBottom:10}}>
-        Não aparecem em "aguardando". Confira {cfg.autonomo?"e assuma a conversa.":"e encaminhe ao corretor."}
+        Não aparecem em "aguardando". Confira {cfg.autonomo?"e assuma a conversa.":semCorretor("e encaminhe ao corretor.")}
       </div>
       {!fila&&<div style={{color:C.faint,fontSize:12}}>Carregando…</div>}
       {fila&&!fila.length&&<div style={{color:C.faint,fontSize:12}}>Nada esperando conferência.</div>}

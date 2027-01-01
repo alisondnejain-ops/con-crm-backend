@@ -76,7 +76,7 @@
   body.cca .linkbox{border-color:#EC7000;color:#C95A00}
   body.cca .linkbox a{color:#C95A00!important}
   body.cca .rodape a{color:#C95A00}
-  body.cca .so-imob{display:none}
+  body.cca .so-imob,body.obra .so-imob{display:none}
   @media(max-width:780px){
     body{padding:0;align-items:stretch}
     .card{grid-template-columns:1fr;border:none;border-radius:0;box-shadow:none;min-height:100vh}
@@ -206,19 +206,20 @@
 
   /* Convite de correspondente (29/12/2026): laranja e com as palavras dele. */
   if (fromLink) fetch(API + "/publico/convite?c=" + encodeURIComponent(fromLink)).then(function(r){ return r.json(); }).then(function(d){
-    if (!d || !d.correspondente) return;
-    document.body.classList.add("cca");
-    var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", "#0A2A6B");
+    if (!d || !(d.correspondente || d.obra)) return;
+    document.body.classList.add(d.obra ? "obra" : "cca");
+    var meta = document.querySelector('meta[name="theme-color"]'); if (meta && !d.obra) meta.setAttribute("content", "#0A2A6B");
     var t = function(sel, txt){ var el = document.querySelector(sel); if (el) el.textContent = txt; };
-    t("#orgTag", "CORRESPONDENTE BANCÁRIO");
-    t(".side h1", "Consórcio, consignado e financiamento num lugar só.");
-    t(".side p", "Você atende pelo WhatsApp da empresa, e cada cliente fica no funil do produto certo.");
+    t("#orgTag", d.obra ? "OBRA E MÁQUINAS" : "CORRESPONDENTE BANCÁRIO");
+    t(".side h1", d.obra ? "Cliente, caixa e máquina num lugar só." : "Consórcio, consignado e financiamento num lugar só.");
+    t(".side p", d.obra ? "O escritório atende pelo WhatsApp da empresa, e a conversa fica guardada." : "Você atende pelo WhatsApp da empresa, e cada cliente fica no funil do produto certo.");
     t(".side > div:last-child", "CETRO · plataforma de atendimento");
     var dica = document.querySelector("#phone") && document.querySelector("#phone").closest(".field").querySelector(".hint");
     if (dica) dica.textContent = "É o seu contato interno com a equipe. Os clientes continuam falando pelo número da empresa.";
     var rotulos = document.querySelectorAll(".field > label");
     rotulos.forEach(function(l){ if (/Sua função/.test(l.textContent)) l.textContent = "Sua função na empresa"; if (/Código da/.test(l.textContent)) l.textContent = "Código da empresa"; });
-    t("#descAtendente", d.autonomo ? "Ajuda no atendimento dos clientes." : "Atende os clientes e cuida dos próprios leads.");
+    var cod = document.getElementById("code"); if (cod) cod.placeholder = "Código da empresa";
+    t("#descAtendente", d.obra ? "Responde os clientes no WhatsApp da empresa." : d.autonomo ? "Ajuda no atendimento dos clientes." : "Atende os clientes e cuida dos próprios leads.");
     var at = document.querySelector('input[name="funcao"][value="atendente"]'); if (at) at.checked = true;
     var tit = document.title; document.title = tit.replace(/imobili[áa]ria/i, "empresa");
   }).catch(function(){});

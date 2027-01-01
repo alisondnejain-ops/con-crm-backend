@@ -23,6 +23,7 @@ import { garantirWebhook, garantirWebhooksDaOrg, enderecoDoWebhook } from "../se
 import { hashToken } from "../services/segredo-whatsapp.js";
 import { resumoDeUso } from "../services/iauso.js";
 import { configDaEntrada, gerarToken as gerarTokenSite, salvarConfig as salvarEntradaSite, ErroEntrada } from "../services/entrada-site.js";
+import { MENSAGENS_IMOBILIARIA } from "../services/mensagens-padrao.js";
 import { marcaDaOrg, validarCor, COR_PADRAO } from "../services/marca.js";
 import { salvar, apagar, tipoPermitido, ehVideo, ehDocumento, limiteBytes, chaveDaUrl } from "../services/storage.js";
 
@@ -34,12 +35,7 @@ r.use(authRequired);
    Os textos que a Conecta já usava viram o ponto de partida da imobiliária na
    primeira vez que a tela abre. Assim ninguém começa com a lista vazia, e o
    que a equipe já conhecia continua ali — só que agora editável. */
-const PADRAO = [
-  { titulo: "Primeiro contato (forte)", corpo: "Oi {nome}! Aqui é o time da imobiliária e vou dar continuidade ao seu atendimento. Você se cadastrou pra realizar o sonho da casa própria e eu não quero que você perca as condições dessa fase. Posso te mostrar agora quanto ficaria a sua entrada e a parcela que cabe no seu bolso?" },
-  { titulo: "Follow-up", corpo: "Oi {nome}, passando aqui rapidinho 🙂 As unidades dessa fase estão saindo. Quer que eu segure uma simulação no seu nome hoje?" },
-  { titulo: "Agendar visita", corpo: "{nome}, que tal conhecer o imóvel de pertinho? Consigo te agendar essa semana. Prefere durante a semana ou no sábado?" },
-  { titulo: "Pedir documentação", corpo: "{nome}, pra eu já adiantar a sua pasta e a simulação de crédito, consegue me enviar seus documentos (RG, CPF e comprovante de renda)?" },
-];
+const PADRAO = MENSAGENS_IMOBILIARIA;
 
 /* O ambiente interno do CETRO vende o CETRO, não imóvel: começa com
    textos de demonstração e teste, que a equipe edita como quiser. */

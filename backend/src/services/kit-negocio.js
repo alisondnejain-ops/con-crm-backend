@@ -25,6 +25,7 @@ import db from "../db.js";
 import { randomUUID } from "crypto";
 import { criarPipeline, inserirEtapa } from "./pipelines.js";
 import { TRIAL_DIAS } from "./assinatura.js";
+import { MENSAGENS_IMOBILIARIA } from "./mensagens-padrao.js";
 
 // O teste da conta de outro ramo: os mesmos dias do teste de sempre, sem cartão.
 export const TRIAL_DIAS_NEGOCIO = TRIAL_DIAS;
@@ -64,8 +65,31 @@ const MENSAGENS = [
   ["Retorno", "Oi, {nome}! Ficou alguma dúvida? Estou à disposição."],
 ];
 
+/* EMPRESA DE OBRA (01/01/2027): material e entrega, não horário marcado. */
+const RAMO_OBRA = "obra, jazida e máquinas";
+const MENSAGENS_OBRA = [
+  MENSAGENS[0],
+  ["Dados da entrega", "{nome}, me passa por favor: o material, a quantidade e o endereço da entrega?"],
+  ["Confirmar entrega", "Oi, {nome}! Posso confirmar a entrega? Tem alguém no local para receber?"],
+  MENSAGENS[3],
+];
+
+/* Ligar ou desligar a empresa de obra. Ela usa as mesmas regras da conta de
+   outro ramo (nada de imóvel, corretor nem "imobiliária" na tela), já montada:
+   o assistente não abre sozinho para montar a conta. Desligar volta às
+   palavras de imobiliária; o funil e as mensagens criados ficam. */
+export function definirObra(orgId, ligada, user) {
+  db.prepare("UPDATE orgs SET obra = ? WHERE id = ?").run(ligada ? 1 : null, orgId);
+  if (!ligada) { db.prepare("UPDATE orgs SET negocio = NULL, negocio_montado_em = NULL WHERE id = ? AND negocio = ?").run(orgId, RAMO_OBRA); return; }
+  if (negocioDa(orgId)) return;
+  // As mensagens de imóvel nascem sozinhas quando a conversa abre; as que ninguém editou saem.
+  for (const m of MENSAGENS_IMOBILIARIA) db.prepare("DELETE FROM mensagens_rapidas WHERE org_id = ? AND corpo = ? AND midia_url IS NULL").run(orgId, m.corpo);
+  aplicarKitNegocio(orgId, RAMO_OBRA, user, MENSAGENS_OBRA);
+  marcarMontado(orgId);
+}
+
 /* Liga o modo e aplica o pacote base. `user` é quem pediu (o dono no cadastro). */
-export function aplicarKitNegocio(orgId, ramo, user) {
+export function aplicarKitNegocio(orgId, ramo, user, mensagens = MENSAGENS) {
   const feito = { funis: 0, mensagens: 0, avisos: [] };
   const r = ramoDe(ramo);
   if (!r) return { erro: "Diga qual é o ramo do negócio." };
@@ -94,7 +118,7 @@ export function aplicarKitNegocio(orgId, ramo, user) {
   // Mensagens prontas genéricas (com elas, as de imobiliária não são semeadas).
   const tem = new Set(db.prepare("SELECT titulo FROM mensagens_rapidas WHERE org_id = ?").all(orgId).map(x => chave(x.titulo)));
   let ordem = db.prepare("SELECT COALESCE(MAX(ordem), -1) m FROM mensagens_rapidas WHERE org_id = ?").get(orgId).m;
-  for (const [titulo, corpo] of MENSAGENS) {
+  for (const [titulo, corpo] of mensagens) {
     if (tem.has(chave(titulo))) continue;
     db.prepare("INSERT INTO mensagens_rapidas (id,org_id,titulo,corpo,ordem,ativo,criado_por,created_at) VALUES (?,?,?,?,?,1,?,?)")
       .run(randomUUID(), orgId, titulo, corpo, ++ordem, user?.id || null, agora);

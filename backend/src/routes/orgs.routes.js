@@ -67,6 +67,7 @@ import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/
 import { ligarModo as ligarModoEmpreendimento } from "../services/lotes.js";
 import { liberarAgente } from "../services/agente-caderno.js";
 import { liberarMaquinas } from "../services/maquinas.js";
+import { definirObra } from "../services/kit-negocio.js";
 import { aplicarKitReserva } from "../services/kit-reserva.js";
 import { aplicarKitCca, ligarCorrespondente } from "../services/kit-cca.js";
 
@@ -808,7 +809,7 @@ r.post("/:id/maquinas", (req, res) => {
   const org = db.prepare("SELECT * FROM orgs WHERE id = ?").get(req.params.id);
   if (!org) return res.status(404).json({ error: "Conta não encontrada." });
   // `obra`: a conta é de empresa de obra, e o menu fica só com o que o escritório dela usa.
-  if (typeof req.body?.obra === "boolean") { db.prepare("UPDATE orgs SET obra = ? WHERE id = ?").run(req.body.obra ? 1 : null, org.id); return res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) }); }
+  if (typeof req.body?.obra === "boolean") { definirObra(org.id, req.body.obra, req.user); return res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) }); }
   if (typeof req.body?.liberada !== "boolean") return res.status(400).json({ error: "Diga se fica liberado ou não." });
   liberarMaquinas(org.id, req.body.liberada);
   console.log(`[master] ${req.user.name} ${req.body.liberada ? "liberou" : "retirou"} o checklist de máquinas em ${org.name}`);

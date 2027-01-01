@@ -112,9 +112,9 @@ const paraVitrine = (p) => ({
    nome da conta. */
 r.get("/publico/convite", (req, res) => {
   const codigo = String(req.query.c || "").trim().toUpperCase().slice(0, 60);
-  const org = codigo ? db.prepare("SELECT correspondente, tipo FROM orgs WHERE adm_code = ?").get(codigo) : null;
+  const org = codigo ? db.prepare("SELECT correspondente, tipo, obra FROM orgs WHERE adm_code = ?").get(codigo) : null;
   res.set("Cache-Control", "no-store");
-  res.json({ correspondente: !!(org && org.correspondente), autonomo: !!(org && org.tipo === "autonomo") });
+  res.json({ correspondente: !!(org && org.correspondente), obra: !!(org && org.obra), autonomo: !!(org && org.tipo === "autonomo") });
 });
 
 r.get("/publico/paises", (_req, res) => {

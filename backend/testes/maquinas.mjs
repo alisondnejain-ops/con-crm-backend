@@ -134,6 +134,15 @@ await caso("mudar o checklist vale na hora; checklist em uso não se apaga", asy
   const novos = [...mod.itens.slice(1), { texto: "Ar da cabine", grave: false }]; await a("PUT", "/maquinas/modelos/" + mod.id, { nome: "Pá", itens: novos });
   const d = (await livre("GET", `/m/${pa.token}/dados`)).d; assert.equal(d.itens.at(-1).texto, "Ar da cabine"); assert.equal((await a("DELETE", "/maquinas/modelos/" + mod.id)).s, 409); assert.equal((await b("PUT", "/maquinas/modelos/" + mod.id, { nome: "x", itens: novos })).s, 404);
 });
+await caso("empresa de obra: sai tudo de imobiliária, e desligar volta", async () => {
+  const { definirObra } = await import("../src/services/kit-negocio.js"), org = id => db.prepare("SELECT obra, negocio, negocio_montado_em FROM orgs WHERE id = ?").get(id);
+  await a("GET", "/config/mensagens"); await b("GET", "/config/mensagens"); assert.ok((await a("GET", "/config/mensagens")).d.mensagens.some(m => /casa própria/.test(m.corpo)));
+  definirObra("A", true); definirObra("A", true); const ms = (await a("GET", "/config/mensagens")).d.mensagens;
+  assert.ok(!ms.some(m => /imobili|imóvel|casa própria|simulação/i.test(m.corpo))); assert.equal(ms.length, 4); assert.ok(ms.some(m => m.titulo === "Dados da entrega"));
+  assert.ok(org("A").negocio && org("A").negocio_montado_em, "o assistente não abre para montar a conta"); assert.ok((await b("GET", "/config/mensagens")).d.mensagens.some(m => /casa própria/.test(m.corpo)), "a outra conta não muda");
+  const fs2 = (await a("GET", "/pipelines")).d; assert.ok(!JSON.stringify((fs2.pipelines || fs2).filter(p => p.is_active)).includes("Aprovação"));
+  definirObra("A", false); assert.deepEqual(org("A"), { obra: null, negocio: null, negocio_montado_em: null });
+});
 await caso("código trocado, máquina apagada e conta retirada: a página para de abrir", async () => {
   await a("POST", `/maquinas/lista/${pa.id}/codigo`); assert.equal((await livre("GET", `/m/${pa.token}/dados`)).s, 404); const novo = M.maquinaDe("A", pa.id).token; assert.equal((await livre("GET", `/m/${novo}/dados`)).s, 200);
   await a("DELETE", "/maquinas/lista/" + ca.id); assert.equal((await livre("GET", `/m/${ca.token}/dados`)).s, 404); assert.ok(db.prepare("SELECT 1 FROM maq_envios WHERE maquina_id = ?").get(ca.id), "o histórico fica");
