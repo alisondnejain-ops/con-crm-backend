@@ -137,7 +137,7 @@ function falhaDoServico(detalhe) {
 }
 
 /* Áudio → texto. Devolve {ok, texto, segundos} ou {ok:false, erro}. */
-export async function transcreverAudio(buffer) {
+export async function transcreverAudio(buffer, { vocabulario } = {}) {
   if (!transcricaoConfigurada()) return { ok: false, erro: "A transcrição de áudio não está ligada nesta instalação." };
   let mp3;
   try { mp3 = await paraMp3(buffer); }
@@ -149,7 +149,7 @@ export async function transcreverAudio(buffer) {
   form.append("model", modeloTranscricao());
   form.append("response_format", "json");
   // Vocabulário do atendimento: ajuda o serviço a escrever certo o que mais se fala aqui.
-  form.append("prompt", "Áudio de WhatsApp de um cliente para uma imobiliária: imóvel, apartamento, casa, terreno, financiamento, entrada, FGTS, Caixa, Minha Casa Minha Vida, condomínio, aluguel, visita.");
+  form.append("prompt", vocabulario || "Áudio de WhatsApp de um cliente para uma imobiliária: imóvel, apartamento, casa, terreno, financiamento, entrada, FGTS, Caixa, Minha Casa Minha Vida, condomínio, aluguel, visita.");
   let res, corpo;
   try {
     res = await fetch(urlTranscricao(), {

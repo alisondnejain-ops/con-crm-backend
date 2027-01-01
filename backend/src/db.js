@@ -2915,6 +2915,186 @@ db.exec("CREATE INDEX IF NOT EXISTS idx_plantao_locais_org ON plantao_locais(org
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_presenca_unica_local ON plantao_presencas(org_id, local_id, dia, turno, user_id)");
 }
 
+/* AGENTE ADMINISTRATIVA (01/01/2027, pedido do Ali para uma empresa de obra e jazida — ver
+   services/agente-caderno.js e services/agente-admin.js). Nulo em toda conta:
+   nada muda sem o master ligar. Dinheiro em CENTAVOS inteiros, sempre. */
+{
+  const o = db.prepare("PRAGMA table_info(orgs)").all().map(c => c.name);
+  if (!o.includes("agente_admin")) db.exec("ALTER TABLE orgs ADD COLUMN agente_admin INTEGER");
+  db.exec(`CREATE TABLE IF NOT EXISTS agente_config (
+    org_id TEXT PRIMARY KEY,
+    ligada INTEGER NOT NULL DEFAULT 0,
+    autorizados TEXT NOT NULL DEFAULT '[]',     -- [{nome, telefone, relatorio}]
+    materiais TEXT NOT NULL DEFAULT '[]',       -- [{nome, preco}] preço do m³ em centavos, ou nulo
+    frete_km INTEGER,                           -- centavos por km, ou nulo
+    frete_ida_volta INTEGER NOT NULL DEFAULT 0,
+    relatorio_hora TEXT NOT NULL DEFAULT '17:00',
+    relatorio_destino TEXT NOT NULL DEFAULT 'pessoas',  -- pessoas | grupo
+    grupo_id TEXT,                              -- wa_grupos.id
+    caixa_inicial INTEGER,                      -- dinheiro vivo contado, em centavos
+    caixa_desde INTEGER,                        -- quando foi contado
+    ultimo_relatorio_dia TEXT,
+    updated_at INTEGER
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS agente_rascunhos (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL,
+    numero INTEGER NOT NULL,
+    phone TEXT NOT NULL,
+    operacao TEXT NOT NULL DEFAULT 'novo',      -- novo | correcao | cancelamento
+    lancamento_id TEXT,
+    dados TEXT NOT NULL,
+    midia_url TEXT,
+    enviado_em INTEGER NOT NULL,
+    mostrado_em INTEGER,
+    mostrado_wa_id TEXT,
+    status TEXT NOT NULL DEFAULT 'aberto',      -- aberto | lancado | descartado
+    created_at INTEGER NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_agente_rascunhos ON agente_rascunhos(org_id, phone, status)");
+  db.exec(`CREATE TABLE IF NOT EXISTS agente_lancamentos (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL,
+    numero INTEGER NOT NULL,
+    tipo TEXT NOT NULL,                         -- venda | recebimento | gasto | retirada
+    centro TEXT NOT NULL,                       -- jazida | obra
+    valor INTEGER NOT NULL DEFAULT 0,
+    forma TEXT,
+    vencimento TEXT,
+    cliente TEXT,
+    recibo TEXT,
+    venda_id TEXT,                              -- recebimento: a venda a prazo que ele paga
+    dados TEXT NOT NULL,
+    midia_url TEXT,
+    enviado_em INTEGER NOT NULL,                -- quando chegou à agente (o horário do relatório)
+    dia TEXT NOT NULL,                          -- dia do relatório em que entra
+    autor_nome TEXT,
+    autor_phone TEXT,
+    status TEXT NOT NULL DEFAULT 'valendo',     -- valendo | cancelado
+    created_at INTEGER NOT NULL,
+    UNIQUE (org_id, numero)
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_agente_lanc_dia ON agente_lancamentos(org_id, dia)");
+  db.exec(`CREATE TABLE IF NOT EXISTS agente_historico (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL,
+    lancamento_id TEXT NOT NULL,
+    operacao TEXT NOT NULL,                     -- correcao | cancelamento
+    antes TEXT NOT NULL,
+    depois TEXT NOT NULL,
+    dia TEXT NOT NULL,
+    autor_nome TEXT,
+    created_at INTEGER NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_agente_hist ON agente_historico(org_id, dia)");
+  db.exec(`CREATE TABLE IF NOT EXISTS agente_mensagens (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL,
+    canal_id TEXT,
+    phone TEXT NOT NULL,
+    direcao TEXT NOT NULL,                      -- in | out
+    texto TEXT,
+    tipo TEXT,
+    content TEXT,
+    midia_url TEXT,
+    midia_mime TEXT,
+    citada TEXT,
+    wa_id TEXT,
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    processada_em INTEGER,
+    erro TEXT,
+    created_at INTEGER NOT NULL
+  )`);
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_agente_msg_wa ON agente_mensagens(org_id, direcao, wa_id) WHERE wa_id IS NOT NULL");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_agente_msg_phone ON agente_mensagens(org_id, phone, created_at)");
+  db.exec(`CREATE TABLE IF NOT EXISTS agente_relatorios (
+    org_id TEXT NOT NULL,
+    dia TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    enviado_em INTEGER,
+    enviados TEXT NOT NULL DEFAULT '[]',        -- destinos que já receberam
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    tentado_em INTEGER,
+    erro TEXT,
+    PRIMARY KEY (org_id, dia)
+  )`);
+}
+/* CHECKLIST DE MÁQUINAS (01/01/2027, pedido do Ali — ver services/maquinas.js).
+   Nulo em toda conta: nada muda sem o master ligar. */
+{
+  const o = db.prepare("PRAGMA table_info(orgs)").all().map(c => c.name);
+  if (!o.includes("maquinas")) db.exec("ALTER TABLE orgs ADD COLUMN maquinas INTEGER");
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_config (
+    org_id TEXT PRIMARY KEY,
+    contatos TEXT NOT NULL DEFAULT '[]',        -- [{nome, telefone, grave, faltas, pecas}]
+    dias TEXT NOT NULL DEFAULT '[1,2,3,4,5,6]', -- dias em que se trabalha (0 = domingo)
+    hora_limite TEXT NOT NULL DEFAULT '08:30',  -- depois dela sai o aviso de quem não fez
+    faltas_dia TEXT                             -- último dia em que esse aviso foi montado
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_modelos (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT NOT NULL,
+    itens TEXT NOT NULL,                        -- [{id, texto, grave}]
+    created_at INTEGER NOT NULL
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_maquinas (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, modelo_id TEXT NOT NULL,
+    nome TEXT NOT NULL, placa TEXT,
+    medidor TEXT NOT NULL DEFAULT 'horas',      -- horas | km | nao
+    token TEXT NOT NULL UNIQUE,                 -- o que vai no código colado na máquina
+    parada INTEGER NOT NULL DEFAULT 0,          -- em manutenção: não é cobrada
+    folga_dia TEXT,                             -- "não rodou hoje"
+    arquivada_em INTEGER, created_at INTEGER NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_maq_org ON maq_maquinas(org_id)");
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_operadores (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT NOT NULL, ativo INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_envios (
+    id TEXT PRIMARY KEY,                        -- nasce no celular: reenviar não duplica
+    org_id TEXT NOT NULL, maquina_id TEXT NOT NULL, operador_id TEXT, operador_nome TEXT NOT NULL,
+    dia TEXT NOT NULL, feito_em INTEGER NOT NULL, recebido_em INTEGER NOT NULL, segundos INTEGER,
+    medida REAL, foto_url TEXT, respostas TEXT NOT NULL, problemas INTEGER NOT NULL, grave INTEGER NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_maq_envios ON maq_envios(org_id, dia, maquina_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_maq_envios_maq ON maq_envios(maquina_id, feito_em)");
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_problemas (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, maquina_id TEXT NOT NULL, item_id TEXT NOT NULL, item TEXT NOT NULL,
+    grave INTEGER NOT NULL, obs TEXT, foto_url TEXT, operador_nome TEXT, vezes INTEGER NOT NULL DEFAULT 1,
+    aberto_em INTEGER NOT NULL, ultimo_em INTEGER NOT NULL, peca TEXT,
+    resolvido_em INTEGER, resolvido_por TEXT
+  )`);
+  // O mesmo item com problema em aberto é UM problema, não um por dia.
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_maq_problema_aberto ON maq_problemas(maquina_id, item_id) WHERE resolvido_em IS NULL");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_maq_problemas ON maq_problemas(org_id, resolvido_em)");
+  /* A AUTORIZAÇÃO do superior fica no problema (é ele que foi aceito) e cada
+     decisão fica guardada à parte, com quem e quando. lib: hoje | conserto | nao. */
+  const pr = db.prepare("PRAGMA table_info(maq_problemas)").all().map(c => c.name);
+  for (const c of ["lib TEXT", "lib_dia TEXT", "lib_por TEXT", "lib_em INTEGER", "lib_obs TEXT", "atencao INTEGER NOT NULL DEFAULT 0"])
+    if (!pr.includes(c.split(" ")[0])) db.exec("ALTER TABLE maq_problemas ADD COLUMN " + c);
+  if (!pr.includes("audio_url")) db.exec("ALTER TABLE maq_problemas ADD COLUMN audio_url TEXT");
+  // Checklist errado: refeito pelo operador ou desconsiderado pelo escritório. Não conta mais, mas fica à vista.
+  for (const c of ["anulado_em INTEGER", "anulado_por TEXT"])
+    if (!db.prepare("PRAGMA table_info(maq_envios)").all().some(x => x.name === c.split(" ")[0])) db.exec("ALTER TABLE maq_envios ADD COLUMN " + c);
+  // Empresa de obra: o menu fica só com o que o escritório dela usa.
+  if (!o.includes("obra")) db.exec("ALTER TABLE orgs ADD COLUMN obra INTEGER");
+  // O "OK" do operador: não está 100%, mas roda. Fica anotado, sem pedir autorização.
+  if (!db.prepare("PRAGMA table_info(maq_envios)").all().some(c => c.name === "atencoes")) db.exec("ALTER TABLE maq_envios ADD COLUMN atencoes INTEGER NOT NULL DEFAULT 0");
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_decisoes (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, maquina_id TEXT NOT NULL, decisao TEXT NOT NULL,
+    itens TEXT NOT NULL, obs TEXT, por TEXT NOT NULL, via TEXT NOT NULL, created_at INTEGER NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_maq_decisoes ON maq_decisoes(maquina_id, created_at)");
+  // O link que vai no WhatsApp de cada superior: diz quem é a pessoa, e vence.
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_links (
+    token TEXT PRIMARY KEY, org_id TEXT NOT NULL, maquina_id TEXT NOT NULL, nome TEXT NOT NULL, telefone TEXT NOT NULL, created_at INTEGER NOT NULL
+  )`);
+  // Fila dos avisos no WhatsApp: a chave impede mandar o mesmo duas vezes.
+  db.exec(`CREATE TABLE IF NOT EXISTS maq_avisos (
+    chave TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT, telefone TEXT NOT NULL, texto TEXT NOT NULL,
+    created_at INTEGER NOT NULL, tentativas INTEGER NOT NULL DEFAULT 0, tentado_em INTEGER, enviado_em INTEGER, erro TEXT
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_maq_avisos ON maq_avisos(enviado_em, created_at)");
+}
 export default db;
 
 /* MODO EMPREENDIMENTO E ESPELHO DE LOTES (11/11/2026, pedido do Ali para a

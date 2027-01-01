@@ -33,7 +33,7 @@ export const claudeConfigurado = () => !!chave();
 /* Modelos com o retry automático do lado da Anthropic quando um filtro de
    segurança recusa o pedido por engano (`fallbacks: "default"`). Nos outros
    o parâmetro não existe e o pedido seria recusado. */
-const COM_FALLBACK = new Set(["claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-fable-5", "claude-sonnet-5-5"]);
+const COM_FALLBACK = new Set(["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-fable-5", "claude-sonnet-5-5"]);
 // O Haiku 4.5 não tem `effort`: mandar o campo dá erro. O Haiku 5.5 tem.
 const SEM_EFFORT = (m) => /haiku-4/.test(m);
 
@@ -50,6 +50,8 @@ export const ferramentaDePesquisa = (max_uses) => ({
    fora da tabela vira custo nulo — o painel diz que não sabe, em vez de
    inventar. */
 const PRECOS = {
+  "claude-opus-5-6": { entrada: 4, saida: 20, cache: 0.2 },
+  "claude-sonnet-5-6": { entrada: 2, saida: 10, cache: 0.1 },
   "claude-opus-5-5": { entrada: 4, saida: 20, cache: 0.2 },
   "claude-sonnet-5-5": { entrada: 2, saida: 10, cache: 0.2 },
   // Haiku 5.5: este é o preço até 100 mil tokens de pedido (acima disso é 5x;
@@ -73,9 +75,10 @@ export function custoDaChamada(modelo, u) {
    lista de ferramentas são iguais em toda chamada, e é isso que torna uma
    conversa de dez idas e voltas barata — da segunda chamada em diante, quase
    toda a entrada é lida do cache. */
-export async function chamarClaude({ system, messages, tools, tool_choice, max_tokens = 16000, effort = "medium", timeoutMs = 180000 }) {
+export async function chamarClaude({ system, messages, tools, tool_choice, max_tokens = 16000, effort = "medium", timeoutMs = 180000, modelo = null }) {
   if (!claudeConfigurado()) return { ok: false, erro: "A IA não está configurada neste servidor." };
-  const model = MODELO_ASSISTENTE();
+  // `modelo`: quem precisa de outro que não o do assistente (a agente administrativa lê nota com um mais forte).
+  const model = modelo || MODELO_ASSISTENTE();
   const corpo = {
     model, max_tokens, system, messages,
     cache_control: { type: "ephemeral" },

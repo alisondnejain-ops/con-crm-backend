@@ -63,7 +63,8 @@ const ROTULOS = { resumo: "Resumo da conversa", print_simulacao: "Leitura do pri
   etapa: "Leitura da etapa do funil", temperatura: "Leitura da temperatura do lead",
   assistente: "Assistente de configuração", consulta: "Assistente (consulta da equipe)", suporte: "Suporte (triagem pela IA)",
   proxima_mensagem: "Sugestão da próxima mensagem", fluxo_ia: "IA no fluxo",
-  transcricao: "Transcrição de áudio", leitura_imagem: "Leitura de foto do cliente" };
+  transcricao: "Transcrição de áudio", leitura_imagem: "Leitura de foto do cliente",
+  agente_admin: "Agente administrativa" };
 
 /* O painel de consumo: total da imobiliária, por pessoa e por recurso.
 

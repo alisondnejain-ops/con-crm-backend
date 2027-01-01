@@ -1362,6 +1362,7 @@ const ICO={
   msg:<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>,
   boia:<><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/><path d="M5.3 5.3l3.9 3.9M14.8 14.8l3.9 3.9M14.8 9.2l3.9-3.9M5.3 18.7l3.9-3.9"/></>,
   pin:<React.Fragment><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></React.Fragment>,
+  trator:<React.Fragment><circle cx="7" cy="17" r="4"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M4 13V5h7l2 7h7v4M11 17h5"/></React.Fragment>,
   cartao:<React.Fragment><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></React.Fragment>,
   link:<React.Fragment><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></React.Fragment>,
   edit:<React.Fragment><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></React.Fragment>,
@@ -2542,6 +2543,25 @@ function ConCRM(){
     definirCorrespondente:(id,ligado)=>api(`/orgs/${id}/correspondente`,{method:"POST",body:{ligado}}),
     aplicarKitReserva:(id)=>api(`/orgs/${id}/empreendimento/kit-reserva`,{method:"POST",body:{}}),
     // Só leads do formulário (11/11/2026, services/so-formulario.js).
+    // Agente administrativa (services/agente-admin.js).
+    liberarAgente:(id,liberada)=>api(`/orgs/${id}/agente`,{method:"POST",body:{liberada}}),
+    // Checklist de máquinas (services/maquinas.js).
+    liberarMaquinas:(id,liberada)=>api(`/orgs/${id}/maquinas`,{method:"POST",body:{liberada}}),
+    modoObra:(id,obra)=>api(`/orgs/${id}/maquinas`,{method:"POST",body:{obra}}),
+    maquinas:(caminho="",method="GET",body)=>api("/maquinas"+caminho,{method,body}),
+    pdfMaquinas:async(caminho,nome)=>{
+      const res=await fetch(API+"/maquinas/pdf/"+caminho,{headers:TOKEN?{Authorization:"Bearer "+TOKEN}:{}});
+      if(!res.ok){ const e=await res.json().catch(()=>({})); throw new Error(e.error||"Não consegui gerar o PDF."); }
+      const blob=await res.blob(), arq=new File([blob],nome,{type:"application/pdf"});
+      // No celular instalado não existe "baixar": a folha de compartilhar salva e manda.
+      if(/iPhone|iPad|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[arq]})){
+        try{ await navigator.share({files:[arq]}); return; }catch(e){ if(e.name==="AbortError") return; } }
+      const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=nome;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+    },
+    agente:()=>api("/agente"),
+    salvarAgente:(dados)=>api("/agente/config",{method:"PUT",body:dados}),
+    diaDaAgente:(dia)=>api(`/agente/dia/${dia}`),
     definirSoFormulario:(id,ligado)=>api(`/orgs/${id}/so-formulario`,{method:"POST",body:{ligado}}),
     previaEspontaneos:(id)=>api(`/orgs/${id}/so-formulario/previa`),
     retirarEspontaneos:(id)=>api(`/orgs/${id}/so-formulario/retirar`,{method:"POST",body:{confirmar:"RETIRAR"}}),
@@ -5645,6 +5665,8 @@ function BotaoFerramentasHub({conta,acoes,aoMudar,compacto,curto}){
             lotes da planilha); aplicar de novo não duplica nada. */}
         {conta.tipo!=="autonomo"&&<QuadroEmpreendimento conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>}
         <QuadroCorrespondente conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
+        <QuadroMaquinas conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
+        <QuadroAgente conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         <QuadroSoFormulario conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         {/* A FILA PELA PRIMEIRA ETAPA (11/11/2026, pedido do Fernando para a
             VJ): a régua nova dos indicadores do SDR e da fila da Catraca.
@@ -8941,6 +8963,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
      plano no celular jogava todo mundo de volta na tela inicial do papel dele,
      no meio do atendimento. */
   const [view,setView]=usarEscolha("view",role==="adm"?"dashboard":role==="sdr"?"catraca":"atendimento");
+  // Empresa de obra: abre em Máquinas, e tela de imobiliária guardada no aparelho não reaparece.
+  useEffect(()=>{ if(org&&org.obra&&org.maquinas&&podeGerir(session)&&!["maquinas","agente","atendimento","conversas","equipe","config","conta"].includes(view)) setView("maquinas"); },[org&&org.id,org&&org.obra,view]);
   // Voltando da janela do Facebook ("Conectar com Facebook"): abre onde a pessoa estava.
   useEffect(()=>{ if(RETORNO_META&&podeGerir(session)) setView("config"); },[]);
   useEffect(()=>{ if(RETORNO_GOOGLE) setView("conta"); },[]);
@@ -9207,6 +9231,15 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
     // Conta de outro ramo (services/kit-negocio.js): saem Imóveis (com os portais) e Plantão.
     .filter(item=>!(org&&org.negocio&&(item[0]==="imoveis"||item[0]==="plantao")))
     .flatMap(item=>org&&org.empreendimento&&item[0]==="funil"?[item,["lotes","pin","Lotes","Principal"]]:[item])
+    /* EMPRESA DE OBRA (01/01/2027, Ali: "corretor, atendente, SDR, isso não
+       existe lá; só o escritório usa o sistema"). Sai tudo que é de imóvel e de
+       equipe de vendas; operador nunca entra, ele só usa a etiqueta. */
+    .filter(item=>!(org&&org.obra)||["atendimento","conversas","equipe","config","conta"].includes(item[0]))
+    .map(item=>org&&org.obra&&item[0]==="equipe"?[item[0],item[1],"Escritório",...item.slice(3)]:item)
+    // Checklist de máquinas (01/01/2027): só na conta liberada, para a gestão.
+    .concat(org&&org.maquinas&&podeGerir(session)?[["maquinas","trator","Máquinas","Principal"]]:[])
+    // Agente administrativa (01/01/2027): só na conta liberada, e só para a diretoria.
+    .concat(org&&org.agente_admin&&ehDiretoria(session)?[["agente","cartao","Agente","Principal"]]:[])
     .concat(org&&org.tipo==="interna"?[["suporte","boia","Suporte","Principal"]]:[])
     /* Disparos e Fluxos só existem para a conta que o CETRO liberou; sem a
        ferramenta, o grupo Marketing fica só com Formulários. */
@@ -9232,7 +9265,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   NAV.splice(0,NAV.length,...ordenarMenu(NAV,session.menu_ordem));
   const sozinho=!!(org&&org.tipo==="autonomo");
   ORG_ATUAL.nome=(org&&org.nome)||"";
-  const TITLES={dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cartas:"Cartas de crédito",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",anuncios:"Marketing · Criar anúncio",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
+  const TITLES={maquinas:"Checklist de máquinas",agente:"Agente administrativa",dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cartas:"Cartas de crédito",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",anuncios:"Marketing · Criar anúncio",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
   /* Dentro do sistema o título segue a tela aberta, e leva o nome da
      imobiliária junto: o master trabalha com várias abas, uma por cliente, e
      "Atendimento | CETRO" repetido quatro vezes não ajudaria em nada. */
@@ -9377,6 +9410,8 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
         {(podeGerir(session)||liberou("marketing.fluxos"))&&view==="fluxos"&&<FluxosDeMarketing acoes={acoes} org={org} isMobile={isMobile}/>}
         {(podeGerir(session)||liberou("marketing.redes"))&&view==="redes"&&org&&org.marketing_liberado&&<RedesSociais acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {/* Catálogo aberto a todos: é o que tira a equipe do grupo de WhatsApp. */}
+        {view==="maquinas"&&org&&org.maquinas&&podeGerir(session)&&<TelaMaquinas acoes={acoes} isMobile={isMobile}/>}
+        {view==="agente"&&org&&org.agente_admin&&ehDiretoria(session)&&<TelaAgente acoes={acoes} isMobile={isMobile}/>}
         {view==="lotes"&&org&&org.empreendimento&&<TelaLotes acoes={acoes} session={session} isMobile={isMobile} leads={leads} abrirConversa={openLead}/>}
         {view==="plantao"&&!contaInterna()&&!contaEmpreendimento()&&!contaNegocio()&&<Plantao {...{acoes,session,pessoas,isMobile,podeEditar:supervisor||liberou("plantao.escala","editar")}}/>}
         {view==="imoveis"&&!contaInterna()&&!contaEmpreendimento()&&!contaCorrespondente()&&!contaNegocio()&&<Imoveis {...{acoes,session,pessoas,equipeToda,isMobile,supervisor}}/>}
@@ -29813,5 +29848,354 @@ function QuadroEmpreendimento({conta,acoes,aoMudar,ocupado,setOcupado}){
       {(feito.qualificacao||[]).length?<div style={{marginTop:4}}>{feito.qualificacao.join(" · ")}.</div>:null}
       {(feito.avisos||[]).length?<div style={{color:C.hot,marginTop:4}}>{feito.avisos.join(" ")}</div>:null}
     </div>}
+  </div>;
+}
+
+/* ===== AGENTE ADMINISTRATIVA (01/01/2027, pedido do Ali para uma empresa de obra e jazida) =====
+
+   Duas abas: o DIA (relatório e lançamentos, igual ao que vai no WhatsApp) e
+   os AJUSTES. Lançar e corrigir é pela conversa com a agente, não aqui: um
+   caminho só para mexer em dinheiro. Regras em services/agente-caderno.js. */
+const dinheiroBR=(c)=>(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const numeroDe=(t)=>{ const s=String(t??"").trim(); if(!s) return null; return Number(s.includes(",")||/^\d{1,3}(\.\d{3})+$/.test(s)?s.replace(/\./g,"").replace(",","."):s); };
+const textoDoNumero=(n)=>n===null||n===undefined?"":String(n).replace(".",",");
+const diaMais=(d,n)=>new Date(Date.parse(d+"T12:00:00Z")+n*86400000).toISOString().slice(0,10);
+const diaCurto=(d)=>d?d.split("-").reverse().join("/"):"";
+
+function TelaAgente({acoes,isMobile}){
+  const [d,setD]=useState(null), [erro,setErro]=useState(""), [aba,setAba]=useState("dia");
+  useEffect(()=>{ acoes.agente().then(setD).catch(e=>setErro(e.message)); },[]);
+  if(erro&&!d) return <div style={{padding:20,color:C.hot}}>{erro}</div>;
+  if(!d) return <div style={{padding:20,color:C.faint}}>Carregando a agente…</div>;
+  const avisos=[
+    !d.config.ligada&&"A agente está desligada. Preencha os ajustes e ligue.",
+    !d.pronto.whatsapp&&"O WhatsApp desta conta não está conectado. Conecte em Configurações → Conexão.",
+    !d.pronto.ia&&"A IA não está configurada neste servidor: a agente não consegue ler as notas.",
+    !d.pronto.audio&&"A transcrição de áudio não está ligada: ela lê foto e texto, mas não ouve áudio.",
+    ...d.relatorios.filter(r=>!r.enviado_em).map(r=>`O relatório de ${diaCurto(r.dia)} não saiu${r.erro?`: ${r.erro}`:"."} Ela continua tentando.`),
+    ...d.falhas.map(f=>`${new Date(f.created_at).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}: ${f.direcao==="out"?"uma resposta não saiu":"uma mensagem não foi lida"} (${f.erro}).`),
+  ].filter(Boolean);
+  return <div style={{height:"100%",overflowY:"auto",padding:isMobile?"14px 16px 90px":"28px 32px"}}>
+    <div style={{maxWidth:980,margin:"0 auto"}}>
+      <AbasLinha abas={[["dia","O dia"],["ajustes","Ajustes"]]} ativa={aba} aoMudar={setAba}/>
+      {avisos.length>0&&<div role="status" style={{background:C.amberSoft,color:C.ink,borderRadius:12,padding:"10px 14px",fontSize:13,lineHeight:1.55,marginBottom:14}}>
+        {avisos.map((a,i)=><div key={i}>{a}</div>)}</div>}
+      {aba==="dia"?<DiaDaAgente acoes={acoes} estado={d} isMobile={isMobile}/>:<AjustesDaAgente acoes={acoes} estado={d} aoSalvar={setD} isMobile={isMobile}/>}
+    </div>
+  </div>;
+}
+
+function DiaDaAgente({acoes,estado,isMobile}){
+  const [dia,setDia]=useState(estado.hoje), [r,setR]=useState(null), [erro,setErro]=useState(""), [copiou,setCopiou]=useState(false);
+  useEffect(()=>{ let vivo=true; setErro("");
+    const ver=()=>acoes.diaDaAgente(dia).then(x=>vivo&&setR(x)).catch(e=>vivo&&setErro(e.message));
+    ver(); const t=setInterval(ver,60000); return()=>{vivo=false; clearInterval(t);}; },[dia]);
+  const cartaoStyle={background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:14};
+  const numero=(rotulo,valor)=><div style={cartaoStyle}>
+    <div style={{color:C.sub,fontSize:12,fontWeight:600}}>{rotulo}</div>
+    <div style={{fontFamily:DISPLAY,color:C.ink,fontSize:19,fontWeight:700,marginTop:2}}>{valor}</div></div>;
+  const copiar=()=>navigator.clipboard.writeText(r.relatorio).then(()=>{setCopiou(true); setTimeout(()=>setCopiou(false),2000);}).catch(()=>setErro("Não consegui copiar. Selecione o texto e copie."));
+  const NOME={venda:"Venda",recebimento:"Recebimento",gasto:"Gasto",retirada:"Retirada"};
+  return <div style={{display:"flex",flexDirection:"column",gap:12}}>
+    <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+      <button style={BOTAO_SECUNDARIO} onClick={()=>setDia(diaMais(dia,-1))} aria-label="Dia anterior">‹</button>
+      <input type="date" aria-label="Dia" value={dia} onChange={e=>e.target.value&&setDia(e.target.value)} style={{border:`1px solid ${C.line}`,borderRadius:11,padding:"8px 10px",fontFamily:FONT,fontSize:13,color:C.ink,background:C.card}}/>
+      <button style={BOTAO_SECUNDARIO} onClick={()=>setDia(diaMais(dia,1))} aria-label="Próximo dia">›</button>
+      {dia!==estado.hoje&&<button style={BOTAO_SECUNDARIO} onClick={()=>setDia(estado.hoje)}>Hoje</button>}
+      <span style={{color:C.faint,fontSize:12}}>O que é lançado depois das {estado.config.relatorio_hora} entra no dia seguinte.</span>
+    </div>
+    {erro&&<div style={{color:C.hot,fontSize:13}}>{erro}</div>}
+    {r&&r.dia===dia?<React.Fragment>
+      <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(2,minmax(0,1fr))":"repeat(4,minmax(0,1fr))",gap:10}}>
+        {numero("Entrou no dia",dinheiroBR(r.totais.entrou))}{numero("Saiu no dia",dinheiroBR(r.totais.saiu))}
+        {numero("Dinheiro vivo agora",r.caixa_agora===null?"Não informado":dinheiroBR(r.caixa_agora))}{numero("A receber",dinheiroBR(r.a_receber))}
+      </div>
+      <div style={cartaoStyle}>
+        <div style={{display:"flex",alignItems:"center",marginBottom:8}}><b style={{flex:1,color:C.ink,fontSize:14}}>Relatório</b>
+          <button style={BOTAO_SECUNDARIO} onClick={copiar}>{copiou?"Copiado":"Copiar"}</button></div>
+        <div style={{whiteSpace:"pre-wrap",color:C.ink,fontSize:13,lineHeight:1.6,overflowWrap:"anywhere"}}>{r.relatorio.split("*").map((p,i)=>i%2?<b key={i}>{p}</b>:p)}</div>
+      </div>
+      {r.lancamentos.length>0&&<div style={cartaoStyle}>
+        <b style={{color:C.ink,fontSize:14}}>Lançamentos</b>
+        {r.lancamentos.map(l=><div key={l.id} style={{borderTop:`1px solid ${C.line}`,marginTop:10,paddingTop:10,display:"flex",gap:10,fontSize:13}}>
+          <div style={{flex:1,minWidth:0}}><div style={{color:C.ink,fontWeight:700}}>{l.numero} · {NOME[l.tipo]}</div>
+            <div style={{color:C.sub,lineHeight:1.5}}>{l.linhas.join(" · ")}</div>
+            <div style={{color:C.faint,fontSize:12}}>{new Date(l.enviado_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}{l.autor?` · ${l.autor}`:""}{l.midia_url?<React.Fragment> · <a href={l.midia_url} target="_blank" rel="noopener noreferrer" style={{color:C.green}}>ver a nota</a></React.Fragment>:null}</div></div>
+          {l.valor>0&&<b style={{color:C.ink,whiteSpace:"nowrap"}}>{dinheiroBR(l.valor)}</b>}
+        </div>)}
+      </div>}
+    </React.Fragment>:!erro&&<div style={{color:C.faint}}>Carregando o dia…</div>}
+  </div>;
+}
+
+function AjustesDaAgente({acoes,estado,aoSalvar,isMobile}){
+  const abrir=(c)=>({...c,frete_km:textoDoNumero(c.frete_km),caixa_inicial:textoDoNumero(c.caixa_inicial),materiais:c.materiais.map(m=>({...m,preco:textoDoNumero(m.preco)})),
+    autorizados:c.autorizados.length?c.autorizados:[{nome:"",telefone:"",relatorio:true}]});
+  const [f,setF]=useState(()=>abrir(estado.config)), [ocupado,setOcupado]=useState(false), [msg,setMsg]=useState(null);
+  const muda=(k,v)=>{ setF(x=>({...x,[k]:v})); setMsg(null); };
+  const mudaItem=(k,i,campo,v)=>muda(k,f[k].map((x,j)=>j===i?{...x,[campo]:v}:x));
+  const tira=(k,i)=>muda(k,f[k].filter((_,j)=>j!==i));
+  const salvar=async(extra={},feito)=>{ setOcupado(true); setMsg(null);
+    try{
+      const ler=(t,nome)=>{ const n=numeroDe(t); if(n!==null&&!(n>=0)) throw new Error(`O valor de ${nome} não é um número.`); return n; };
+      const r=await acoes.salvarAgente({...f,...extra,frete_km:ler(f.frete_km,"frete"),caixa_inicial:ler(f.caixa_inicial,"dinheiro no caixa"),
+        materiais:f.materiais.filter(m=>m.nome.trim()).map(m=>({nome:m.nome,preco:ler(m.preco,m.nome)})),autorizados:f.autorizados.filter(a=>a.nome.trim()||a.telefone.trim())});
+      aoSalvar(r); setF(abrir(r.config)); setMsg({ok:true,t:feito||extra.ligada===true&&"Agente ligada."||extra.ligada===false&&"Agente desligada."||"Ajustes salvos."});
+    }catch(e){ setMsg({ok:false,t:e.message}); } finally{ setOcupado(false); } };
+  const inp={border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 11px",fontFamily:FONT,fontSize:13.5,color:C.ink,background:C.card,width:"100%",minWidth:0,boxSizing:"border-box"};
+  const quadro=(titulo,sub,corpo)=><section style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:16}}>
+    <div style={{color:C.ink,fontSize:14.5,fontWeight:700}}>{titulo}</div><div style={{color:C.sub,fontSize:12.5,lineHeight:1.5,margin:"2px 0 12px"}}>{sub}</div>{corpo}</section>;
+  const x=(k,i,nome)=><button onClick={()=>tira(k,i)} aria-label={`Tirar ${nome||"linha"}`} style={{...BOTAO_SECUNDARIO,padding:"9px 10px"}}><Icon n="x" size={14}/></button>;
+  const linha={display:"flex",gap:8,alignItems:"center",marginBottom:8,flexWrap:isMobile?"wrap":"nowrap"};
+  const marca={display:"flex",gap:7,alignItems:"center",color:C.sub,fontSize:12.5,whiteSpace:"nowrap",cursor:"pointer"};
+  const ligada=estado.config.ligada;
+  return <div style={{display:"flex",flexDirection:"column",gap:12}}>
+    {quadro("Quem manda nela","Só estes números enviam notas e pedem relatório. Qualquer outro é tratado como cliente e não recebe nada da empresa.",<div>
+      {f.autorizados.map((a,i)=><div key={i} style={linha}>
+        <input style={inp} placeholder="Nome" aria-label="Nome" value={a.nome} onChange={e=>mudaItem("autorizados",i,"nome",e.target.value)}/>
+        <input style={inp} placeholder="WhatsApp com DDD" aria-label="WhatsApp" inputMode="tel" value={a.telefone} onChange={e=>mudaItem("autorizados",i,"telefone",e.target.value)}/>
+        <label style={marca}><input type="checkbox" checked={!!a.relatorio} onChange={e=>mudaItem("autorizados",i,"relatorio",e.target.checked)}/>recebe o relatório</label>{x("autorizados",i,a.nome)}</div>)}
+      <button style={BOTAO_SECUNDARIO} onClick={()=>muda("autorizados",[...f.autorizados,{nome:"",telefone:"",relatorio:false}])}>Adicionar pessoa</button></div>)}
+    {quadro("Relatório do dia","Sai todos os dias neste horário. O que for lançado depois entra no dia seguinte.",<div>
+      <div style={linha}><input type="time" aria-label="Horário" style={{...inp,width:120}} value={f.relatorio_hora} onChange={e=>muda("relatorio_hora",e.target.value)}/>
+        <select aria-label="Para onde vai" style={inp} value={f.relatorio_destino==="grupo"?(f.grupo_id||""):"pessoas"} onChange={e=>{const v=e.target.value; setMsg(null); setF(y=>v==="pessoas"?{...y,relatorio_destino:"pessoas"}:{...y,relatorio_destino:"grupo",grupo_id:v});}}>
+          <option value="pessoas">Só para quem está marcado acima</option>{estado.grupos.map(g=><option key={g.id} value={g.id}>Grupo: {g.nome}</option>)}</select></div>
+      {!estado.grupos.length&&<div style={{color:C.faint,fontSize:12,lineHeight:1.5}}>Para mandar a um grupo: ligue os grupos do número em Configurações → Conexão, coloque este número no grupo e escreva uma mensagem lá. O grupo aparece aqui.</div>}</div>)}
+    {quadro("Materiais","Preço do m³. Em branco, ela usa o preço escrito na nota. Preenchido, ela avisa quando a nota estiver diferente.",<div>
+      {f.materiais.map((m,i)=><div key={i} style={{...linha,flexWrap:"nowrap"}}><input style={inp} aria-label="Material" value={m.nome} onChange={e=>mudaItem("materiais",i,"nome",e.target.value)}/>
+        <input style={{...inp,width:130}} aria-label={`Preço de ${m.nome}`} placeholder="R$ por m³" inputMode="decimal" value={m.preco} onChange={e=>mudaItem("materiais",i,"preco",e.target.value)}/>{x("materiais",i,m.nome)}</div>)}
+      <button style={BOTAO_SECUNDARIO} onClick={()=>muda("materiais",[...f.materiais,{nome:"",preco:""}])}>Adicionar material</button></div>)}
+    {quadro("Frete","Com o preço por km, ela calcula o frete quando você disser só os quilômetros.",<div style={linha}>
+      <input style={{...inp,width:150}} aria-label="Frete por km" placeholder="R$ por km" inputMode="decimal" value={f.frete_km} onChange={e=>muda("frete_km",e.target.value)}/>
+      <label style={marca}><input type="checkbox" checked={!!f.frete_ida_volta} onChange={e=>muda("frete_ida_volta",e.target.checked)}/>cobra ida e volta</label></div>)}
+    {quadro("Dinheiro vivo no caixa",estado.config.caixa_desde?`Contado em ${new Date(estado.config.caixa_desde).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}. Conferiu ou retirou dinheiro? Escreva quanto ficou e toque em "Contei agora": a conta recomeça desse valor.`:"Conte o dinheiro e escreva o valor. A partir daí ela soma o que entra e tira o que sai em dinheiro.",
+      <div style={linha}><input style={{...inp,width:170}} aria-label="Dinheiro no caixa" placeholder="R$ no caixa" inputMode="decimal" value={f.caixa_inicial} onChange={e=>muda("caixa_inicial",e.target.value)}/>
+        <button style={BOTAO_SECUNDARIO} disabled={ocupado||!String(f.caixa_inicial).trim()} onClick={()=>salvar({recontar:true},"Caixa contado. A conta recomeça desse valor.")}>Contei agora</button></div>)}
+    {msg&&<div role="status" style={{color:msg.ok?C.green:C.hot,fontSize:13,fontWeight:600}}>{msg.t}</div>}
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      <button style={ligada?BOTAO_PRIMARIO:BOTAO_SECUNDARIO} disabled={ocupado} onClick={()=>salvar()}>Salvar ajustes</button>
+      <button style={ligada?BOTAO_SECUNDARIO:BOTAO_PRIMARIO} disabled={ocupado} onClick={()=>salvar({ligada:!ligada})}>{ligada?"Desligar a agente":"Salvar e ligar a agente"}</button></div>
+  </div>;
+}
+
+/* CHECKLIST DE MÁQUINAS (01/01/2027, services/maquinas.js). Abre no que a
+   gestão pergunta de manhã: quem fez, quem não fez e o que está quebrado. */
+const MAQ_ESTADO={feito:["Feito",C.greenDeep,C.greenSoft],problema:["Com problema","#8a6415",C.amberSoft],atencao:["Roda, ficar de olho","#8a6415",C.amberSoft],grave:["Problema grave",C.hot,C.hotSoft],
+  esperando:["Espera autorização",C.hot,C.hotSoft],liberada:["Roda autorizada","#8a6415",C.amberSoft],nao:["Não rodar",C.hot,C.hotSoft],falta:["Não fez",C.hot,C.hotSoft],
+  parada:["Em manutenção",C.sub,C.surface],folga:["Não rodou",C.sub,C.surface],sem_expediente:["Sem expediente",C.sub,C.surface]};
+const MAQ_CAMPO={border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 11px",fontFamily:FONT,fontSize:13.5,color:C.ink,background:C.card,width:"100%",minWidth:0,boxSizing:"border-box"};
+const MAQ_CARTAO={background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:14};
+const horaCurta=(t)=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const diaHora=(t)=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+
+function TelaMaquinas({acoes,isMobile}){
+  const [d,setD]=useState(null), [erro,setErro]=useState(""), [ok,setOk]=useState(""), [aba,setAba]=useState("hoje"), [ocupado,setOcupado]=useState(false);
+  const carregar=()=>acoes.maquinas().then(x=>{setD(x);setErro("");}).catch(e=>setErro(e.message));
+  useEffect(()=>{ carregar(); const t=setInterval(()=>{ if(!document.hidden) carregar(); },60000); return()=>clearInterval(t); },[]);
+  // Toda mudança devolve o estado inteiro: uma tela só para atualizar.
+  const fazer=async(caminho,method,body,feito)=>{ setOcupado(true); setErro(""); setOk("");
+    try{ const r=await acoes.maquinas(caminho,method,body); setD(r); if(feito) setOk(feito); return true; }catch(e){ setErro(e.message); return false; }finally{ setOcupado(false); } };
+  const pdf=async(caminho,nome)=>{ setOcupado(true); setErro(""); setOk(""); try{ await acoes.pdfMaquinas(caminho,nome); }catch(e){ setErro(e.message); }finally{ setOcupado(false); } };
+  if(!d) return <div style={{padding:20,color:erro?C.hot:C.faint}}>{erro||"Carregando as máquinas…"}</div>;
+  const p={d,acoes,fazer,pdf,ocupado,isMobile,setErro,setOk,setAba};
+  const semAviso=!d.config.contatos.some(c=>c.grave);
+  return <div style={{height:"100%",overflowY:"auto",padding:isMobile?"14px 16px 90px":"28px 32px"}}>
+    <div style={{maxWidth:980,margin:"0 auto"}}>
+      <AbasLinha ativa={aba} aoMudar={k=>{setAba(k);setErro("");setOk("");}} abas={[["hoje","Hoje"],["problemas","Problemas",d.problemas.length>0&&<span style={{background:C.hotSoft,color:C.hot,borderRadius:99,padding:"1px 7px",fontSize:11,fontWeight:700}}>{d.problemas.length}</span>],["lista","Máquinas"],["modelos","Checklists"],["ajustes","Ajustes"]]}/>
+      {d.maquinas.length>0&&(semAviso||!d.whatsapp||d.falhas.length>0)&&<div role="status" style={{background:C.amberSoft,color:C.ink,borderRadius:12,padding:"10px 14px",fontSize:13,lineHeight:1.55,marginBottom:14}}>
+        {semAviso&&<div>Ninguém recebe o pedido de autorização. Escolha em Ajustes.</div>}
+        {!d.whatsapp&&<div>O WhatsApp desta conta não está conectado: os avisos não saem. Conecte em Configurações → Conexão.</div>}
+        {d.falhas.map((f,i)=><div key={i}>{diaHora(f.created_at)}: o aviso para {f.nome} não saiu ({f.erro}).</div>)}</div>}
+      {erro&&<div role="alert" style={{color:C.hot,fontSize:13,fontWeight:600,marginBottom:12}}>{erro}</div>}
+      {ok&&<div role="status" style={{color:C.green,fontSize:13,fontWeight:600,marginBottom:12}}>{ok}</div>}
+      {aba==="hoje"&&<MaqHoje {...p}/>}{aba==="problemas"&&<MaqProblemas {...p}/>}{aba==="lista"&&<MaqLista {...p}/>}{aba==="modelos"&&<MaqModelos {...p}/>}{aba==="ajustes"&&<MaqAjustes {...p}/>}
+    </div>
+  </div>;
+}
+
+function MaqHoje({d,acoes,fazer,ocupado,isMobile,setErro,setAba}){
+  const [dia,setDia]=useState(d.hoje), [r,setR]=useState(null), [aberta,setAberta]=useState(null), [decidindo,setDecidindo]=useState(null);
+  useEffect(()=>{ let vivo=true; acoes.maquinas("/dia/"+dia).then(x=>vivo&&setR(x)).catch(e=>vivo&&setErro(e.message)); return()=>{vivo=false;}; },[dia,d]);
+  if(!d.maquinas.length) return <div style={{...MAQ_CARTAO,textAlign:"center",padding:"34px 20px"}}>
+    <div style={{fontFamily:DISPLAY,fontSize:19,fontWeight:700,color:C.ink}}>Comece pelas máquinas</div>
+    <div style={{color:C.sub,fontSize:13.5,lineHeight:1.55,margin:"8px auto 16px",maxWidth:440}}>Cadastre cada uma, imprima a etiqueta e cole na máquina. O operador aponta o celular e faz o checklist.</div>
+    <button style={BOTAO_PRIMARIO} onClick={()=>setAba("lista")}>Cadastrar máquina</button></div>;
+  const ordem=["esperando","nao","grave","liberada","falta","problema","atencao","feito","parada","folga","sem_expediente"], ms=r&&r.dia===dia?[...r.maquinas].sort((a,b)=>ordem.indexOf(a.estado)-ordem.indexOf(b.estado)):null, hoje=dia===d.hoje;
+  const conta=(...e)=>ms?ms.filter(m=>e.includes(m.estado)).length:"";
+  return <div style={{display:"flex",flexDirection:"column",gap:10}}>
+    <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+      <button style={BOTAO_SECUNDARIO} onClick={()=>setDia(diaMais(dia,-1))} aria-label="Dia anterior">‹</button>
+      <input type="date" aria-label="Dia" value={dia} max={d.hoje} onChange={e=>e.target.value&&setDia(e.target.value)} style={{...MAQ_CAMPO,width:"auto"}}/>
+      <button style={{...BOTAO_SECUNDARIO,opacity:hoje?.4:1}} disabled={hoje} onClick={()=>setDia(diaMais(dia,1))} aria-label="Próximo dia">›</button>
+      {!hoje&&<button style={BOTAO_SECUNDARIO} onClick={()=>setDia(d.hoje)}>Hoje</button>}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:10}}>
+      <KpiCatraca isMobile={isMobile} rotulo="Fizeram" valor={ms?ms.filter(m=>m.envio).length:""}/><KpiCatraca isMobile={isMobile} rotulo="Não fizeram" valor={conta("falta")}/><KpiCatraca isMobile={isMobile} rotulo={hoje?"Esperam autorização":"Com problema grave"} valor={ms?ms.filter(m=>hoje?m.trava&&m.trava.estado==="esperando":m.estado==="grave").length:""}/></div>
+    {!ms&&<div style={{color:C.faint}}>Carregando o dia…</div>}
+    {ms&&ms.map(m=>{ const [t,cor,fundo]=MAQ_ESTADO[m.estado], e=m.envio; return <div key={m.id} style={MAQ_CARTAO}>
+      <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+        <div style={{flex:"1 1 180px",minWidth:0}}>
+          <div style={{color:C.ink,fontWeight:700,fontSize:14.5}}>{m.nome}{m.placa&&<span style={{color:C.faint,fontWeight:500,fontSize:12.5}}> {m.placa}</span>}</div>
+          <div style={{color:C.sub,fontSize:12.5,lineHeight:1.5}}>{e?<React.Fragment>{e.nome}, {horaCurta(e.feito_em)}{e.segundos!==null&&<span style={e.segundos<20?{color:C.hot,fontWeight:600}:undefined}>, feito em {e.segundos<60?e.segundos+" s":Math.round(e.segundos/60)+" min"}</span>}{e.vezes>1?`, ${e.vezes} vezes no dia`:""}</React.Fragment>:m.estado==="falta"?"Nenhum checklist neste dia":""}
+            {m.trava&&<div style={{color:m.trava.estado==="liberada"?"#8a6415":C.hot,fontWeight:600}}>{m.trava.itens.map(i=>i.item).join(", ")}{m.trava.estado==="esperando"?"":m.trava.estado==="nao"?`. Parada por ${m.trava.por}`:`. Autorizada por ${m.trava.por} ${m.trava.ate==="conserto"?"até o conserto":"só por hoje"}`}</div>}</div></div>
+        <span style={{background:fundo,color:cor,borderRadius:99,padding:"5px 11px",fontSize:12,fontWeight:700}}>{t}</span>
+        {hoje&&(m.estado==="falta"||m.estado==="folga")&&<button style={BOTAO_SECUNDARIO} disabled={ocupado} onClick={()=>fazer(`/lista/${m.id}/situacao`,"POST",{folga:m.estado==="falta"})}>{m.estado==="falta"?"Não rodou hoje":"Rodou, sim"}</button>}
+        {m.trava&&<button style={m.trava.estado==="esperando"?BOTAO_PRIMARIO:BOTAO_SECUNDARIO} aria-expanded={decidindo===m.id} onClick={()=>setDecidindo(decidindo===m.id?null:m.id)}>{m.trava.estado==="esperando"?"Decidir":"Mudar decisão"}</button>}
+        <button style={BOTAO_SECUNDARIO} aria-expanded={aberta===m.id} onClick={()=>setAberta(aberta===m.id?null:m.id)}>{aberta===m.id?"Fechar":"Histórico"}</button></div>
+      {decidindo===m.id&&m.trava&&<MaqDecidir m={m} ocupado={ocupado} decidir={async(decisao,obs)=>{ if(await fazer(`/lista/${m.id}/decidir`,"POST",{decisao,obs,itens:m.trava.itens.map(i=>i.id)},`${m.nome}: decisão registrada no seu nome.`)) setDecidindo(null); }}/>}
+      {aberta===m.id&&<MaqHistorico acoes={acoes} id={m.id} desconsiderar={envio=>fazer(`/lista/${m.id}/desconsiderar`,"POST",{envio},"Checklist desconsiderado.")} medidor={(d.maquinas.find(x=>x.id===m.id)||{}).medidor}/>}
+    </div>; })}
+  </div>;
+}
+
+/* A decisão do superior, também por aqui (o outro caminho é o link do WhatsApp). */
+function MaqDecidir({m,decidir,ocupado}){
+  const [obs,setObs]=useState("");
+  return <div style={{borderTop:`1px solid ${C.line}`,marginTop:12,paddingTop:12}}>
+    {m.trava.itens.map(i=><div key={i.id} style={{fontSize:13.5,color:C.ink,marginBottom:6}}><b>{i.item}</b>{i.obs?`: “${i.obs}”`:""} <span style={{color:C.sub}}>{i.operador}, desde {i.desde}.</span> {i.foto_url&&<a href={i.foto_url} target="_blank" rel="noopener noreferrer" style={{color:C.green,fontWeight:600}}>Ver foto</a>}{i.audio_url&&<audio controls preload="none" src={i.audio_url} style={{display:"block",width:"100%",maxWidth:340,height:38,marginTop:6}}/>}</div>)}
+    <input style={{...MAQ_CAMPO,margin:"6px 0 10px"}} maxLength={200} placeholder="Recado para o operador (se quiser)" aria-label="Recado para o operador" value={obs} onChange={e=>setObs(e.target.value)}/>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={BOTAO_PRIMARIO} disabled={ocupado} onClick={()=>decidir("hoje",obs)}>Pode rodar hoje</button><button style={BOTAO_SECUNDARIO} disabled={ocupado} onClick={()=>decidir("conserto",obs)}>Pode rodar até consertar</button><button style={{...BOTAO_SECUNDARIO,color:C.hot}} disabled={ocupado} onClick={()=>decidir("nao",obs)}>Não rodar</button></div>
+  </div>;
+}
+
+function MaqHistorico({acoes,id,medidor,desconsiderar}){
+  const [h,setH]=useState(null), [erro,setErro]=useState("");
+  useEffect(()=>{ acoes.maquinas("/historico/"+id).then(setH).catch(e=>setErro(e.message)); },[id]);
+  if(!h) return <div style={{color:erro?C.hot:C.faint,fontSize:13,marginTop:10}}>{erro||"Carregando…"}</div>;
+  const link=(url,t)=>url?<a href={url} target="_blank" rel="noopener noreferrer" style={{color:C.green,fontWeight:600}}>{t}</a>:null;
+  return <div style={{marginTop:10}}>
+    {!h.envios.length&&<div style={{color:C.faint,fontSize:13}}>Nenhum checklist ainda.</div>}
+    {h.envios.map(e=>{ if(e.anulado_em) return <div key={e.id} style={{borderTop:`1px solid ${C.line}`,padding:"9px 0",fontSize:13,color:C.faint}}><s>{diaHora(e.feito_em)} {e.operador_nome}</s> Desconsiderado por {e.anulado_por}.</div>;
+      const ruins=e.respostas.filter(r=>r.nota!=="bom"); return <div key={e.id} style={{borderTop:`1px solid ${C.line}`,padding:"9px 0",fontSize:13,lineHeight:1.5,color:C.sub}}>
+      <b style={{color:C.ink}}>{diaHora(e.feito_em)}</b> {e.operador_nome}{e.medida?`, ${String(e.medida).replace(".",",")} ${medidor==="km"?"km":"h"}`:""}. {link(e.foto_url,"Foto do painel")}
+      {ruins.length?ruins.map(r=><div key={r.id} style={{color:r.grave?C.hot:C.ink}}>{r.grave?"Grave: ":r.nota==="ok"?"OK, ainda roda: ":"Problema: "}{r.texto}{r.obs?`: ${r.obs}`:""} {link(r.foto,"foto")} {link(r.audio,"ouvir")}</div>):<div>Tudo bom.</div>}
+      {desconsiderar&&Date.now()-e.feito_em<2*86400000&&<button style={{...BOTAO_SECUNDARIO,padding:"5px 10px",fontSize:12,marginTop:6}} onClick={()=>window.confirm("Desconsiderar este checklist? Ele sai da conta e a máquina volta a esperar outro. O operador usa a mesma etiqueta.")&&desconsiderar(e.id).then(()=>acoes.maquinas("/historico/"+id).then(setH))}>Desconsiderar</button>}</div>; })}
+    {h.decisoes.length>0&&<div style={{borderTop:`1px solid ${C.line}`,padding:"9px 0",fontSize:13,lineHeight:1.6,color:C.sub}}><b style={{color:C.ink}}>Decisões</b>
+      {h.decisoes.map(x=><div key={x.id}>{diaHora(x.created_at)} {x.por}: {{hoje:"pode rodar hoje",conserto:"pode rodar até consertar",nao:"não rodar"}[x.decisao]} ({x.itens.join(", ")}){x.obs?`. “${x.obs}”`:""}</div>)}</div>}
+    {h.resolvidos.length>0&&<div style={{borderTop:`1px solid ${C.line}`,paddingTop:9,fontSize:13,lineHeight:1.6,color:C.sub}}><b style={{color:C.ink}}>Resolvidos</b>
+      {h.resolvidos.map(r=><div key={r.id}>{diaHora(r.resolvido_em)} {r.item}{r.peca?` (${r.peca})`:""}, por {r.resolvido_por}</div>)}</div>}
+  </div>;
+}
+
+function MaqProblemas({d,acoes,fazer,pdf,ocupado,isMobile,setErro,setOk}){
+  const [mandando,setMandando]=useState(false), recebem=d.config.contatos.filter(c=>c.pecas).map(c=>c.nome);
+  const enviar=async()=>{ if(!window.confirm(`Mandar o PDF com ${d.problemas.length===1?"1 problema":d.problemas.length+" problemas"} para ${recebem.join(", ")}?`)) return;
+    setMandando(true); setErro(""); setOk(""); try{ const r=await acoes.maquinas("/pdf/pecas/enviar","POST"); setOk(`PDF enviado para ${r.enviados.join(", ")}.${r.erros.length?" Não saiu para "+r.erros.join("; "):""}`); }catch(e){ setErro(e.message); }finally{ setMandando(false); } };
+  if(!d.problemas.length) return <div style={{...MAQ_CARTAO,color:C.sub,fontSize:13.5}}>Nenhum problema aberto.</div>;
+  return <div style={{display:"flex",flexDirection:"column",gap:10}}>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+      <button style={BOTAO_PRIMARIO} disabled={ocupado} onClick={()=>pdf("pecas",`pecas-${d.hoje}.pdf`)}>Baixar PDF das peças</button>
+      {recebem.length?<button style={BOTAO_SECUNDARIO} disabled={mandando} onClick={enviar}>{mandando?"Enviando…":"Mandar no WhatsApp"}</button>:<span style={{color:C.sub,fontSize:12.5}}>Para mandar direto no WhatsApp, marque em Ajustes quem recebe as peças.</span>}</div>
+    {d.problemas.map(p=><div key={p.id} style={{...MAQ_CARTAO,borderColor:p.grave?C.hot+"66":C.line,display:"flex",gap:12,flexWrap:isMobile?"wrap":"nowrap"}}>
+      {p.foto_url&&<a href={p.foto_url} target="_blank" rel="noopener noreferrer" style={{flexShrink:0}}><img src={p.foto_url} alt={`Foto: ${p.item}`} style={{width:92,height:92,objectFit:"cover",borderRadius:10,display:"block"}}/></a>}
+      <div style={{flex:"1 1 220px",minWidth:0}}>
+        <div style={{color:C.ink,fontWeight:700,fontSize:14.5}}>{p.maquina}: {p.item}</div>
+        <div style={{color:p.grave?C.hot:C.sub,fontSize:12.5,lineHeight:1.5}}>{p.grave?"Grave. ":p.atencao?"Ainda roda, ficar de olho. ":""}Desde {diaHora(p.aberto_em)}{p.vezes>1?`, apontado ${p.vezes} vezes`:""}. {p.operador_nome}</div>
+        {p.lib&&(p.lib!=="hoje"||p.lib_dia===d.hoje)&&<div style={{color:p.lib==="nao"?C.hot:"#8a6415",fontSize:12.5,fontWeight:600}}>{p.lib==="nao"?`Parada por ${p.lib_por}`:`Rodando com autorização de ${p.lib_por} ${p.lib==="conserto"?"até o conserto":"só por hoje"}`}, {diaHora(p.lib_em)}{p.lib_obs?`. “${p.lib_obs}”`:""}</div>}
+        {p.obs&&<div style={{color:C.ink,fontSize:13.5,margin:"4px 0"}}>“{p.obs}”</div>}
+        {p.audio_url&&<audio controls preload="none" src={p.audio_url} style={{width:"100%",maxWidth:340,height:38,marginTop:6}}/>}
+        <input key={p.peca||""} defaultValue={p.peca||""} placeholder="Peça ou serviço que precisa" aria-label={`Peça para ${p.item}`} style={{...MAQ_CAMPO,marginTop:8}} onKeyDown={e=>e.key==="Enter"&&e.target.blur()} onBlur={e=>{ const v=e.target.value.trim(); if(v!==(p.peca||"")) fazer("/problemas/"+p.id,"PATCH",{peca:v}); }}/></div>
+      <button style={{...BOTAO_SECUNDARIO,alignSelf:"flex-start"}} disabled={ocupado} onClick={()=>window.confirm(`${p.maquina}: ${p.item}. Foi resolvido?`)&&fazer("/problemas/"+p.id,"PATCH",{resolvido:true},"Problema resolvido.")}>Resolvido</button>
+    </div>)}
+  </div>;
+}
+
+function MaqLista({d,fazer,pdf,ocupado,isMobile,setOk}){
+  const vazia={nome:"",placa:"",medidor:"horas",modelo_id:(d.modelos[0]||{}).id||""}, [f,setF]=useState(d.maquinas.length?null:vazia);
+  const salvar=async()=>{ if(await fazer(f.id?"/lista/"+f.id:"/lista",f.id?"PUT":"POST",f,f.id?"Máquina salva.":`${f.nome} cadastrada. Agora imprima a etiqueta.`)) setF(null); };
+  const copiar=(m)=>navigator.clipboard.writeText(`${d.base}/m/${m.token}`).then(()=>setOk(`Link de ${m.nome} copiado.`)).catch(()=>window.prompt("Copie o link:",`${d.base}/m/${m.token}`));
+  const form=f&&<form onSubmit={e=>{e.preventDefault();salvar();}} style={{...MAQ_CARTAO,display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10}}>
+    <label style={{color:C.sub,fontSize:12.5}}>Nome<input autoFocus style={{...MAQ_CAMPO,marginTop:4}} value={f.nome} placeholder="Ex.: Pá carregadeira 01" onChange={e=>setF({...f,nome:e.target.value})}/></label>
+    <label style={{color:C.sub,fontSize:12.5}}>Checklist<select style={{...MAQ_CAMPO,marginTop:4}} value={f.modelo_id} onChange={e=>setF({...f,modelo_id:e.target.value})}>{d.modelos.map(m=><option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
+    <label style={{color:C.sub,fontSize:12.5}}>Placa ou número (se tiver)<input style={{...MAQ_CAMPO,marginTop:4}} value={f.placa||""} onChange={e=>setF({...f,placa:e.target.value})}/></label>
+    <label style={{color:C.sub,fontSize:12.5}}>O painel marca<select style={{...MAQ_CAMPO,marginTop:4}} value={f.medidor} onChange={e=>setF({...f,medidor:e.target.value})}><option value="horas">Horas</option><option value="km">Quilômetros</option><option value="nao">Nada, ou está quebrado</option></select></label>
+    <div style={{display:"flex",gap:8,gridColumn:"1/-1"}}><button type="submit" style={BOTAO_PRIMARIO} disabled={ocupado||!f.nome.trim()}>Salvar</button>{d.maquinas.length>0&&<button type="button" style={BOTAO_SECUNDARIO} onClick={()=>setF(null)}>Cancelar</button>}</div>
+    {f.id&&<div style={{display:"flex",gap:8,flexWrap:"wrap",gridColumn:"1/-1",borderTop:`1px solid ${C.line}`,paddingTop:10}}>
+      <button type="button" style={BOTAO_SECUNDARIO} onClick={()=>copiar(f)}>Copiar link</button>
+      <button type="button" style={BOTAO_SECUNDARIO} disabled={ocupado} onClick={()=>window.confirm(`Trocar o código de ${f.nome}? A etiqueta colada nela para de funcionar e você precisa imprimir outra.`)&&fazer(`/lista/${f.id}/codigo`,"POST",null,"Código trocado. Imprima a nova etiqueta.").then(x=>x&&setF(null))}>Trocar código</button>
+      <button type="button" style={{...BOTAO_SECUNDARIO,color:C.hot}} disabled={ocupado} onClick={()=>window.confirm(`Tirar ${f.nome} da lista? A etiqueta dela para de funcionar.`)&&fazer("/lista/"+f.id,"DELETE",null,"Máquina tirada da lista.").then(x=>x&&setF(null))}>Tirar</button></div>}</form>;
+  return <div style={{display:"flex",flexDirection:"column",gap:10}}>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{!f&&<button style={BOTAO_PRIMARIO} onClick={()=>setF(vazia)}>Cadastrar máquina</button>}
+      {d.maquinas.length>0&&<button style={BOTAO_SECUNDARIO} disabled={ocupado} onClick={()=>pdf("etiquetas","etiquetas.pdf")}>Imprimir todas as etiquetas</button>}</div>
+    {f&&!f.id&&form}
+    {d.maquinas.map(m=>f&&f.id===m.id?<React.Fragment key={m.id}>{form}</React.Fragment>:<div key={m.id} style={{...MAQ_CARTAO,display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+      <div style={{flex:"1 1 200px",minWidth:0}}><div style={{color:C.ink,fontWeight:700,fontSize:14.5}}>{m.nome}</div><div style={{color:C.sub,fontSize:12.5}}>{[m.placa,(d.modelos.find(x=>x.id===m.modelo_id)||{}).nome,m.parada&&"em manutenção"].filter(Boolean).join(", ")}</div></div>
+      <button style={BOTAO_SECUNDARIO} disabled={ocupado} onClick={()=>pdf("etiquetas?ids="+m.id,"etiqueta.pdf")}>Etiqueta</button>
+      <a style={{...BOTAO_SECUNDARIO,textDecoration:"none"}} target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`Checklist: ${m.nome}\n${d.base}/m/${m.token}`)}`}>Mandar no WhatsApp</a>
+      <button style={BOTAO_SECUNDARIO} disabled={ocupado} onClick={()=>fazer(`/lista/${m.id}/situacao`,"POST",{parada:!m.parada})}>{m.parada?"Voltou a rodar":"Pôr em manutenção"}</button>
+      <button style={BOTAO_SECUNDARIO} onClick={()=>setF(m)}>Editar</button>
+</div>)}
+  </div>;
+}
+
+function MaqModelos({d,fazer,ocupado}){
+  const [f,setF]=useState(null), uso=(id)=>d.maquinas.filter(m=>m.modelo_id===id).length;
+  const item=(i,campo,v)=>setF({...f,itens:f.itens.map((x,j)=>j===i?{...x,[campo]:v}:x)});
+  const mover=(i,n)=>{ const l=[...f.itens], [x]=l.splice(i,1); l.splice(i+n,0,x); setF({...f,itens:l}); };
+  const salvar=async()=>{ if(await fazer(f.id?"/modelos/"+f.id:"/modelos",f.id?"PUT":"POST",f,"Checklist salvo.")) setF(null); };
+  const peq={...BOTAO_SECUNDARIO,padding:"8px 9px"};
+  if(f) return <div style={MAQ_CARTAO}>
+    <input aria-label="Nome do checklist" placeholder="Nome do checklist" style={{...MAQ_CAMPO,fontWeight:700,marginBottom:12}} value={f.nome} onChange={e=>setF({...f,nome:e.target.value})}/>
+    <div style={{color:C.sub,fontSize:12.5,marginBottom:8}}>Problema em item grave precisa da autorização de um superior para a máquina rodar. Confira com o mecânico.</div>
+    {f.itens.map((x,i)=><div key={x.id||"n"+i} style={{display:"flex",gap:6,alignItems:"center",marginBottom:7,flexWrap:"wrap"}}>
+      <input aria-label={`Item ${i+1}`} style={{...MAQ_CAMPO,flex:"1 1 220px",width:"auto"}} value={x.texto} onChange={e=>item(i,"texto",e.target.value)}/>
+      <label style={{display:"flex",gap:6,alignItems:"center",color:x.grave?C.hot:C.sub,fontSize:13,fontWeight:x.grave?700:500,cursor:"pointer"}}><input type="checkbox" checked={!!x.grave} onChange={e=>item(i,"grave",e.target.checked)}/>Grave</label>
+      <button style={peq} disabled={!i} aria-label="Subir" onClick={()=>mover(i,-1)}>↑</button><button style={peq} disabled={i===f.itens.length-1} aria-label="Descer" onClick={()=>mover(i,1)}>↓</button>
+      <button style={peq} aria-label={`Tirar ${x.texto}`} onClick={()=>setF({...f,itens:f.itens.filter((_,j)=>j!==i)})}><Icon n="x" size={14}/></button></div>)}
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button style={BOTAO_PRIMARIO} disabled={ocupado||!f.nome.trim()} onClick={salvar}>Salvar checklist</button>
+      <button style={BOTAO_SECUNDARIO} disabled={f.itens.length>=20} onClick={()=>setF({...f,itens:[...f.itens,{texto:"",grave:false}]})}>Adicionar item</button><button style={BOTAO_SECUNDARIO} onClick={()=>setF(null)}>Cancelar</button></div>
+  </div>;
+  return <div style={{display:"flex",flexDirection:"column",gap:10}}>
+    <div><button style={BOTAO_PRIMARIO} onClick={()=>setF({nome:"",itens:[{texto:"",grave:false}]})}>Criar checklist</button></div>
+    {d.modelos.map(m=><div key={m.id} style={{...MAQ_CARTAO,display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+      <div style={{flex:"1 1 200px",minWidth:0}}><div style={{color:C.ink,fontWeight:700,fontSize:14.5}}>{m.nome}</div><div style={{color:C.sub,fontSize:12.5}}>{m.itens.length} itens, {m.itens.filter(i=>i.grave).length} graves{uso(m.id)?`, usado em ${uso(m.id)} máquina${uso(m.id)>1?"s":""}`:""}</div></div>
+      <button style={BOTAO_SECUNDARIO} onClick={()=>setF(m)}>Editar</button><button style={BOTAO_SECUNDARIO} onClick={()=>setF({nome:m.nome+" (cópia)",itens:m.itens.map(({texto,grave})=>({texto,grave}))})}>Copiar</button>
+      {!uso(m.id)&&<button style={{...BOTAO_SECUNDARIO,color:C.hot}} disabled={ocupado} onClick={()=>window.confirm(`Apagar o checklist "${m.nome}"?`)&&fazer("/modelos/"+m.id,"DELETE",null,"Checklist apagado.")}>Apagar</button>}</div>)}
+  </div>;
+}
+
+function MaqAjustes({d,fazer,ocupado,isMobile}){
+  const [f,setF]=useState(()=>({...d.config,contatos:d.config.contatos.length?d.config.contatos:[{nome:"",telefone:"",grave:true,faltas:true,pecas:true}]})), [nome,setNome]=useState("");
+  const muda=(i,k,v)=>setF({...f,contatos:f.contatos.map((c,j)=>j===i?{...c,[k]:v}:c)}), dias=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  const marca={display:"flex",gap:6,alignItems:"center",color:C.sub,fontSize:13,cursor:"pointer"}, titulo={color:C.ink,fontSize:14.5,fontWeight:700,marginBottom:10};
+  return <div style={{display:"flex",flexDirection:"column",gap:12}}>
+    <section style={MAQ_CARTAO}><div style={titulo}>Quem recebe no WhatsApp</div>
+      {f.contatos.map((c,i)=><div key={i} style={{borderTop:i?`1px solid ${C.line}`:"none",padding:i?"10px 0":"0 0 10px"}}>
+        <div style={{display:"flex",gap:8,flexWrap:isMobile?"wrap":"nowrap"}}><input style={MAQ_CAMPO} placeholder="Nome" aria-label="Nome" value={c.nome} onChange={e=>muda(i,"nome",e.target.value)}/><input style={MAQ_CAMPO} placeholder="WhatsApp com DDD" aria-label="WhatsApp" inputMode="tel" value={c.telefone} onChange={e=>muda(i,"telefone",e.target.value)}/>
+          <button style={BOTAO_SECUNDARIO} aria-label={`Tirar ${c.nome}`} onClick={()=>setF({...f,contatos:f.contatos.filter((_,j)=>j!==i)})}><Icon n="x" size={14}/></button></div>
+        <div style={{display:"flex",gap:"6px 16px",flexWrap:"wrap",marginTop:8}}>{[["grave","Autoriza problema grave"],["faltas","Quem não fez"],["pecas","PDF das peças"]].map(([k,t])=><label key={k} style={marca}><input type="checkbox" checked={!!c[k]} onChange={e=>muda(i,k,e.target.checked)}/>{t}</label>)}</div></div>)}
+      <button style={BOTAO_SECUNDARIO} onClick={()=>setF({...f,contatos:[...f.contatos,{nome:"",telefone:"",grave:true,faltas:false,pecas:false}]})}>Adicionar pessoa</button></section>
+    <section style={MAQ_CARTAO}><div style={titulo}>Dias e horário</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{dias.map((t,i)=>{ const on=f.dias.includes(i); return <button key={i} aria-pressed={on} onClick={()=>setF({...f,dias:on?f.dias.filter(x=>x!==i):[...f.dias,i]})} style={{...BOTAO_SECUNDARIO,...(on?{background:C.greenSoft,color:C.greenDeep,borderColor:C.green}:{})}}>{t}</button>; })}</div>
+      <label style={{...marca,color:C.ink}}>Avisar quem não fez às <input type="time" value={f.hora_limite} onChange={e=>setF({...f,hora_limite:e.target.value})} style={{...MAQ_CAMPO,width:120}}/></label></section>
+    <div><button style={BOTAO_PRIMARIO} disabled={ocupado} onClick={()=>fazer("/config","PUT",{...f,contatos:f.contatos.filter(c=>c.nome.trim()||c.telefone.trim())},"Ajustes salvos.")}>Salvar ajustes</button></div>
+    <section style={MAQ_CARTAO}><div style={titulo}>Operadores</div>
+      <form onSubmit={async e=>{e.preventDefault(); if(await fazer("/operadores","POST",{nome})) setNome("");}} style={{display:"flex",gap:8,marginBottom:10}}><input style={MAQ_CAMPO} placeholder="Nome do operador" aria-label="Nome do operador" value={nome} onChange={e=>setNome(e.target.value)}/><button style={BOTAO_SECUNDARIO} disabled={ocupado||!nome.trim()}>Adicionar</button></form>
+      {!d.operadores.length&&<div style={{color:C.sub,fontSize:13}}>Cadastre os nomes: o operador só toca no dele, sem escrever.</div>}
+      <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{d.operadores.map(o=><span key={o.id} style={{display:"inline-flex",gap:6,alignItems:"center",background:C.surface,borderRadius:99,padding:"6px 8px 6px 12px",fontSize:13,color:C.ink}}>{o.nome}<button aria-label={`Tirar ${o.nome}`} disabled={ocupado} onClick={()=>fazer("/operadores/"+o.id,"DELETE")} style={{border:"none",background:"transparent",color:C.faint,cursor:"pointer",padding:2,display:"flex"}}><Icon n="x" size={13}/></button></span>)}</div></section>
+  </div>;
+}
+
+function QuadroMaquinas({conta,acoes,aoMudar,ocupado,setOcupado}){
+  const ligado=!!conta.maquinas;
+  const definir=async()=>{ if(ligado&&!window.confirm("Retirar o checklist de máquinas desta conta? As etiquetas param de abrir. O histórico fica guardado.")) return;
+    setOcupado("maquinas"); try{ await acoes.liberarMaquinas(conta.id,!ligado); await aoMudar(); }catch(e){ window.alert(e.message); }finally{ setOcupado(""); } };
+  return <div style={{border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginTop:10}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:9}}><span style={{flex:1,color:C.ink,fontSize:13,fontWeight:700}}>Checklist de máquinas</span>
+      <span style={{background:ligado?C.greenSoft:C.surface,color:ligado?C.greenDeep:C.faint,borderRadius:999,padding:"3px 9px",fontSize:10.5,fontWeight:700}}>{ligado?"liberado":"não liberado"}</span></div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button disabled={!!ocupado} onClick={definir} style={BOTAO_SECUNDARIO}>{ocupado==="maquinas"?"…":ligado?"Retirar":"Liberar"}</button>
+      <button disabled={!!ocupado} onClick={async()=>{ setOcupado("obra"); try{ await acoes.modoObra(conta.id,!conta.obra); await aoMudar(); }catch(e){ window.alert(e.message); }finally{ setOcupado(""); } }} style={BOTAO_SECUNDARIO}>{conta.obra?"Voltar ao menu de imobiliária":"Menu de empresa de obra"}</button></div>
+  </div>;
+}
+
+function QuadroAgente({conta,acoes,aoMudar,ocupado,setOcupado}){
+  const ligado=!!conta.agente_admin;
+  const definir=async()=>{
+    if(ligado&&!window.confirm("Retirar a agente administrativa desta conta? Ela para de responder e de mandar o relatório. Os lançamentos ficam guardados.")) return;
+    setOcupado("agente"); try{ await acoes.liberarAgente(conta.id,!ligado); await aoMudar(); }catch(e){ window.alert(e.message); } finally{ setOcupado(""); } };
+  return <div style={{border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginTop:10}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:3}}><span style={{flex:1,color:C.ink,fontSize:13,fontWeight:700}}>Agente administrativa</span>
+      <span style={{background:ligado?C.greenSoft:C.surface,color:ligado?C.greenDeep:C.faint,borderRadius:999,padding:"3px 9px",fontSize:10.5,fontWeight:700}}>{ligado?"liberada":"não liberada"}</span></div>
+    <div style={{color:C.sub,fontSize:11.5,lineHeight:1.5,marginBottom:9}}>Lê a foto da nota no WhatsApp, lança vendas e gastos depois do ok e manda o relatório do dia. Feita para jazida e material de obra. Liberada, aparece no menu da diretoria, que ainda precisa configurar e ligar.</div>
+    <button disabled={!!ocupado} onClick={definir} style={BOTAO_SECUNDARIO}>{ocupado==="agente"?"…":ligado?"Retirar":"Liberar"}</button>
   </div>;
 }

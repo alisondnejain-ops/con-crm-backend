@@ -33,6 +33,10 @@ import tagsRoutes from "./routes/tags.routes.js";
 import estruturaRoutes from "./routes/estrutura.routes.js";
 import triagemRoutes from "./routes/triagem.routes.js";
 import lotesRoutes from "./routes/lotes.routes.js";
+import agenteRoutes from "./routes/agente.routes.js";
+import maquinasRoutes, { paginaDoOperador } from "./routes/maquinas.routes.js";
+import { cobrarFaltas as faltasDasMaquinas, enviarAvisos as avisosDasMaquinas } from "./services/maquinas.js";
+import { retomarPendentes as retomarAgente, rodarRelatorios as relatoriosDaAgente } from "./services/agente-admin.js";
 import { expirarVencidas as expirarReservasDeLote, ligarModo as ligarModoEmpreendimento } from "./services/lotes.js";
 import db from "./db.js";
 import gruposRoutes from "./routes/grupos.routes.js";
@@ -128,6 +132,8 @@ app.use(cors({
 // "/assistente": o gestor manda foto, print e PDF ao Claude (até 16 MB por mensagem, em base64).
 const CORPO_GRANDE = ["/leads", "/produtos", "/auth/me/foto", "/config/marca", "/config/mensagens", "/plantoes", "/orgs", "/marketing", "/assistente", "/redes", "/site/conteudo/atalho", "/site/capa", "/anuncios-meta/criar"];
 const jsonGrande = express.json({ limit: "45mb" });
+// "/m/": o checklist da máquina (aberto, sem login) manda a foto do painel e as dos problemas.
+const jsonMaquina = express.json({ limit: "8mb" });
 /* Os webhooks guardam o corpo CRU: a assinatura da Meta é sobre os bytes
    que ela mandou, e refazer o texto com JSON.stringify não reproduz o
    original quando ele vem com "\u00e3" ou "\/" — a conferência recusava
@@ -135,7 +141,7 @@ const jsonGrande = express.json({ limit: "45mb" });
 const jsonNormal = express.json({ limit: "1mb",
   verify: (req, res, buf) => { if (req.originalUrl.startsWith("/webhooks/")) req.rawBody = buf; } });
 app.use((req, res, next) =>
-  (CORPO_GRANDE.some(p => req.path.startsWith(p)) ? jsonGrande : jsonNormal)(req, res, next));
+  (req.path.startsWith("/m/") ? jsonMaquina : CORPO_GRANDE.some(p => req.path.startsWith(p)) ? jsonGrande : jsonNormal)(req, res, next));
 
 /* RESPOSTAS COMPACTADAS (28/09/2026, teste de carga). O servidor mandava tudo
    cru: a lista de leads de uma imobiliária grande passava de 20 MB, e a
@@ -334,6 +340,11 @@ app.get("/proposta/:codigo", (req, res) => {
   servirPagina("proposta.html", req, res, "Pagina da proposta nao encontrada.");
 });
 app.get("/sou-corretor", paginaComecar);
+/* CHECKLIST DA MÁQUINA (01/01/2027): a página que o código colado na máquina
+   abre. Pública de propósito — o operador não tem login — e antes do porteiro:
+   conta em atraso não pode deixar máquina com defeito rodando sem registro. */
+app.use("/m", paginaDoOperador((req, res) => servirPagina("maquina.html", req, res, "Pagina do checklist nao encontrada."),
+  (req, res) => servirPagina("maquina-autorizar.html", req, res, "Pagina de autorizacao nao encontrada.")));
 
 /* A FOTO DA TELA DE ENTRADA, sem exigir login.
 
@@ -420,6 +431,8 @@ app.use("/etapa-pedidos", cobrando, etapaPedidosRoutes);
 app.use("/estrutura", cobrando, estruturaRoutes);
 app.use("/triagem", cobrando, triagemRoutes); // números novos: é lead ou é pessoal?
 app.use("/lotes", cobrando, lotesRoutes); // espelho de lotes da conta de empreendimento (services/lotes.js)
+app.use("/maquinas", cobrando, maquinasRoutes); // checklist de máquinas (services/maquinas.js), só na conta liberada
+app.use("/agente", cobrando, agenteRoutes); // agente administrativa (services/agente-admin.js), só na conta liberada
 app.use("/grupos", cobrando, gruposRoutes);
 app.use("/google", cobrando, googleRoutes);   // Google Agenda de cada pessoa (31/10/2026)   // grupos do WhatsApp, quando a linha liga (31/10/2026)
 app.use("/portais", cobrando, portaisGestao);   // tela de Portais (só gestor)
@@ -618,6 +631,18 @@ app.listen(PORT, () => {
      `AGENDADAS_AGENDADOR=0` desliga (os testes chamam a função direto). */
   if (process.env.AGENDADAS_AGENDADOR !== "0")
     setInterval(() => processarAgendadas().catch(e => console.error("[agendadas] erro no ciclo:", e.message)), 20000);
+  /* AGENTE ADMINISTRATIVA: o relatório do dia e a mensagem que ficou pela
+     metade. `AGENTE_AGENDADOR=0` desliga (os testes chamam as funções direto). */
+  if (process.env.AGENTE_AGENDADOR !== "0")
+    setInterval(() => {
+      relatoriosDaAgente().catch(e => console.error("[agente] relatório:", e.message));
+      retomarAgente().catch(e => console.error("[agente] pendentes:", e.message));
+    }, 30000);
+  /* CHECKLIST DE MÁQUINAS: quem não fez até o horário, e a fila de avisos.
+     `MAQUINAS_AGENDADOR=0` desliga. */
+  if (process.env.MAQUINAS_AGENDADOR !== "0")
+    setInterval(() => { try { faltasDasMaquinas(); } catch (e) { console.error("[maquinas] faltas:", e.message); }
+      avisosDasMaquinas().catch(e => console.error("[maquinas] avisos:", e.message)); }, 60000);
   if (process.env.MARKETING_AGENDADOR !== "0")
     setInterval(() => processarDisparos().catch(e => console.error("[disparo] erro no ciclo:", e.message)), 5000);
   /* POSTS PROGRAMADOS DAS REDES SOCIAIS (20/10/2026, services/redes.js): o

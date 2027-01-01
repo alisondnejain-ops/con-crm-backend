@@ -68,7 +68,7 @@ function senhaNasOutrasContas(userId, { derrubar = false } = {}) {
 }
 
 function orgDoUsuario(user) {
-  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento,correspondente,negocio,negocio_montado_em,painel_kpis FROM orgs WHERE id = ?").get(user.org_id);
+  const o = db.prepare("SELECT id,name,adm_code,logo_url,cor_barra,tipo,pais_padrao,fila_por_etapa,empreendimento,correspondente,negocio,negocio_montado_em,painel_kpis,agente_admin,maquinas,obra FROM orgs WHERE id = ?").get(user.org_id);
   /* `tipo` vem junto porque decide o MENU: a conta de corretor autônomo não
      mostra catraca — fila de distribuição com uma pessoa não é fila. */
   /* As ferramentas (`recursos`) decidem o menu: Marketing só aparece com a
@@ -84,6 +84,10 @@ function orgDoUsuario(user) {
     // Gestores e gerentes na catraca (services/rodizio.js → QUEM_RECEBE): decide quem aparece na disponibilidade.
     // Modo empreendimento (services/lotes.js): troca Imóveis/Plantão/Site pelo espelho de lotes.
     empreendimento: !!o.empreendimento,
+    // Agente administrativa (services/agente-admin.js): põe a tela dela no menu da diretoria.
+    agente_admin: !!o.agente_admin,
+    obra: !!o.obra,           // empresa de obra: menu só do escritório dela
+    maquinas: !!o.maquinas,   // checklist de máquinas (services/maquinas.js)
     // Correspondente Caixa Aqui (services/kit-cca.js): tira Imóveis e o site, "Corretor(a)" vira "Consultor(a)".
     correspondente: !!o.correspondente,
     negocio: o.negocio || null,

@@ -30,6 +30,7 @@ import { triarNumeroNovo } from "./triagem.js";
 import { barrarMensagem } from "./so-formulario.js";
 import { dispararGatilho } from "./automacoes.js";
 import { mensagemDoSuporte } from "./suporte.js";
+import { mensagemDaAgente } from "./agente-admin.js";
 import { guardarMidiaRecebida } from "./midia.js";
 import { lerAoChegar } from "./leitura-midia.js";
 import { atender, pararPorGente } from "./robo.js";
@@ -82,6 +83,12 @@ export async function processarMensagemRecebida({ canal, evento, phone, texto, t
      lead da conta que empresta a linha. */
   const doSuporte = await mensagemDoSuporte({ canal, phone, fromMe, texto, citada });
   if (doSuporte) return lembrar({ em: Date.now(), evento, provider: canal.provider || "uazapi", resultado: doSuporte });
+
+  /* A AGENTE ADMINISTRATIVA (01/01/2027, services/agente-admin.js): na conta que
+     tem a agente ligada, quem está autorizado a mandar notas fala com ela e
+     nunca vira lead. Em toda outra conta devolve nulo e nada muda. */
+  const daAgente = await mensagemDaAgente({ canal, phone, texto, tipo, content, temMidia, fromMe, citada, messageid });
+  if (daAgente) return lembrar({ em: Date.now(), evento, provider: canal.provider || "uazapi", resultado: daAgente });
 
   /* A linha em que a conversa passa a acontecer: nula é a da CASA. A do
      disparo (marketing) conta como linha própria — quem respondeu a um
