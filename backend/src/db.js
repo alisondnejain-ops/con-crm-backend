@@ -3450,3 +3450,109 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_acesso_alvo ON acesso_regras(org_id, alvo_
   db.exec("CREATE INDEX IF NOT EXISTS idx_etapa_pedidos ON etapa_pedidos(org_id, status, created_at)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_etapa_pedidos_lead ON etapa_pedidos(lead_id, status)");
 }
+/* FINANCEIRO, OBRAS E DOCUMENTOS (02/01/2027, pedido do Ali para a empresa de
+   obra: as funções do sistema antigo que o escritório mais usa — ver
+   services/financeiro.js). Nulo em toda conta: nada muda sem o master ligar.
+   Dinheiro sempre em centavos inteiros; dia sempre "AAAA-MM-DD". */
+{
+  const o = db.prepare("PRAGMA table_info(orgs)").all().map(c => c.name);
+  if (!o.includes("financeiro")) db.exec("ALTER TABLE orgs ADD COLUMN financeiro INTEGER");
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS fin_config (
+    org_id TEXT PRIMARY KEY,
+    acesso TEXT NOT NULL DEFAULT '[]',          -- ids de quem, além da diretoria, vê o dinheiro
+    caixa_dinheiro TEXT, caixa_pix TEXT, caixa_cartao TEXT,  -- onde a agente lança cada forma
+    aviso_dia TEXT                              -- último dia em que o aviso da manhã saiu
+  );
+  CREATE TABLE IF NOT EXISTS fin_obras (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT NOT NULL,
+    tipo TEXT NOT NULL DEFAULT 'obra',          -- obra | setor (jazida, administrativo…)
+    cliente_id TEXT,                            -- de quem é a obra; nulo = da própria empresa
+    local TEXT, inicio TEXT, fim TEXT, orcado INTEGER,
+    situacao TEXT NOT NULL DEFAULT 'andamento', -- orcamento | andamento | parada | concluida | material | diversas
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_obras ON fin_obras(org_id);
+  CREATE TABLE IF NOT EXISTS fin_pessoas (      -- um cadastro só: fornecedor, cliente e funcionário
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT NOT NULL,
+    fornecedor INTEGER NOT NULL DEFAULT 0, cliente INTEGER NOT NULL DEFAULT 0, funcionario INTEGER NOT NULL DEFAULT 0,
+    documento TEXT, telefone TEXT, email TEXT, pix TEXT, banco TEXT, obs TEXT,
+    ativo INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_pessoas ON fin_pessoas(org_id);
+  CREATE TABLE IF NOT EXISTS fin_categorias (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT NOT NULL,
+    sentido TEXT NOT NULL,                      -- pagar | receber
+    ativa INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_categorias ON fin_categorias(org_id);
+  CREATE TABLE IF NOT EXISTS fin_caixas (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT NOT NULL,
+    tipo TEXT NOT NULL,                         -- banco | dinheiro | cartao | reembolso
+    saldo_inicial INTEGER NOT NULL DEFAULT 0,   -- no começo de saldo_dia; negativo = já se devia
+    saldo_dia TEXT NOT NULL,
+    fecha_dia INTEGER, vence_dia INTEGER,       -- só cartão (1 a 28)
+    ativo INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_caixas ON fin_caixas(org_id);
+  CREATE TABLE IF NOT EXISTS fin_contas (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, numero INTEGER NOT NULL,
+    sentido TEXT NOT NULL,                      -- pagar | receber
+    descricao TEXT NOT NULL, pessoa_id TEXT, categoria_id TEXT, documento TEXT,
+    emissao TEXT NOT NULL,                      -- quando se comprou ou vendeu
+    obs TEXT,
+    estimada INTEGER NOT NULL DEFAULT 0,        -- valor previsto; o certo entra no pagamento
+    adiantamento INTEGER NOT NULL DEFAULT 0,    -- pago antes, para abater depois
+    serie_id TEXT,                              -- contas que se repetem todo mês
+    origem TEXT NOT NULL DEFAULT 'tela',        -- tela | agente | planilha
+    origem_id TEXT,                             -- agente_lancamentos.id
+    status TEXT NOT NULL DEFAULT 'valendo',     -- valendo | excluida
+    autor TEXT, created_at INTEGER NOT NULL,
+    UNIQUE (org_id, numero)
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_contas ON fin_contas(org_id, sentido, status);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_fin_contas_origem ON fin_contas(org_id, origem_id) WHERE origem_id IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS fin_rateio (
+    conta_id TEXT NOT NULL, org_id TEXT NOT NULL, obra_id TEXT NOT NULL, valor INTEGER NOT NULL,
+    PRIMARY KEY (conta_id, obra_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_rateio_obra ON fin_rateio(org_id, obra_id);
+  CREATE TABLE IF NOT EXISTS fin_parcelas (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, conta_id TEXT NOT NULL,
+    numero INTEGER NOT NULL, vencimento TEXT NOT NULL, valor INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_parcelas ON fin_parcelas(conta_id);
+  CREATE INDEX IF NOT EXISTS idx_fin_parcelas_venc ON fin_parcelas(org_id, vencimento);
+  CREATE TABLE IF NOT EXISTS fin_movimentos (   -- todo dinheiro que se mexeu passa por aqui
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL,
+    caixa_id TEXT,                              -- nulo só no abatimento de adiantamento
+    dia TEXT NOT NULL,
+    valor INTEGER NOT NULL,                     -- o que entrou (+) ou saiu (-) do caixa
+    tipo TEXT NOT NULL,                         -- baixa | transferencia | credito
+    parcela_id TEXT,
+    quita INTEGER NOT NULL DEFAULT 0,           -- quanto da parcela isto resolve
+    juros INTEGER NOT NULL DEFAULT 0, desconto INTEGER NOT NULL DEFAULT 0,
+    credito_conta_id TEXT,                      -- de qual adiantamento saiu o abatimento
+    transferencia_id TEXT, descricao TEXT,
+    origem TEXT NOT NULL DEFAULT 'tela', origem_id TEXT,
+    autor TEXT, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_mov_caixa ON fin_movimentos(caixa_id, dia);
+  CREATE INDEX IF NOT EXISTS idx_fin_mov_parcela ON fin_movimentos(parcela_id);
+  CREATE INDEX IF NOT EXISTS idx_fin_mov_org ON fin_movimentos(org_id, dia);
+  CREATE TABLE IF NOT EXISTS fin_historico (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, conta_id TEXT, texto TEXT NOT NULL, antes TEXT, autor TEXT, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_hist ON fin_historico(org_id, conta_id);
+  CREATE TABLE IF NOT EXISTS fin_docs (
+    id TEXT PRIMARY KEY, org_id TEXT NOT NULL, nome TEXT NOT NULL,
+    tipo TEXT NOT NULL,                         -- ver TIPOS_DOC em services/documentos.js
+    obra_id TEXT, pessoa_id TEXT, conta_id TEXT,
+    emissao TEXT, validade TEXT, avisar_dias INTEGER NOT NULL DEFAULT 30, obs TEXT,
+    arquivo TEXT, mime TEXT, tamanho INTEGER, url TEXT,
+    origem TEXT NOT NULL DEFAULT 'tela',
+    autor TEXT, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fin_docs ON fin_docs(org_id, obra_id);
+  CREATE INDEX IF NOT EXISTS idx_fin_docs_conta ON fin_docs(conta_id);`);
+}

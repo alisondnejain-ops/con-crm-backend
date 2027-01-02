@@ -56,6 +56,7 @@ export const TIPOS_AVISO = [
   { k: "plantao", rotulo: "Plantão do dia" },
   { k: "automacao", rotulo: "Avisos das automações (fluxos)" },
   { k: "lotes", rotulo: "Reservas de lote" },
+  { k: "financeiro", rotulo: "Contas que vencem hoje" },
 ];
 export function preferenciasDe(userId) {
   let p = null;

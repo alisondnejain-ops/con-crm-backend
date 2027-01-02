@@ -179,6 +179,7 @@ const contaCorrespondente=()=>CORRESPONDENTE;
 let NEGOCIO=null;
 /* Empresa de obra (01/01/2027): só o escritório usa, sem corretor, consultor nem catraca. */
 let OBRA=false;
+let VE_FINANCEIRO=false; // esta pessoa vê o financeiro desta conta
 const contaNegocio=()=>!!NEGOCIO;
 let PAINEL_PADRAO=null;
 /* O CRACHÁ É DA ABA, NÃO DO NAVEGADOR (17/11/2026, relato do Ali: "entro na
@@ -247,6 +248,17 @@ const STORE_ORG="conhub_org";
 const orgEscolhida=()=>lerDaAba(STORE_ORG);
 const marcarOrg=(id)=>gravarNaAba(STORE_ORG,id);
 
+/* Arquivo que só sai com login: busca com o crachá e entrega ao aparelho. */
+async function baixarComLogin(caminho,nome,tipo,falhou){
+  const res=await fetch(API+caminho,{headers:TOKEN?{Authorization:"Bearer "+TOKEN}:{}});
+  if(!res.ok){ const e=await res.json().catch(()=>({})); throw new Error(e.error||falhou); }
+  const blob=await res.blob(), arq=new File([blob],nome,{type:tipo||blob.type});
+  // No celular instalado não existe "baixar": a folha de compartilhar salva e manda.
+  if(/iPhone|iPad|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[arq]})){
+    try{ await navigator.share({files:[arq]}); return; }catch(e){ if(e.name==="AbortError") return; } }
+  const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
 async function api(path,{method="GET",body}={}){
   let res;
   try{
@@ -1419,13 +1431,15 @@ function NumeroQueCabe({texto,max=21,min=12,style}){
   React.useLayoutEffect(()=>{
     const el=ref.current; if(!el) return;
     const ajustar=()=>{ let t=max; el.style.fontSize=t+"px";
-      while(t>min&&el.scrollWidth>el.clientWidth+1){ t--; el.style.fontSize=t+"px"; }
+      while(t>min&&el.scrollWidth>el.clientWidth){ t--; el.style.fontSize=t+"px"; }
       setTam(t); };
     ajustar();
-    if(typeof ResizeObserver==="undefined") return;
-    const ro=new ResizeObserver(ajustar); ro.observe(el); return ()=>ro.disconnect();
+    // A fonte chega depois do primeiro desenho e é mais larga que a reserva: mede de novo.
+    const ft=document.fonts; if(ft&&ft.addEventListener) ft.addEventListener("loadingdone",ajustar);
+    const ro=typeof ResizeObserver==="undefined"?null:new ResizeObserver(ajustar); if(ro) ro.observe(el);
+    return ()=>{ if(ro) ro.disconnect(); if(ft&&ft.removeEventListener) ft.removeEventListener("loadingdone",ajustar); };
   },[texto,max,min]);
-  return <div ref={ref} title={texto} style={{...style,fontSize:tam,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{texto}</div>;
+  return <div ref={ref} title={texto} style={{...style,fontSize:tam,whiteSpace:"nowrap",overflow:"hidden",textOverflow:tam>min?"clip":"ellipsis"}}>{texto}</div>;
 }
 
 function Metric({n,label,value,sub,accent=C.green}){
@@ -1806,6 +1820,7 @@ function ConCRM(){
   aplicarTema(CORRESPONDENTE?"laranja":"verde");
   NEGOCIO=(org&&org.negocio)||null;
   OBRA=!!(org&&org.obra);
+  VE_FINANCEIRO=!!(org&&org.financeiro);
   PAINEL_PADRAO=(org&&Array.isArray(org.painel_kpis)&&org.painel_kpis.length)?org.painel_kpis:null;
   LEITURA_MIDIA=(org&&org.leitura_midia)||{audio:false,imagem:false};
   if(org&&org.id!==PAIS_CONTA_DE){ PAIS_CONTA_DE=org.id; PAIS_CONTA=org.pais_padrao||"BR"; }
@@ -2548,20 +2563,15 @@ function ConCRM(){
     // Só leads do formulário (11/11/2026, services/so-formulario.js).
     // Agente administrativa (services/agente-admin.js).
     liberarAgente:(id,liberada)=>api(`/orgs/${id}/agente`,{method:"POST",body:{liberada}}),
+    // Financeiro, obras e documentos (services/financeiro.js).
+    liberarFinanceiro:(id,liberado)=>api(`/orgs/${id}/financeiro`,{method:"POST",body:{liberado}}),
+    financeiro:(caminho="",method="GET",body)=>api("/financeiro"+caminho,{method,body}),
+    baixarDocumento:(id,nome,mime)=>baixarComLogin(`/financeiro/documentos/${id}/arquivo`,nome,mime,"Não consegui baixar o arquivo."),
     // Checklist de máquinas (services/maquinas.js).
     liberarMaquinas:(id,liberada)=>api(`/orgs/${id}/maquinas`,{method:"POST",body:{liberada}}),
     modoObra:(id,obra)=>api(`/orgs/${id}/maquinas`,{method:"POST",body:{obra}}),
     maquinas:(caminho="",method="GET",body)=>api("/maquinas"+caminho,{method,body}),
-    pdfMaquinas:async(caminho,nome)=>{
-      const res=await fetch(API+"/maquinas/pdf/"+caminho,{headers:TOKEN?{Authorization:"Bearer "+TOKEN}:{}});
-      if(!res.ok){ const e=await res.json().catch(()=>({})); throw new Error(e.error||"Não consegui gerar o PDF."); }
-      const blob=await res.blob(), arq=new File([blob],nome,{type:"application/pdf"});
-      // No celular instalado não existe "baixar": a folha de compartilhar salva e manda.
-      if(/iPhone|iPad|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[arq]})){
-        try{ await navigator.share({files:[arq]}); return; }catch(e){ if(e.name==="AbortError") return; } }
-      const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=nome;
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
-    },
+    pdfMaquinas:(caminho,nome)=>baixarComLogin("/maquinas/pdf/"+caminho,nome,"application/pdf","Não consegui gerar o PDF."),
     agente:()=>api("/agente"),
     salvarAgente:(dados)=>api("/agente/config",{method:"PUT",body:dados}),
     diaDaAgente:(dia)=>api(`/agente/dia/${dia}`),
@@ -5669,6 +5679,7 @@ function BotaoFerramentasHub({conta,acoes,aoMudar,compacto,curto}){
         {conta.tipo!=="autonomo"&&<QuadroEmpreendimento conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>}
         <QuadroCorrespondente conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         <QuadroMaquinas conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
+        <QuadroFinanceiro conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         <QuadroAgente conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         <QuadroSoFormulario conta={conta} acoes={acoes} aoMudar={aoMudar} ocupado={ocupado} setOcupado={setOcupado}/>
         {/* A FILA PELA PRIMEIRA ETAPA (11/11/2026, pedido do Fernando para a
@@ -8966,8 +8977,9 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
      plano no celular jogava todo mundo de volta na tela inicial do papel dele,
      no meio do atendimento. */
   const [view,setView]=usarEscolha("view",role==="adm"?"dashboard":role==="sdr"?"catraca":"atendimento");
-  // Empresa de obra: abre em Máquinas, e tela de imobiliária guardada no aparelho não reaparece.
-  useEffect(()=>{ if(org&&org.obra&&org.maquinas&&podeGerir(session)&&!["maquinas","agente","atendimento","conversas","equipe","config","conta"].includes(view)) setView("maquinas"); },[org&&org.id,org&&org.obra,view]);
+  // Empresa de obra: abre no Financeiro (ou em Máquinas), e tela de imobiliária guardada no aparelho não reaparece.
+  useEffect(()=>{ const inicio=!org||!org.obra?null:org.financeiro?"financeiro":org.maquinas&&podeGerir(session)?"maquinas":null;
+    if(inicio&&!["financeiro","obras","documentos","maquinas","agente","atendimento","conversas","equipe","config","conta"].includes(view)) setView(inicio); },[org&&org.id,org&&org.obra,org&&org.financeiro,view]);
   // Voltando da janela do Facebook ("Conectar com Facebook"): abre onde a pessoa estava.
   useEffect(()=>{ if(RETORNO_META&&podeGerir(session)) setView("config"); },[]);
   useEffect(()=>{ if(RETORNO_GOOGLE) setView("conta"); },[]);
@@ -9239,11 +9251,15 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
        equipe de vendas; operador nunca entra, ele só usa a etiqueta. */
     .filter(item=>!(org&&org.obra)||["atendimento","conversas","equipe","config","conta"].includes(item[0]))
     .map(item=>org&&org.obra&&item[0]==="equipe"?[item[0],item[1],"Escritório",...item.slice(3)]:item)
+    // Financeiro, obras e documentos (02/01/2027): `org.financeiro` já diz se ESTA pessoa pode ver.
+    .concat(org&&org.financeiro?[["financeiro","chart","Financeiro","Principal"],["obras","users","Clientes","Principal"],["documentos","form","Arquivos","Principal"]]:[])
     // Checklist de máquinas (01/01/2027): só na conta liberada, para a gestão.
     .concat(org&&org.maquinas&&podeGerir(session)?[["maquinas","trator","Máquinas","Principal"]]:[])
     // Agente administrativa (01/01/2027): só na conta liberada, e só para a diretoria.
     .concat(org&&org.agente_admin&&ehDiretoria(session)?[["agente","cartao","Agente","Principal"]]:[])
     .concat(org&&org.tipo==="interna"?[["suporte","boia","Suporte","Principal"]]:[])
+    // Na empresa de obra, o que o escritório abre todo dia vem na frente (no celular cabem quatro).
+    .sort((a,b)=>{ if(!(org&&org.obra)) return 0; const o=["financeiro","obras","documentos","maquinas","agente"],p=x=>{const i=o.indexOf(x[0]);return i<0?o.length:i;}; return p(a)-p(b); })
     /* Disparos e Fluxos só existem para a conta que o CETRO liberou; sem a
        ferramenta, o grupo Marketing fica só com Formulários. */
     .map(item=>item[0]==="marketing"&&!(org&&org.marketing_liberado)?[item[0],item[1],item[2],item[3],SO_FORMULARIOS]:item)
@@ -9268,7 +9284,7 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
   NAV.splice(0,NAV.length,...ordenarMenu(NAV,session.menu_ordem));
   const sozinho=!!(org&&org.tipo==="autonomo");
   ORG_ATUAL.nome=(org&&org.nome)||"";
-  const TITLES={maquinas:"Checklist de máquinas",agente:"Agente administrativa",dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cartas:"Cartas de crédito",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",anuncios:"Marketing · Criar anúncio",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
+  const TITLES={financeiro:"Financeiro",obras:"Clientes e obras",documentos:"Arquivos",maquinas:"Checklist de máquinas",agente:"Agente administrativa",dashboard:(sozinho||role==="corretor")?"Meu painel":"Painel da equipe",conversas:sozinho?"Conversas":"Conversas da equipe",relatorios:"Operação · Relatórios",equipe:sozinho?"Assistente":"Equipe e aprovações",gestao:"Operação · Visão geral",conexao:"Conexão do WhatsApp",config:"Configurações",base:"Base de leads",catraca:"Catraca de distribuição",atendimento:sozinho?"Atendimento":supervisor?"Atendimento da equipe":"Atendimento",imoveis:"Imóveis e terrenos",conta:"Minha conta",funil:sozinho?"Meu funil":supervisor?"Funil da equipe":"Meu funil",disp:"Minha disponibilidade",produtividade:temPerm(session,"ver_relatorios_equipe")?"Relatórios da equipe":"Minha produtividade",mensagens:"Mensagens prontas",plantao:"Escala de plantão",lotes:"Lotes do empreendimento",cartas:"Cartas de crédito",cetrolab:"Cetrolab",marketing:"Marketing · Disparos em massa",formularios:"Marketing · Formulários",anuncios:"Marketing · Criar anúncio",fluxos:"Marketing · Fluxos",redes:"Marketing · Redes sociais",suporte:"Suporte aos clientes"};
   /* Dentro do sistema o título segue a tela aberta, e leva o nome da
      imobiliária junto: o master trabalha com várias abas, uma por cliente, e
      "Atendimento | CETRO" repetido quatro vezes não ajudaria em nada. */
@@ -9413,6 +9429,9 @@ function Workspace({session,setSession,mudarMenuOrdem,equipe,conecta,leads,fila,
         {(podeGerir(session)||liberou("marketing.fluxos"))&&view==="fluxos"&&<FluxosDeMarketing acoes={acoes} org={org} isMobile={isMobile}/>}
         {(podeGerir(session)||liberou("marketing.redes"))&&view==="redes"&&org&&org.marketing_liberado&&<RedesSociais acoes={acoes} isMobile={isMobile} irPara={setView}/>}
         {/* Catálogo aberto a todos: é o que tira a equipe do grupo de WhatsApp. */}
+        {org&&org.financeiro&&view==="financeiro"&&<TelaFinanceiro key={org.id} acoes={acoes} isMobile={isMobile}/>}
+        {org&&org.financeiro&&view==="obras"&&<TelaObras key={org.id} acoes={acoes} isMobile={isMobile}/>}
+        {org&&org.financeiro&&view==="documentos"&&<TelaDocumentos key={org.id} acoes={acoes} isMobile={isMobile}/>}
         {view==="maquinas"&&org&&org.maquinas&&podeGerir(session)&&<TelaMaquinas acoes={acoes} isMobile={isMobile}/>}
         {view==="agente"&&org&&org.agente_admin&&ehDiretoria(session)&&<TelaAgente acoes={acoes} isMobile={isMobile}/>}
         {view==="lotes"&&org&&org.empreendimento&&<TelaLotes acoes={acoes} session={session} isMobile={isMobile} leads={leads} abrirConversa={openLead}/>}
@@ -18485,7 +18504,7 @@ function EscolhaDeAvisos({acoes}){
     return()=>{vivo=false;}; },[]);
   if(erro) return <div style={{color:C.hot,fontSize:12}}>{erro}</div>;
   if(!d) return null;
-  const tipos=d.tipos.filter(t=>t.k!=="lotes"||contaEmpreendimento());
+  const tipos=d.tipos.filter(t=>(t.k!=="lotes"||contaEmpreendimento())&&(t.k!=="financeiro"||VE_FINANCEIRO));
   async function trocar(k){
     const antes=d.escolhas, escolhas={...antes,[k]:!antes[k]};
     setD({...d,escolhas}); setErro("");
@@ -29971,7 +29990,7 @@ function AjustesDaAgente({acoes,estado,aoSalvar,isMobile}){
     {quadro("Frete","Com o preço por km, ela calcula o frete quando você disser só os quilômetros.",<div style={linha}>
       <input style={{...inp,width:150}} aria-label="Frete por km" placeholder="R$ por km" inputMode="decimal" value={f.frete_km} onChange={e=>muda("frete_km",e.target.value)}/>
       <label style={marca}><input type="checkbox" checked={!!f.frete_ida_volta} onChange={e=>muda("frete_ida_volta",e.target.checked)}/>cobra ida e volta</label></div>)}
-    {quadro("Dinheiro vivo no caixa",estado.config.caixa_desde?`Contado em ${new Date(estado.config.caixa_desde).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}. Conferiu ou retirou dinheiro? Escreva quanto ficou e toque em "Contei agora": a conta recomeça desse valor.`:"Conte o dinheiro e escreva o valor. A partir daí ela soma o que entra e tira o que sai em dinheiro.",
+    {!VE_FINANCEIRO&&quadro("Dinheiro vivo no caixa",estado.config.caixa_desde?`Contado em ${new Date(estado.config.caixa_desde).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}. Conferiu ou retirou dinheiro? Escreva quanto ficou e toque em "Contei agora": a conta recomeça desse valor.`:"Conte o dinheiro e escreva o valor. A partir daí ela soma o que entra e tira o que sai em dinheiro.",
       <div style={linha}><input style={{...inp,width:170}} aria-label="Dinheiro no caixa" placeholder="R$ no caixa" inputMode="decimal" value={f.caixa_inicial} onChange={e=>muda("caixa_inicial",e.target.value)}/>
         <button style={BOTAO_SECUNDARIO} disabled={ocupado||!String(f.caixa_inicial).trim()} onClick={()=>salvar({recontar:true},"Caixa contado. A conta recomeça desse valor.")}>Contei agora</button></div>)}
     {msg&&<div role="status" style={{color:msg.ok?C.green:C.hot,fontSize:13,fontWeight:600}}>{msg.t}</div>}
@@ -29986,7 +30005,7 @@ function AjustesDaAgente({acoes,estado,aoSalvar,isMobile}){
 const MAQ_ESTADO={feito:["Feito",C.greenDeep,C.greenSoft],problema:["Com problema","#8a6415",C.amberSoft],atencao:["Roda, ficar de olho","#8a6415",C.amberSoft],grave:["Problema grave",C.hot,C.hotSoft],
   esperando:["Espera autorização",C.hot,C.hotSoft],liberada:["Roda autorizada","#8a6415",C.amberSoft],nao:["Não rodar",C.hot,C.hotSoft],falta:["Não fez",C.hot,C.hotSoft],
   parada:["Em manutenção",C.sub,C.surface],folga:["Não rodou",C.sub,C.surface],sem_expediente:["Sem expediente",C.sub,C.surface]};
-const MAQ_CAMPO={border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 11px",fontFamily:FONT,fontSize:13.5,color:C.ink,background:C.card,width:"100%",minWidth:0,boxSizing:"border-box"};
+const MAQ_CAMPO={border:`1px solid ${C.line}`,borderRadius:10,padding:"9px 11px",fontFamily:FONT,fontSize:13.5,color:C.ink,backgroundColor:C.card,width:"100%",minWidth:0,boxSizing:"border-box"};
 const MAQ_CARTAO={background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:14};
 const horaCurta=(t)=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 const diaHora=(t)=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
@@ -30176,6 +30195,514 @@ function MaqAjustes({d,fazer,ocupado,isMobile}){
       {!d.operadores.length&&<div style={{color:C.sub,fontSize:13}}>Cadastre os nomes: o operador só toca no dele, sem escrever.</div>}
       <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{d.operadores.map(o=><span key={o.id} style={{display:"inline-flex",gap:6,alignItems:"center",background:C.surface,borderRadius:99,padding:"6px 8px 6px 12px",fontSize:13,color:C.ink}}>{o.nome}<button aria-label={`Tirar ${o.nome}`} disabled={ocupado} onClick={()=>fazer("/operadores/"+o.id,"DELETE")} style={{border:"none",background:"transparent",color:C.faint,cursor:"pointer",padding:2,display:"flex"}}><Icon n="x" size={13}/></button></span>)}</div></section>
   </div>;
+}
+
+/* ===== FINANCEIRO, OBRAS E DOCUMENTOS (02/01/2027, services/financeiro.js) =====
+   Três telas da empresa de obra, com os mesmos cadastros. Valor chega em
+   centavos e sai em reais. Toda conta é do servidor: aqui só se mostra.
+   Lançar cabe em cinco campos; o resto fica em "Mais opções". */
+const FIN_ESTADO={atrasada:["Atrasada",C.hot,C.hotSoft],aberta:["Em aberto",C.sub,C.surface],parcial:["Paga em parte","#8a6415",C.amberSoft],paga:["Paga",C.greenDeep,C.greenSoft]};
+const FIN_CAIXA={banco:"Banco",dinheiro:"Dinheiro",cartao:"Cartão de crédito",reembolso:"Devemos a alguém"};
+const FIN_BASE={fontSize:13,color:C.sub,lineHeight:1.5};
+const valorTexto=(c)=>c===null||c===undefined?"":(c/100).toFixed(2).replace(".",",");
+const lerValor=(t,campo)=>{ const n=numeroDe(t); if(n===null||!Number.isFinite(n)) throw new Error("Confira "+campo+"."); return n; };
+const plural=(n,um,varios)=>`${n} ${n===1?um:varios}`;
+const primeiroDoMes=(d,n=0)=>{ const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1+n,1)); return x.toISOString().slice(0,10); };
+/* Planilha do que está na tela. O apóstrofo impede que um texto começado em
+   "=" vire fórmula no Excel de quem abrir. */
+function baixarPlanilha(nome,linhas){
+  const c=(v)=>typeof v==="number"?String(v).replace(".",","):`"${String(v??"").replace(/^[=+\-@\t]/,"'$&").replace(/"/g,'""')}"`;
+  const url=URL.createObjectURL(new Blob(["\uFEFF"+linhas.map(l=>l.map(c).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})), a=document.createElement("a");
+  a.href=url; a.download=nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+const arquivoEmBase64=(f)=>new Promise((ok,nao)=>{ if(f.size>30*1048576) return nao(new Error("O arquivo passa de 30 MB.")); const r=new FileReader(); r.onload=()=>ok(String(r.result).split(",")[1]||""); r.onerror=()=>nao(new Error("Não consegui ler o arquivo.")); r.readAsDataURL(f); });
+const arquivoParaDoc=async(f)=>({nome:f.name,mime:f.type||TIPO_DOC[(f.name.split(".").pop()||"").toLowerCase()]||"",base64:await arquivoEmBase64(f)});
+const FIN_ACEITA="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.txt,.csv,.zip";
+
+function FinCampo({rotulo,children,largo,dica}){ return <label style={{display:"block",gridColumn:largo?"1/-1":undefined,minWidth:0}}>
+  <span style={{display:"block",color:C.sub,fontSize:12,fontWeight:600,marginBottom:5}}>{rotulo}</span>{children}{dica&&<span style={{display:"block",color:C.faint,fontSize:11.5,marginTop:4}}>{dica}</span>}</label>; }
+const FIN_GRADE=(isMobile)=>({display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"repeat(2,minmax(0,1fr))",gap:12});
+/* Lista com "+ Novo" no fim: escolher o que existe ou escrever um nome novo, no
+   mesmo campo. `valor` é o id, ou {novo:"nome"}. */
+function FinEscolha({valor,mudar,opcoes,vazio="Escolha",novo,rotulo,disabled}){
+  if(valor&&typeof valor==="object") return <div style={{display:"flex",gap:6}}><input autoFocus aria-label={rotulo} style={MAQ_CAMPO} maxLength={80} placeholder={novo} value={valor.novo} onChange={e=>mudar({novo:e.target.value})}/>
+    <button type="button" style={BOTAO_SECUNDARIO} onClick={()=>mudar("")} aria-label="Voltar para a lista"><Icon n="x" size={13}/></button></div>;
+  return <select aria-label={rotulo} style={MAQ_CAMPO} disabled={disabled} value={valor||""} onChange={e=>mudar(e.target.value==="+"?{novo:""}:e.target.value)}><option value="">{vazio}</option>{opcoes.map(o=><option key={o.id} value={o.id}>{o.nome}</option>)}{novo&&<option value="+">+ {novo}</option>}</select>;
+}
+/* Pessoas são muitas para uma lista: escreve-se o nome e o cadastro aparece. */
+function FinPessoa({valor,mudar,d,sentido}){
+  const s=(t)=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(), [aberto,setAberto]=useState(false);
+  const acha=d.pessoas.find(p=>s(p.nome)===s(valor)), lista=valor&&!acha?d.pessoas.filter(p=>p.ativo&&s(p.nome).includes(s(valor))).slice(0,6):[];
+  return <div style={{position:"relative"}}><input style={MAQ_CAMPO} maxLength={120} aria-label="De quem é" autoComplete="off" placeholder={sentido==="receber"?"Nome do cliente":"Nome do fornecedor ou funcionário"} value={valor} onFocus={()=>setAberto(true)} onBlur={()=>setTimeout(()=>setAberto(false),150)} onChange={e=>{mudar(e.target.value);setAberto(true);}}/>
+    {aberto&&lista.length>0&&<div style={{position:"absolute",left:0,right:0,top:"100%",zIndex:3,background:C.card,border:`1px solid ${C.line}`,borderRadius:10,marginTop:4,boxShadow:SOMBRA,overflow:"hidden"}}>{lista.map(p=><button type="button" key={p.id} onMouseDown={e=>{e.preventDefault();mudar(p.nome);setAberto(false);}} style={{display:"block",width:"100%",textAlign:"left",background:"none",border:"none",padding:"10px 12px",fontSize:13.5,color:C.ink,cursor:"pointer"}}>{p.nome}</button>)}</div>}
+    {valor.trim()&&!acha&&!lista.length&&<span style={{display:"block",color:C.green,fontSize:11.5,marginTop:4}}>Vai para o cadastro ao salvar.</span>}</div>;
+}
+function FinFolha({titulo,fechar,children,isMobile,largura=640,pe}){
+  useEffect(()=>{ const k=e=>e.key==="Escape"&&fechar(); window.addEventListener("keydown",k); return()=>window.removeEventListener("keydown",k); },[fechar]);
+  return <div style={{position:"fixed",inset:0,background:"rgba(10,45,36,.45)",zIndex:60,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:16}}>
+    <div role="dialog" aria-modal="true" aria-label={titulo} style={{background:C.card,width:"100%",maxWidth:isMobile?"none":largura,maxHeight:isMobile?"94dvh":"92dvh",borderRadius:isMobile?"18px 18px 0 0":18,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,padding:"15px 18px",borderBottom:`1px solid ${C.line}`}}><div style={{flex:1,minWidth:0,fontFamily:DISPLAY,fontSize:17,fontWeight:700,color:C.ink}}>{titulo}</div>
+        <button onClick={fechar} aria-label="Fechar" style={{...BOTAO_SECUNDARIO,padding:9}}><Icon n="x" size={14}/></button></div>
+      <div style={{overflowY:"auto",padding:18,flex:1}}>{children}</div>
+      {pe&&<div style={{borderTop:`1px solid ${C.line}`,padding:"12px 18px",paddingBottom:isMobile?"calc(12px + env(safe-area-inset-bottom))":12,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>{pe}</div>}
+    </div></div>;
+}
+/* O rótulo do campo já é um <label>: o botão só empresta a aparência. */
+const FinArquivo=({arq,mudar})=><span style={{...MAQ_CAMPO,display:"flex",alignItems:"center",gap:8,cursor:"pointer",color:arq?C.ink:C.sub,borderStyle:arq?"solid":"dashed"}}><Icon n="clip" size={14}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{arq?arq.name:"Foto ou arquivo"}</span><input type="file" accept={FIN_ACEITA} onChange={e=>mudar(e.target.files[0]||null)} style={{position:"absolute",width:1,height:1,opacity:0}}/></span>;
+// O valor encolhe para caber: dinheiro cortado no meio engana.
+const FinKpi=({rotulo,valor,sub,isMobile})=><div style={{background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:isMobile?"12px 13px":"17px 18px",minWidth:0}}><div style={{color:C.sub,fontSize:11.5,marginBottom:isMobile?6:10}}>{rotulo}</div>
+  <NumeroQueCabe texto={String(valor)} max={isMobile?20:26} min={11} style={{fontFamily:DISPLAY,color:C.ink,fontWeight:800,letterSpacing:-.6}}/>{sub&&<div style={{color:C.faint,fontSize:11.5,marginTop:isMobile?6:9,lineHeight:1.4}}>{sub}</div>}</div>;
+const FinErro=({children})=>children?<div role="alert" style={{color:C.hot,fontSize:13,fontWeight:600,margin:"10px 0 0"}}>{children}</div>:null;
+const FinSelo=({estado,entra})=>{ const [t0,cor,fundo]=FIN_ESTADO[estado], t=entra?{paga:"Recebida",parcial:"Recebida em parte"}[estado]||t0:t0; return <span style={{background:fundo,color:cor,borderRadius:99,padding:"4px 10px",fontSize:11.5,fontWeight:700,whiteSpace:"nowrap"}}>{t}</span>; };
+const FinVazio=({titulo,texto,children})=><div style={{...MAQ_CARTAO,textAlign:"center",padding:"32px 20px"}}><div style={{fontFamily:DISPLAY,fontSize:17,fontWeight:700,color:C.ink}}>{titulo}</div>{texto&&<div style={{...FIN_BASE,margin:"7px auto 14px",maxWidth:420}}>{texto}</div>}{children}</div>;
+
+/* Estado comum das três telas: cadastros, erro, aviso e a janela aberta. */
+function usarFinanceiro(acoes){
+  const [d,setD]=useState(null), [erro,setErro]=useState(""), [ok,setOk]=useState(""), [v,setV]=useState(0), [janela,setJanela]=useState(null);
+  const fin=acoes.financeiro, carregar=()=>fin().then(x=>{setD(x);return x;}).catch(e=>setErro(e.message));
+  useEffect(()=>{ carregar(); },[]);
+  useEffect(()=>{ if(!ok) return; const t=setTimeout(()=>setOk(""),3000); return()=>clearTimeout(t); },[ok]);
+  const mudou=async(msg)=>{ setErro(""); if(msg) setOk(msg); await carregar(); setV(x=>x+1); };
+  return {d,fin,acoes,v,mudou,erro,setErro,ok,setOk,janela,setJanela,fechar:()=>setJanela(null),abrir:(id)=>setJanela({tipo:"conta",id})};
+}
+function FinMoldura({f,isMobile,children,largura=1080}){
+  const p={f,d:f.d,isMobile}, j=f.janela;
+  if(!f.d) return <div style={{padding:20,color:f.erro?C.hot:C.faint}}>{f.erro||"Carregando…"}</div>;
+  return <div style={{height:"100%",overflowY:"auto",padding:isMobile?"14px 14px 90px":"26px 32px"}}><div style={{maxWidth:largura,margin:"0 auto"}}>
+    {f.erro&&<div role="alert" style={{color:C.hot,fontSize:13,fontWeight:600,marginBottom:12}}>{f.erro}</div>}
+    {children}</div>
+    {f.ok&&<div role="status" style={{position:"fixed",left:"50%",bottom:isMobile?92:26,transform:"translateX(-50%)",zIndex:70,background:C.greenDeep,color:"#fff",borderRadius:12,padding:"11px 18px",fontSize:13,fontWeight:600,boxShadow:SOMBRA,maxWidth:"88vw"}}>{f.ok}</div>}
+    {j&&j.tipo==="nova"&&<FinFormConta key={j.chave||"nova"} {...p} inicial={j}/>}
+    {j&&j.tipo==="conta"&&<FinDetalhe {...p} id={j.id}/>}
+    {j&&j.tipo==="doc"&&<FinFormDoc {...p} inicial={j.doc||{}}/>}
+    {j&&j.tipo==="transferir"&&<FinTransferir {...p} inicial={j}/>}
+    {j&&j.tipo==="importar"&&<FinImportar {...p} sentido={j.sentido}/>}
+    {j&&j.tipo==="caixa"&&<FinFormCaixa {...p} c={j.caixa}/>}
+    {j&&j.tipo==="obra"&&<FinFormObra {...p} o={j.obra} cliente={j.cliente}/>}
+    {j&&j.tipo==="pessoa"&&<FinFormPessoa {...p} x={j.pessoa} papel={j.papel}/>}
+  </div>;
+}
+/* Botão que trabalha e mostra o erro na própria janela. */
+function usarSalvar(){
+  const [ocupado,setOcupado]=useState(false), [erro,setErro]=useState("");
+  return {ocupado,erro,setErro,rodar:async(fn)=>{ if(ocupado) return; setOcupado(true); setErro(""); try{ await fn(); }catch(e){ setErro(e.message); }finally{ setOcupado(false); } }};
+}
+
+/* O CLIENTE SEMPRE À VISTA (pedido do Ali, com o vídeo do sistema antigo: lá a
+   tela abre vazia e o filtro é uma coluna escondida com dez campos e um botão
+   Pesquisar). Aqui a lista já vem cheia, e este campo no topo filtra enquanto
+   se escreve. A escolha vale no Financeiro e em Documentos. */
+const finSel=(s,d)=>{ const o=s&&s.obra?d.obras.find(x=>x.id===s.obra):null, c=s&&s.cliente?d.pessoas.find(x=>x.id===s.cliente):null; return {cliente:c?c.id:"",obra:o?o.id:"",c,o}; };
+const nomeDaObra=(o)=>o.cliente?`${o.nome} (${o.cliente})`:o.nome;
+function FinCliente({d,sel,mudar,isMobile}){
+  const [t,setT]=useState(""), [aberto,setAberto]=useState(false), n=(x)=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""), q=n(t.trim()), s=finSel(sel,d);
+  const clientes=d.pessoas.filter(p=>(p.cliente||d.obras.some(o=>o.cliente_id===p.id))&&p.ativo&&n(p.nome).includes(q)), obras=d.obras.filter(o=>q?n(o.nome).includes(q):!o.cliente_id), dele=s.c?d.obras.filter(o=>o.cliente_id===s.c.id):[];
+  const escolher=(x)=>{ mudar(x); setT(""); setAberto(false); }, op=(k,nome,sub,x)=><button type="button" key={k} onMouseDown={e=>{e.preventDefault();escolher(x);}} style={{display:"flex",width:"100%",gap:10,alignItems:"center",textAlign:"left",background:"none",border:"none",borderTop:`1px solid ${C.line}`,padding:"11px 14px",cursor:"pointer",font:"inherit"}}><span style={{flex:1,minWidth:0,color:C.ink,fontWeight:600,fontSize:14}}>{nome}</span><span style={{color:C.faint,fontSize:12}}>{sub}</span></button>;
+  const pil=(ativa)=>({border:`1px solid ${ativa?C.green:C.line}`,background:ativa?C.greenSoft:C.card,color:ativa?C.greenDeep:C.sub,borderRadius:99,padding:"8px 14px",fontSize:12.5,fontWeight:600,cursor:"pointer"});
+  if(s.c||s.o) return <div style={{background:C.card,border:`1.5px solid ${C.green}`,borderRadius:14,padding:isMobile?12:"12px 16px",marginBottom:14}}>
+    <div style={{display:"flex",gap:10,alignItems:"center"}}><div style={{flex:1,minWidth:0}}><div style={{color:C.faint,fontSize:11.5}}>{s.c?"Cliente":s.o.tipo==="setor"?"Setor":"Obra da empresa"}</div><div style={{fontFamily:DISPLAY,fontSize:18,fontWeight:700,color:C.ink,overflowWrap:"anywhere"}}>{s.c?s.c.nome:s.o.nome}</div></div><button style={BOTAO_SECUNDARIO} onClick={()=>mudar(null)}><Icon n="x" size={12}/>Ver todos</button></div>
+    {dele.length>0&&<div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:10}}>{dele.length>1&&<button style={pil(!s.o)} onClick={()=>mudar({cliente:s.c.id})}>Todas as obras</button>}{dele.map(o=><button key={o.id} style={pil(s.obra===o.id||dele.length===1)} onClick={()=>dele.length>1&&mudar({cliente:s.c.id,obra:o.id})}>{o.nome}</button>)}</div>}</div>;
+  return <div style={{position:"relative",marginBottom:14}}><div style={{display:"flex",alignItems:"center",gap:10,background:C.card,border:`1.5px solid ${aberto?C.green:C.line}`,borderRadius:14,padding:"0 14px",boxShadow:SOMBRA}}><Icon n="search" size={18} color={C.green}/>
+      <input aria-label="Cliente ou obra" autoComplete="off" placeholder={isMobile?"Cliente ou obra":"Escolha ou escreva o cliente ou a obra"} value={t} onFocus={()=>setAberto(true)} onClick={()=>setAberto(true)} onBlur={()=>setTimeout(()=>setAberto(false),150)} onChange={e=>{setT(e.target.value);setAberto(true);}} onKeyDown={e=>{ if(e.key==="Enter"){ const c=clientes[0], o=obras[0]; if(t&&c) escolher({cliente:c.id}); else if(t&&o) escolher({cliente:o.cliente_id,obra:o.id}); } }} style={{flex:1,minWidth:0,border:"none",outline:"none",background:"none",boxShadow:"none",padding:"15px 0",fontFamily:FONT,fontSize:15,color:C.ink}}/><span style={{transform:"rotate(90deg)",display:"flex"}}><Icon n="chevron" size={14} color={C.faint}/></span></div>
+    {aberto&&<div style={{position:"absolute",left:0,right:0,top:"calc(100% + 6px)",zIndex:20,background:C.card,border:`1px solid ${C.line}`,borderRadius:14,boxShadow:"0 14px 40px rgba(23,60,40,.18)",maxHeight:"min(400px,55vh)",overflowY:"auto"}}>
+      <div style={{padding:"10px 14px 6px",color:C.faint,fontSize:11.5,fontWeight:600}}>Clientes</div>{clientes.slice(0,40).map(c=>{ const k=d.obras.filter(o=>o.cliente_id===c.id).length; return op(c.id,c.nome,plural(k,"obra","obras"),{cliente:c.id}); })}{!clientes.length&&<div style={{...FIN_BASE,padding:"6px 14px 12px"}}>{q?"Nenhum cliente com esse nome.":"Nenhum cliente cadastrado."}</div>}
+      {obras.length>0&&<React.Fragment><div style={{padding:"12px 14px 6px",color:C.faint,fontSize:11.5,fontWeight:600,borderTop:`1px solid ${C.line}`}}>{q?"Obras":"Da empresa"}</div>{obras.slice(0,20).map(o=>op(o.id,o.nome,o.cliente||(o.tipo==="setor"?"Setor":"Obra da empresa"),{cliente:o.cliente_id,obra:o.id}))}</React.Fragment>}</div>}</div>;
+}
+const finQuery=(s)=>({...(s.cliente?{cliente:s.cliente}:{}),...(s.obra?{obra:s.obra}:{})});
+/* Os quatro números de um cliente, de uma obra ou de um setor. */
+function FinNumeros({x,isMobile}){ return <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(2,minmax(0,1fr))":"repeat(auto-fit,minmax(165px,1fr))",gap:10,marginBottom:14}}><FinKpi isMobile={isMobile} rotulo="Entrou" valor={dinheiroBR(x.recebido)} sub={`falta entrar ${dinheiroBR(x.a_receber)}`}/><FinKpi isMobile={isMobile} rotulo="Saiu" valor={dinheiroBR(x.pago)} sub={`falta pagar ${dinheiroBR(x.a_pagar)}`}/><FinKpi isMobile={isMobile} rotulo="Entrou menos saiu" valor={dinheiroBR(x.recebido-x.pago)}/>{x.orcado?<FinKpi isMobile={isMobile} rotulo="Gasto do orçado" valor={Math.round(x.comprado/x.orcado*100)+"%"} sub={`${dinheiroBR(x.comprado)} de ${dinheiroBR(x.orcado)}`}/>:null}</div>; }
+
+/* ===== TELA FINANCEIRO ===== */
+function TelaFinanceiro({acoes,isMobile}){
+  const f=usarFinanceiro(acoes), [aba0,setAba]=usarEscolha("financeiro.aba","contas"), [sel,setSel]=usarEscolha("financeiro.sel",null), aba=["hoje","contas","caixas","fluxo","resultado","cadastros"].includes(aba0)?aba0:"contas", s=f.d?finSel(sel,f.d):null, p={f,d:f.d,isMobile,setAba,sel:s,soltar:()=>setSel(null)}, filtra=aba==="contas"||aba==="resultado";
+  const novo=(sentido)=>f.setJanela({tipo:"nova",sentido,...(filtra?{cliente:s.cliente,obra:s.obra}:{})});
+  return <FinMoldura f={f} isMobile={isMobile}>{f.d&&<React.Fragment>
+    <CabecalhoTela isMobile={isMobile||window.innerWidth<1150} acoes={<React.Fragment><button style={BOTAO_SECUNDARIO} onClick={()=>novo("receber")}><Icon n="plus" size={13}/>Entrada</button><button style={BOTAO_PRIMARIO} onClick={()=>novo("pagar")}><Icon n="plus" size={13}/>Saída</button></React.Fragment>}/>
+    <AbasLinha ativa={aba} aoMudar={setAba} abas={[["contas","Entradas e saídas"],["hoje","Hoje"],["caixas","Caixas"],["fluxo","Previsão"],["resultado","Resultado"],["cadastros","Cadastros"]]}/>
+    {filtra&&<FinCliente d={f.d} sel={sel} mudar={setSel} isMobile={isMobile}/>}
+    {aba==="hoje"&&<FinHoje {...p}/>}{aba==="contas"&&<FinContas key={s.cliente+s.obra} {...p}/>}{aba==="caixas"&&<FinCaixas {...p}/>}{aba==="fluxo"&&<FinFluxo {...p}/>}{aba==="resultado"&&<FinResultado key={s.cliente+s.obra} {...p}/>}{aba==="cadastros"&&<FinCadastros {...p}/>}
+  </React.Fragment>}</FinMoldura>;
+}
+/* Com um cliente escolhido: os números dele e tudo que entrou e saiu. */
+function FinContas({f,d,isMobile,sel}){
+  const l=usarBusca(f,"/obras"), x=l&&(sel.obra?l.obras.find(o=>o.id===sel.obra):sel.cliente?l.clientes.find(c=>c.id===sel.cliente):null);
+  return <div>{x&&<FinNumeros x={x} isMobile={isMobile}/>}<FinLista f={f} d={d} isMobile={isMobile} sel={sel}/></div>;
+}
+function usarBusca(f,caminho){ // relê quando algo muda em qualquer janela; resposta atrasada não vale
+  const [x,setX]=useState(null);
+  useEffect(()=>{ let vivo=true; f.fin(caminho).then(r=>vivo&&setX(r)).catch(e=>vivo&&f.setErro(e.message)); return()=>{vivo=false;}; },[caminho,f.v]);
+  return x;
+}
+function FinHoje({f,d,isMobile,setAba,soltar}){
+  const r=usarBusca(f,"/resumo"); if(!r) return <div style={{color:C.faint}}>Carregando…</div>;
+  const ver=(filtro)=>{ f.setFiltro=filtro; soltar(); setAba("contas"); };
+  const k=(rot,x,sub)=><FinKpi isMobile={isMobile} rotulo={rot} valor={dinheiroBR(x.valor)} sub={sub||plural(x.n,"conta","contas")}/>, fl=r.fluxo;
+  const semNada=!r.lista.length&&!r.receber.length&&!fl.inicial&&!r.sem_tipo&&!d.caixas.some(c=>c.saldo);
+  return <div style={{display:"flex",flexDirection:"column",gap:14}}>
+    {semNada&&<FinVazio titulo="Comece pelo saldo de hoje" texto="Diga quanto há no banco e no dinheiro. Depois lance as contas, uma por uma ou pela planilha do sistema antigo."><div style={{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap"}}><button style={BOTAO_PRIMARIO} onClick={()=>setAba("caixas")}>Informar os saldos</button><button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"importar",sentido:"pagar"})}>Importar planilha</button></div></FinVazio>}
+    {fl.falta_em&&<FaixaAviso quente texto={`O dinheiro acaba em ${diaCurto(fl.falta_em)}`} detalhe={`no pior dia faltam ${dinheiroBR(-fl.menor.saldo)}`} acao="Ver a previsão" aoClicar={()=>setAba("fluxo")}/>}
+    <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(2,minmax(0,1fr))":"repeat(auto-fit,minmax(165px,1fr))",gap:10}}>
+      <FinKpi isMobile={isMobile} rotulo="Dinheiro disponível" valor={dinheiroBR(fl.inicial)} sub="bancos e dinheiro"/>{k("Atrasado",r.atrasadas)}{k("Vence hoje",r.vence_hoje)}{k("Próximos 7 dias",r.semana)}</div>
+    {(r.sem_obra>0||r.sem_tipo>0)&&<FaixaAviso texto="O resultado por obra está incompleto" detalhe={[r.sem_obra&&plural(r.sem_obra,"conta sem obra","contas sem obra"),r.sem_tipo&&plural(r.sem_tipo,"conta sem tipo","contas sem tipo")].filter(Boolean).join(", ")} acao="Resolver" aoClicar={()=>ver({situacao:"todas",[r.sem_obra?"obra":"categoria"]:"sem"})}/>}
+    <PainelCartao isMobile={isMobile} titulo="Para pagar" acao={<button style={BOTAO_SECUNDARIO} onClick={()=>ver({sentido:"pagar"})}>Ver todas</button>}>{r.lista.length?r.lista.map(x=><FinLinha key={x.id} x={x} f={f} isMobile={isMobile}/>):<div style={FIN_BASE}>Nada vence nos próximos 7 dias.</div>}</PainelCartao>
+    {r.receber.length>0&&<PainelCartao isMobile={isMobile} titulo="Para receber" acao={<button style={BOTAO_SECUNDARIO} onClick={()=>ver({sentido:"receber"})}>Ver todas</button>}>{r.receber.map(x=><FinLinha key={x.id} x={x} f={f} isMobile={isMobile}/>)}</PainelCartao>}
+    {r.docs.length>0&&<PainelCartao isMobile={isMobile} titulo="Documentos perto do vencimento">{r.docs.map(x=><FinLinhaDoc key={x.id} x={x} f={f}/>)}</PainelCartao>}
+  </div>;
+}
+/* `cheio`: a lista soma o valor inteiro, então a linha também mostra o inteiro. */
+function FinLinha({x,f,isMobile,marcado,marcar,sinal,cheio}){
+  const y=x.parte||x, entra=x.sentido==="receber", mostra=!cheio&&y.falta>0?y.falta:y.valor, resto=x.parte?`parte de ${dinheiroBR(x.valor)}`:y.falta>0&&y.falta<y.valor?(cheio?`falta ${dinheiroBR(y.falta)}`:`de ${dinheiroBR(x.valor)}`):"";
+  const valor=<div style={{textAlign:"right",flexShrink:0}}><div style={{color:x.estado==="atrasada"&&!sinal?C.hot:sinal&&entra?C.green:C.ink,fontWeight:700,fontSize:14.5,whiteSpace:"nowrap"}}>{sinal?(entra?"+ ":"- "):""}{x.estimada?"~ ":""}{dinheiroBR(mostra)}</div>{resto&&<div style={{color:C.faint,fontSize:11}}>{resto}</div>}</div>;
+  const obra=(entra?x.obra:x.obra_e_cliente)||"sem obra";
+  return <div style={{display:"flex",alignItems:"center",gap:10,borderTop:`1px solid ${C.line}`,padding:"11px 2px"}}>
+    {marcar&&<input type="checkbox" aria-label={"Marcar "+x.descricao} checked={marcado} disabled={x.falta<=0} onChange={marcar} style={{width:18,height:18,flexShrink:0}}/>}
+    <button onClick={()=>f.abrir(x.conta_id)} style={{flex:1,minWidth:0,display:"flex",alignItems:"center",gap:12,background:"none",border:"none",padding:0,textAlign:"left",cursor:"pointer",font:"inherit"}}>
+      <div style={{width:isMobile?44:52,flexShrink:0,textAlign:"center",color:x.estado==="atrasada"?C.hot:C.sub}}><div style={{fontWeight:700,fontSize:14}}>{x.vencimento.slice(8)}/{x.vencimento.slice(5,7)}</div><div style={{fontSize:10.5}}>{x.vencimento.slice(0,4)}</div></div>
+      <div style={{flex:1,minWidth:0}}><div style={{color:C.ink,fontWeight:600,fontSize:13.5,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{x.descricao}{x.de>1?` (${x.parcela}/${x.de})`:""}</div>
+        <div style={{color:C.sub,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{[x.pessoa,obra,!isMobile&&x.categoria].filter(Boolean).join(" · ")}{x.anexos>0&&<span style={{marginLeft:6,display:"inline-block",verticalAlign:"middle"}}><Icon n="clip" size={11}/></span>}</div></div>
+      {!isMobile&&<FinSelo estado={x.estado} entra={entra}/>}{valor}</button></div>;
+}
+const FinPilulas=({op,valor,mudar,rotulo})=><div role="group" aria-label={rotulo} style={{display:"inline-flex",background:C.panel,borderRadius:11,padding:3,flexWrap:"wrap"}}>{op.map(([k,t])=><button key={k} aria-pressed={valor===k} onClick={()=>mudar(k)} style={{border:"none",borderRadius:9,padding:"8px 13px",fontSize:12.5,fontWeight:600,cursor:"pointer",background:valor===k?C.card:"transparent",color:valor===k?C.greenDeep:C.sub,boxShadow:valor===k?"0 1px 4px rgba(23,60,40,.14)":"none"}}>{t}</button>)}</div>;
+/* Todos os filtros à vista, sem botão de pesquisar: mudou, a lista muda. */
+function FinLista({f,d,isMobile,sel}){
+  const aberto=!sel.cliente&&!sel.obra, [q,setQ]=useState(()=>{ const x=f.setFiltro||{}; f.setFiltro=null; return {sentido:"",situacao:aberto?"abertas":"todas",busca:"",categoria:"",quando:"",de:"",ate:"",...x}; }), [marcadas,setMarcadas]=useState([]), [busca,setBusca]=useState("");
+  useEffect(()=>{ const t=setTimeout(()=>setQ(x=>x.busca===busca?x:{...x,busca}),300); return()=>clearTimeout(t); },[busca]);
+  const {quando,...resto}=q, qs=new URLSearchParams(Object.entries({...resto,...(q.obra==="sem"?{}:finQuery(sel))}).filter(([,v])=>v)).toString(), r=usarBusca(f,"/contas?"+qs); useEffect(()=>setMarcadas([]),[qs,f.v]);
+  const mes=primeiroDoMes(d.hoje), datas={"":["",""],mes:[mes,diaMais(primeiroDoMes(mes,1),-1)],passado:[primeiroDoMes(mes,-1),diaMais(mes,-1)],proximo:[primeiroDoMes(mes,1),diaMais(primeiroDoMes(mes,2),-1)],ano:[d.hoje.slice(0,4)+"-01-01",d.hoje.slice(0,4)+"-12-31"]}, campo={...MAQ_CAMPO,width:"auto",flex:isMobile?"1 1 45%":"0 1 auto"};
+  const s=r?r.linhas.filter(x=>marcadas.includes(x.id)):[], lado=s[0]&&s[0].sentido, sujo=q.sentido||q.busca||q.categoria||q.quando||q.obra||q.situacao!==(aberto?"abertas":"todas");
+  const exportar=async()=>{ try{ const t=await f.fin("/contas?tudo=1&"+qs); baixarPlanilha("entradas-e-saidas.csv",[["Vencimento","Entrada ou saída","Descrição","Cliente ou fornecedor","Obra","Cliente da obra","Tipo","Documento","Parcela","Valor","Já pago","Falta","Situação","Pago em"],...t.linhas.map(x=>{ const y=x.parte||x; return [diaCurto(x.vencimento),x.sentido==="receber"?"Entrada":"Saída",x.descricao,x.pessoa,x.obra,x.cliente,x.categoria,x.documento,`${x.parcela} de ${x.de}`,y.valor/100,y.quitado/100,y.falta/100,FIN_ESTADO[x.estado][0],x.quitado?diaCurto(x.pago_em):""]; })]); }catch(e){ f.setErro(e.message); } };
+  const soma=(se)=>r?r.somas[se]:0;
+  return <div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}><FinPilulas rotulo="Entrada ou saída" valor={q.sentido} mudar={v=>setQ({...q,sentido:v,categoria:""})} op={[["","Tudo"],["receber","Entradas"],["pagar","Saídas"]]}/><FinPilulas rotulo="Situação" valor={q.situacao} mudar={v=>setQ({...q,situacao:v})} op={[["todas","Todas"],["abertas","Em aberto"],["atrasadas","Atrasadas"],["pagas","Pagas"]]}/></div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}><input type="search" aria-label="Buscar" placeholder="Nome, nota ou valor" value={busca} onChange={e=>setBusca(e.target.value)} style={{...MAQ_CAMPO,flex:"1 1 170px",width:"auto"}}/>
+      <select aria-label="Vencimento" style={campo} value={q.quando} onChange={e=>{ const k=e.target.value, [de,ate]=datas[k]||[q.de||mes,q.ate||d.hoje]; setQ({...q,quando:k,de,ate}); }}><option value="">Qualquer data</option><option value="mes">Este mês</option><option value="passado">Mês passado</option><option value="proximo">Próximo mês</option><option value="ano">Este ano</option><option value="datas">Escolher datas</option></select>
+      {q.quando==="datas"&&<React.Fragment><input type="date" aria-label="De" style={campo} value={q.de} onChange={e=>setQ({...q,de:e.target.value})}/><input type="date" aria-label="Até" style={campo} value={q.ate} onChange={e=>setQ({...q,ate:e.target.value})}/></React.Fragment>}
+      <select aria-label="Tipo" style={campo} value={q.categoria} onChange={e=>setQ({...q,categoria:e.target.value})}><option value="">Todos os tipos</option><option value="sem">Sem tipo</option>{d.categorias.filter(c=>!q.sentido||c.sentido===q.sentido).map(o=><option key={o.id} value={o.id}>{o.nome}</option>)}</select>
+      {sujo&&<button style={{...BOTAO_SECUNDARIO,color:C.green}} onClick={()=>{ setBusca(""); setQ({sentido:"",situacao:aberto?"abertas":"todas",busca:"",categoria:"",quando:"",de:"",ate:""}); }}>Limpar</button>}
+      <button style={BOTAO_SECUNDARIO} onClick={exportar} disabled={!r||!r.n}><Icon n="download" size={13}/>Planilha</button><button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"importar",sentido:q.sentido||"pagar"})}><Icon n="upload" size={13}/>Importar</button></div>
+    {q.obra==="sem"&&<FaixaAviso texto="Só as contas sem obra" acao="Ver todas" aoClicar={()=>setQ({...q,obra:""})}/>}
+    {marcadas.length>0&&lado&&<FinLote f={f} d={d} sentido={lado} linhas={s}/>}
+    {!r?<div style={{color:C.faint}}>Carregando…</div>:!r.n?<FinVazio titulo={sujo?"Nada com esse filtro":"Nada lançado ainda"}/>:<div style={{...MAQ_CARTAO,paddingTop:4}}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:10,padding:"9px 2px",color:C.sub,fontSize:12.5,flexWrap:"wrap"}}><span>{plural(r.n,"lançamento","lançamentos")}{r.n>r.linhas.length?`, mostrando ${r.linhas.length}. Use os filtros ou baixe a planilha.`:""}</span><span style={{whiteSpace:"nowrap"}}>{soma("receber")>0&&<b style={{color:C.green}}>+ {dinheiroBR(soma("receber"))}</b>}{soma("receber")>0&&soma("pagar")>0?"  ":""}{soma("pagar")>0&&<b style={{color:C.ink}}>- {dinheiroBR(soma("pagar"))}</b>}</span></div>
+      {r.linhas.map(x=><FinLinha key={x.id} x={x} f={f} isMobile={isMobile} sinal cheio={q.situacao==="todas"||q.situacao==="pagas"} marcado={marcadas.includes(x.id)} marcar={q.situacao==="pagas"||(lado&&lado!==x.sentido)||(!lado&&q.situacao==="todas")?null:()=>setMarcadas(marcadas.includes(x.id)?marcadas.filter(y=>y!==x.id):[...marcadas,x.id])}/>)}</div>}
+  </div>;
+}
+const caixasPara=(d,sentido)=>d.caixas.filter(c=>c.ativo&&!(sentido==="receber"&&c.tipo==="cartao"));
+function FinLote({f,d,sentido,linhas}){
+  const [caixa,setCaixa]=useState(""), [dia,setDia]=useState(d.hoje), [venc,setVenc]=useState(false), s=usarSalvar(), total=linhas.reduce((t,x)=>t+x.falta,0);
+  return <div style={{...MAQ_CARTAO,background:C.greenSoft,marginBottom:12}}><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+    <b style={{color:C.ink,fontSize:13.5,flex:"1 1 160px"}}>{plural(linhas.length,"marcada","marcadas")}, {dinheiroBR(total)}</b>
+    <select aria-label="Caixa" style={{...MAQ_CAMPO,width:"auto"}} value={caixa} onChange={e=>setCaixa(e.target.value)}><option value="">{sentido==="pagar"?"Saiu de onde?":"Entrou onde?"}</option>{caixasPara(d,sentido).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+    {!venc&&<input type="date" aria-label="Data" max={d.hoje} style={{...MAQ_CAMPO,width:"auto"}} value={dia} onChange={e=>setDia(e.target.value)}/>}
+    <label style={{display:"flex",gap:6,alignItems:"center",fontSize:12.5,color:C.ink}}><input type="checkbox" checked={venc} onChange={e=>setVenc(e.target.checked)}/>no dia do vencimento</label>
+    <button style={{...BOTAO_PRIMARIO,opacity:caixa?1:.5}} disabled={!caixa||s.ocupado} onClick={()=>s.rodar(async()=>{ await f.fin("/baixas","POST",{parcelas:linhas.map(x=>x.id),caixa_id:caixa,dia,no_vencimento:venc}); await f.mudou(`${plural(linhas.length,"conta","contas")} com baixa.`); })}>{sentido==="pagar"?"Marcar como pagas":"Marcar como recebidas"}</button></div><FinErro>{s.erro}</FinErro></div>;
+}
+
+/* ===== LANÇAR E EDITAR ===== */
+function FinFormConta({f,d,isMobile,inicial}){
+  // A obra do cliente, quando ele só tem uma. Sem nenhuma, o campo já pede o nome da primeira.
+  const daPessoa=(id)=>{ const l=d.obras.filter(o=>o.cliente_id===id&&o.situacao!=="concluida"); return l.length===1?l[0].id:l.length||inicial.sentido==="pagar"?"":{novo:""}; };
+  const c=inicial.conta, s=usarSalvar(), daAgente=!!(c&&c.origem==="agente"), [sentido,setSentido]=useState(c?c.sentido:inicial.sentido||"pagar"), pagar=sentido==="pagar";
+  const [x,setX]=useState(()=>c?{descricao:c.descricao,pessoa:(d.pessoas.find(p=>p.id===c.pessoa_id)||{}).nome||"",categoria:c.categoria_id||"",documento:c.documento||"",emissao:c.emissao,obs:c.obs||"",estimada:c.estimada,adiantamento:c.adiantamento,
+      parcelas:c.parcelas.map(p=>({id:p.id,vencimento:p.vencimento,valor:valorTexto(p.valor),quitado:p.quitado})),rateio:c.rateio.length?c.rateio.map(r=>({obra:r.obra_id,valor:valorTexto(r.valor)})):[{obra:"",valor:""}]}
+    :{descricao:"",pessoa:inicial.sentido==="receber"&&inicial.cliente?(d.pessoas.find(p=>p.id===inicial.cliente)||{}).nome||"":"",categoria:"",documento:"",emissao:d.hoje,obs:"",estimada:false,adiantamento:false,parcelas:[{vencimento:d.hoje,valor:""}],rateio:[{obra:inicial.obra||(inicial.cliente?daPessoa(inicial.cliente):""),valor:""}]});
+  const [mais,setMais]=useState(!!c), [pago,setPago]=useState(false), [caixa,setCaixa]=useState(""), [diaPago,setDiaPago]=useState(d.hoje), [repetir,setRepetir]=useState("1"), [vezes,setVezes]=useState(String(x.parcelas.length)), [total,setTotal]=useState(c?valorTexto(c.valor):""), [arq,setArq]=useState(null);
+  const m=(k,v)=>setX(y=>({...y,[k]:v})), cartao=(d.caixas.find(k=>k.id===caixa)||{}).tipo==="cartao", muitas=x.parcelas.length>1, norma=(t)=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(), quem=d.pessoas.find(p=>norma(p.nome)===norma(x.pessoa));
+  /* Entrada: só as obras do cliente e as da empresa (um lote vendido). Saída: todas, com o nome do cliente ao lado. */
+  const obras=d.obras.filter(o=>x.rateio.some(r=>r.obra===o.id)||(o.situacao!=="concluida"&&(pagar||(o.cliente_id?!!quem&&o.cliente_id===quem.id:true)))).map(o=>({...o,nome:pagar?nomeDaObra(o):o.cliente_id?o.nome:`${o.nome} (da empresa)`})).sort((a,b)=>(a.cliente_id?0:1)-(b.cliente_id?0:1));
+  const mudaPessoa=(v)=>setX(y=>{ if(pagar) return {...y,pessoa:v}; const p=d.pessoas.find(z=>norma(z.nome)===norma(v)), atual=d.obras.find(o=>o.id===y.rateio[0].obra); if(y.rateio.length>1||(atual&&!atual.cliente_id)) return {...y,pessoa:v}; return {...y,pessoa:v,rateio:[{obra:p?(atual&&atual.cliente_id===p.id?atual.id:daPessoa(p.id)):v.trim()?{novo:(y.rateio[0].obra||{}).novo||""}:"",valor:""}]}; });
+  const campoPessoa=<FinCampo rotulo={pagar?"Fornecedor ou funcionário":"Cliente"}><FinPessoa d={d} sentido={sentido} valor={x.pessoa} mudar={mudaPessoa}/></FinCampo>;
+  const campoObra=x.rateio.length===1&&<React.Fragment><FinCampo rotulo={pagar?"Para qual obra ou setor":"Obra do cliente"}><FinEscolha rotulo="Obra" disabled={!pagar&&!x.pessoa.trim()} vazio={!pagar&&!x.pessoa.trim()?"Escolha o cliente primeiro":"Escolha a obra"} opcoes={obras} novo={pagar?"Nova obra":"Nova obra deste cliente"} valor={x.rateio[0].obra} mudar={v=>m("rateio",[{obra:v,valor:""}])}/></FinCampo>{pagar&&x.rateio[0].obra&&x.rateio[0].obra.novo!==undefined&&<FinCampo rotulo="De qual cliente é essa obra"><select style={MAQ_CAMPO} value={x.dono||""} onChange={e=>m("dono",e.target.value)}><option value="">Escolha</option>{d.pessoas.filter(p=>p.cliente).map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}<option value="propria">Da própria empresa</option></select></FinCampo>}</React.Fragment>;
+  const dividirEm=(n,v=total)=>{ const t=Math.round((numeroDe(v)||0)*100), q=Math.max(1,Math.min(120,Number(n)||1)), p0=x.parcelas[0].vencimento; setVezes(String(n));
+    m("parcelas",Array.from({length:q},(_,i)=>({vencimento:mesesDepois(p0,i),valor:t?valorTexto(i===q-1?t-Math.floor(t/q)*(q-1):Math.floor(t/q)):""}))); };
+  const mesesDepois=(dia,n)=>{ const [a,b,e]=dia.split("-").map(Number), u=new Date(Date.UTC(a,b+n,0)).getUTCDate(), y=new Date(Date.UTC(a,b-1+n,1)); return `${y.getUTCFullYear()}-${String(y.getUTCMonth()+1).padStart(2,"0")}-${String(Math.min(e,u)).padStart(2,"0")}`; };
+  const valorUnico=(v)=>{ setTotal(v); if(!muitas) setX(y=>({...y,parcelas:[{...y.parcelas[0],valor:v}]})); else if(!c) dividirEm(x.parcelas.length,v); };
+  const salvar=()=>s.rodar(async()=>{
+    if(!x.descricao.trim()) throw new Error("Escreva do que é a conta."); if(pago&&!caixa) throw new Error(pagar?"Diga de onde saiu o dinheiro.":"Diga onde o dinheiro entrou.");
+    const corpo={sentido,descricao:x.descricao,documento:x.documento,emissao:x.emissao,obs:x.obs,estimada:x.estimada,adiantamento:x.adiantamento,parcelas:x.parcelas.map(p=>({id:p.id,vencimento:p.vencimento,valor:lerValor(p.valor,"o valor")})),repetir:muitas?1:Number(repetir)};
+    const papel=pagar?"fornecedor":"cliente", nome=x.pessoa.trim();
+    // Cadastro novo nasce junto e a lista é relida: se a conta for recusada, tentar de novo não cria outro.
+    const criar=async(rota,b,campo)=>{ const r=await f.fin(rota,"POST",b); m(campo,campo==="pessoa"?b.nome:r.feito); await f.mudou(); return r.feito; };
+    if(nome){ const p=d.pessoas.find(y=>norma(y.nome)===norma(nome)); if(p&&!p[papel]&&!p.funcionario) await f.fin("/pessoas/"+p.id,"PUT",{...p,[papel]:true}); corpo.pessoa_id=p?p.id:await criar("/pessoas",{nome,[papel]:true},"pessoa"); }
+    corpo.categoria_id=x.categoria&&x.categoria.novo!==undefined?(x.categoria.novo.trim()?await criar("/categorias",{nome:x.categoria.novo,sentido},"categoria"):null):x.categoria||null;
+    if(!pagar&&!nome) throw new Error("Diga de qual cliente é a entrada.");
+    const rs=x.rateio.filter(r=>r.obra), prontas=[]; if(!rs.length) throw new Error(pagar?"Diga para qual obra ou setor foi.":"Escolha a obra do cliente."); for(const r of rs){ let id=r.obra; if(typeof id!=="string"){ if(!id.novo.trim()) throw new Error("Escreva o nome da obra."); if(pagar&&!x.dono) throw new Error("Diga de qual cliente é essa obra."); id=(await f.fin("/obras","POST",{nome:id.novo,...(pagar&&x.dono==="propria"?{propria:true}:{cliente_id:pagar?x.dono:corpo.pessoa_id})})).feito; r.obra=id; await f.mudou(); } prontas.push({obra_id:id,valor:rs.length>1?lerValor(r.valor,"o valor de cada obra"):undefined}); } corpo.rateio=prontas;
+    if(pago) corpo.pago={caixa_id:caixa,dia:diaPago};
+    const r=await f.fin("/contas"+(c?"/"+c.id:""),c?"PUT":"POST",corpo), id=c?c.id:r.id;
+    let aviso=c?"Alteração salva.":pagar?"Saída lançada.":"Entrada lançada.";
+    // A conta já entrou: se o arquivo falhar, ela não pode ser lançada de novo.
+    if(arq) try{ await f.fin("/documentos","POST",{nome:x.documento?`Nota ${x.documento}`:arq.name,tipo:"nota",conta_id:id,emissao:x.emissao,arquivo:await arquivoParaDoc(arq)}); }catch(e){ aviso+=" O arquivo não entrou: "+e.message; }
+    await f.mudou(aviso); if(c||arq) f.abrir(id); else f.fechar();
+  });
+  const caixaMarca=(k,t)=><label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:13,color:C.ink}}><input type="checkbox" checked={x[k]} onChange={e=>m(k,e.target.checked)} style={{marginTop:2}}/>{t}</label>;
+  return <FinFolha isMobile={isMobile} titulo={c?(pagar?"Editar saída":"Editar entrada"):pagar?"Nova saída":"Nova entrada"} fechar={f.fechar} pe={<React.Fragment><button style={BOTAO_PRIMARIO} disabled={s.ocupado} onClick={salvar}>{s.ocupado?"Salvando…":"Salvar"}</button><button style={BOTAO_SECUNDARIO} onClick={f.fechar}>Cancelar</button><FinErro>{s.erro}</FinErro></React.Fragment>}>
+    {daAgente&&<div style={{...FIN_BASE,background:C.surface,borderRadius:10,padding:"9px 12px",marginBottom:12}}>Lançada pela agente do WhatsApp. Aqui dá para mudar o tipo, a obra e a observação; o valor se corrige na conversa com ela.</div>}
+    <div style={FIN_GRADE(isMobile)}>
+      {!pagar&&!daAgente&&campoPessoa}{!pagar&&campoObra}
+      {!daAgente&&<React.Fragment><FinCampo largo rotulo={pagar?"Com o que foi ou vai ser gasto":"De que é a entrada"}><input autoFocus={!c&&!isMobile&&pagar} style={MAQ_CAMPO} maxLength={160} placeholder={pagar?"Ex.: cimento, diesel, salário":"Ex.: medição de dezembro, venda de brita"} value={x.descricao} onChange={e=>m("descricao",e.target.value)}/></FinCampo>
+      <FinCampo rotulo={muitas?"Valor total (R$)":"Valor (R$)"}><input style={MAQ_CAMPO} inputMode="decimal" placeholder="0,00" value={total} disabled={!!c&&muitas} onChange={e=>valorUnico(e.target.value)}/></FinCampo>
+      {!pago&&<FinCampo rotulo={muitas?"Primeiro vencimento":"Vencimento"}><input type="date" style={MAQ_CAMPO} value={x.parcelas[0].vencimento} onChange={e=>{ const v=e.target.value; if(v) setX(y=>({...y,parcelas:!c&&muitas?y.parcelas.map((p,i)=>({...p,vencimento:mesesDepois(v,i)})):y.parcelas.map((p,i)=>i?p:{...p,vencimento:v})})); }}/></FinCampo>}
+      {pago&&<FinCampo rotulo={pagar?"Saiu de onde":"Entrou onde"}><select style={MAQ_CAMPO} value={caixa} onChange={e=>setCaixa(e.target.value)}><option value="">Escolha</option>{caixasPara(d,sentido).map(k=><option key={k.id} value={k.id}>{k.nome}</option>)}</select></FinCampo>}
+      {!c&&<div style={{gridColumn:"1/-1",display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}><label style={{display:"flex",gap:8,alignItems:"center",fontSize:13.5,color:C.ink,fontWeight:600}}><input type="checkbox" checked={pago} onChange={e=>{ setPago(e.target.checked); }} style={{width:18,height:18}}/>{pagar?"Já foi pago":"Já recebi"}</label>
+        {pago&&<input type="date" aria-label="Data do pagamento" max={d.hoje} style={{...MAQ_CAMPO,width:"auto"}} value={diaPago} onChange={e=>{ const v=e.target.value; if(!v) return; setDiaPago(v); setX(y=>({...y,emissao:v,parcelas:y.parcelas.map((p,i)=>({...p,vencimento:mesesDepois(v,i)}))})); }}/>}</div>}
+      {pagar&&campoPessoa}</React.Fragment>}
+      {pagar&&campoObra}
+      <FinCampo rotulo={pagar?"Tipo de gasto":"Tipo de entrada"}><FinEscolha rotulo="Tipo" novo="Novo tipo" opcoes={d.categorias.filter(k=>k.sentido===sentido&&(k.ativa||k.id===x.categoria))} valor={x.categoria} mudar={v=>m("categoria",v)}/></FinCampo>
+      {!c&&<FinCampo rotulo="Nota ou recibo"><FinArquivo arq={arq} mudar={setArq}/></FinCampo>}
+    </div>
+    {x.rateio.length>1&&<div style={{marginTop:14}}><div style={{color:C.sub,fontSize:12,fontWeight:600,marginBottom:6}}>Dividida entre</div>{x.rateio.map((r,i)=><div key={i} style={{display:"flex",gap:8,marginBottom:8}}><div style={{flex:2,minWidth:0}}><FinEscolha rotulo={"Obra "+(i+1)} vazio="Escolha a obra" opcoes={obras} valor={r.obra} mudar={v=>m("rateio",x.rateio.map((y,j)=>j===i?{...y,obra:v}:y))}/></div>
+      <input aria-label={"Valor da obra "+(i+1)} inputMode="decimal" placeholder="0,00" style={{...MAQ_CAMPO,flex:1}} value={r.valor} onChange={e=>m("rateio",x.rateio.map((y,j)=>j===i?{...y,valor:e.target.value}:y))}/><button type="button" aria-label="Tirar esta obra" style={BOTAO_SECUNDARIO} onClick={()=>m("rateio",x.rateio.filter((_,j)=>j!==i))}><Icon n="x" size={12}/></button></div>)}
+      {(()=>{ const falta=Math.round((numeroDe(total)||0)*100)-x.rateio.reduce((t,r)=>t+Math.round((numeroDe(r.valor)||0)*100),0); return falta?<div style={{color:C.hot,fontSize:12.5,fontWeight:600}}>{falta>0?"Falta dividir ":"Passou "}{dinheiroBR(Math.abs(falta))}</div>:null; })()}</div>}
+    <button type="button" style={{...BOTAO_SECUNDARIO,marginTop:14}} aria-expanded={mais} onClick={()=>setMais(!mais)}>{mais?"Menos opções":"Mais opções: parcelar, repetir, dividir entre obras"}</button>
+    {mais&&<div style={{marginTop:14,display:"flex",flexDirection:"column",gap:14}}>
+      <div style={FIN_GRADE(isMobile)}>
+        {!c&&<FinCampo rotulo="Parcelas"><input type="number" min="1" max="120" style={MAQ_CAMPO} value={vezes} disabled={Number(repetir)>1||(pago&&!cartao)} onChange={e=>dividirEm(e.target.value)}/></FinCampo>}
+        {!c&&!pago&&!muitas&&<FinCampo rotulo="Repetir todo mês"><select style={MAQ_CAMPO} value={repetir} onChange={e=>setRepetir(e.target.value)}><option value="1">Não repetir</option>{[3,6,12,24,36].map(n=><option key={n} value={n}>por {n} meses</option>)}</select></FinCampo>}
+        {!daAgente&&<FinCampo rotulo="Número da nota ou documento"><input style={MAQ_CAMPO} maxLength={60} value={x.documento} onChange={e=>m("documento",e.target.value)}/></FinCampo>}
+        {!daAgente&&<FinCampo rotulo={pagar?"Data da compra":"Data da venda"}><input type="date" style={MAQ_CAMPO} value={x.emissao} onChange={e=>e.target.value&&m("emissao",e.target.value)}/></FinCampo>}
+        <FinCampo largo rotulo="Observação"><textarea rows={2} maxLength={600} style={{...MAQ_CAMPO,resize:"vertical"}} value={x.obs} onChange={e=>m("obs",e.target.value)}/></FinCampo></div>
+      {!daAgente&&(muitas||c)&&<div><div style={{color:C.sub,fontSize:12,fontWeight:600,marginBottom:6}}>Parcelas</div>{x.parcelas.map((p,i)=><div key={p.id||i} style={{display:"flex",gap:8,alignItems:"center",marginBottom:8}}><span style={{width:22,color:C.faint,fontSize:12.5}}>{i+1}</span>
+        <input type="date" aria-label={"Vencimento "+(i+1)} style={{...MAQ_CAMPO,flex:1}} value={p.vencimento} onChange={e=>e.target.value&&m("parcelas",x.parcelas.map((y,j)=>j===i?{...y,vencimento:e.target.value}:y))}/><input aria-label={"Valor "+(i+1)} inputMode="decimal" style={{...MAQ_CAMPO,flex:1}} value={p.valor} onChange={e=>{ const ps=x.parcelas.map((y,j)=>j===i?{...y,valor:e.target.value}:y); m("parcelas",ps); setTotal(valorTexto(ps.reduce((t,y)=>t+Math.round((numeroDe(y.valor)||0)*100),0))); }}/>
+        {x.parcelas.length>1&&!p.quitado&&<button type="button" aria-label={"Tirar parcela "+(i+1)} style={BOTAO_SECUNDARIO} onClick={()=>{ const ps=x.parcelas.filter((_,j)=>j!==i); m("parcelas",ps); setTotal(valorTexto(ps.reduce((t,y)=>t+Math.round((numeroDe(y.valor)||0)*100),0))); }}><Icon n="x" size={12}/></button>}</div>)}
+        {c&&<button type="button" style={BOTAO_SECUNDARIO} onClick={()=>m("parcelas",[...x.parcelas,{vencimento:mesesDepois(x.parcelas[x.parcelas.length-1].vencimento,1),valor:""}])}>Adicionar parcela</button>}</div>}
+      <button type="button" style={{...BOTAO_SECUNDARIO,alignSelf:"flex-start"}} onClick={()=>m("rateio",[...x.rateio,{obra:"",valor:""}])}>Dividir com outra obra</button>
+      {!daAgente&&!pago&&caixaMarca("estimada","O valor é estimado (luz, água). O certo entra quando pagar.")}
+      {!daAgente&&caixaMarca("adiantamento",pagar?"É adiantamento: vai abater outra conta desse fornecedor.":"É adiantamento: o cliente pagou antes e vai abater depois.")}
+    </div>}
+  </FinFolha>;
+}
+
+/* ===== UMA CONTA ===== */
+function FinDetalhe({f,d,id,isMobile}){
+  const c=usarBusca(f,"/contas/"+id), s=usarSalvar(), [pagando,setPagando]=useState(null), [excluindo,setExcluindo]=useState(false), [hist,setHist]=useState(false);
+  if(!c) return <FinFolha isMobile={isMobile} titulo="Conta" fechar={f.fechar}><div style={{color:f.erro?C.hot:C.faint}}>{f.erro||"Carregando…"}</div></FinFolha>;
+  const pagar=c.sentido==="pagar", p=d.pessoas.find(x=>x.id===c.pessoa_id), valendo=c.status==="valendo", nomePago=pagar?"Pagar":"Receber";
+  const info=(r,v)=>v?<div style={{minWidth:0}}><div style={{color:C.faint,fontSize:11.5}}>{r}</div><div style={{color:C.ink,fontSize:13.5,overflowWrap:"anywhere"}}>{v}</div></div>:null;
+  const anexar=(arq)=>s.rodar(async()=>{ await f.fin("/documentos","POST",{nome:arq.name.replace(/\.[^.]+$/,"")||"Anexo",tipo:"comprovante",conta_id:c.id,arquivo:await arquivoParaDoc(arq)}); await f.mudou("Arquivo anexado."); });
+  return <FinFolha isMobile={isMobile} titulo={c.descricao} fechar={f.fechar} pe={valendo&&<React.Fragment>
+      <button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"nova",conta:c,chave:c.id})}><Icon n="edit" size={13}/>Editar</button>
+      {c.origem!=="agente"&&<button style={{...BOTAO_SECUNDARIO,color:C.hot}} onClick={()=>setExcluindo(true)}><Icon n="trash" size={13}/>Excluir</button>}<FinErro>{s.erro}</FinErro></React.Fragment>}>
+    {!valendo&&<FaixaAviso quente texto="Conta excluída"/>}
+    {excluindo&&<div style={{background:C.hotSoft,borderRadius:12,padding:14,marginBottom:14,color:C.ink,fontSize:13.5,lineHeight:1.5}}><b>Excluir esta conta?</b> {c.pagamentos.length?`${plural(c.pagamentos.length,"pagamento será desfeito","pagamentos serão desfeitos")} e o dinheiro volta para o caixa.`:"Ela sai das listas e das somas."} Fica guardada no histórico.
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>{[[false,c.na_serie>1?"Só esta":"Excluir"],...(c.na_serie>1?[[true,"Esta e as próximas"]]:[])].map(([serie,t])=><button key={t} style={{...BOTAO_SECUNDARIO,color:C.hot}} disabled={s.ocupado} onClick={()=>s.rodar(async()=>{ const r=await f.fin(`/contas/${c.id}${serie?"?serie=1":""}`,"DELETE"); f.fechar(); await f.mudou(plural(r.excluidas,"conta excluída.","contas excluídas.")); })}>{t}</button>)}<button style={BOTAO_SECUNDARIO} onClick={()=>setExcluindo(false)}>Não excluir</button></div></div>}
+    <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"flex-end",marginBottom:14}}><div><div style={{fontFamily:DISPLAY,fontSize:26,fontWeight:800,color:C.ink,letterSpacing:-.6}}>{c.estimada?"~ ":""}{dinheiroBR(c.valor)}</div>
+      <div style={{color:C.sub,fontSize:12.5}}>{c.quitado>=c.valor?(pagar?"Paga":"Recebida"):`Falta ${dinheiroBR(c.valor-c.quitado)}`}{c.adiantamento?`. Adiantamento, restam ${dinheiroBR(c.credito_restante)} para abater`:""}</div></div><span style={{color:C.faint,fontSize:12}}>Nº {c.numero}</span></div>
+    <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(2,minmax(0,1fr))":"repeat(3,minmax(0,1fr))",gap:12,marginBottom:16}}>{info(pagar?"De quem":"Cliente",p&&p.nome)}{info("Tipo",(d.categorias.find(k=>k.id===c.categoria_id)||{}).nome||"Sem tipo")}{info("Obra",c.rateio.length?c.rateio.map(r=>c.rateio.length>1?`${r.nome} ${dinheiroBR(r.valor)}`:r.nome).join(", "):"Sem obra")}{info(pagar?"Compra":"Venda",diaCurto(c.emissao))}{info("Documento",c.documento)}{pagar&&p&&info("Pix",p.pix)}{pagar&&p&&info("Banco",p.banco)}{info("Observação",c.obs)}</div>
+    {c.parcelas.map(x=>{ const est=x.falta<=0?"paga":x.vencimento<d.hoje?"atrasada":x.quitado?"parcial":"aberta"; return <div key={x.id} style={{border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginBottom:8}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><div style={{flex:"1 1 140px"}}><b style={{color:C.ink,fontSize:14}}>{dinheiroBR(x.valor)}</b><div style={{color:C.sub,fontSize:12.5}}>{c.parcelas.length>1?`Parcela ${x.numero}, `:""}vence {diaCurto(x.vencimento)}</div></div><FinSelo estado={est}/>
+        {valendo&&x.falta>0&&<button style={pagando===x.id?BOTAO_SECUNDARIO:BOTAO_PRIMARIO} onClick={()=>setPagando(pagando===x.id?null:x.id)}>{pagando===x.id?"Fechar":nomePago}</button>}</div>
+      {c.pagamentos.filter(y=>y.parcela_id===x.id).map(y=><div key={y.id} style={{display:"flex",gap:8,alignItems:"center",borderTop:`1px solid ${C.line}`,marginTop:10,paddingTop:10,fontSize:12.5,color:C.sub}}><span style={{flex:1}}><b style={{color:C.ink}}>{y.tipo==="credito"?dinheiroBR(y.quita):dinheiroBR(Math.abs(y.valor))}</b> em {diaCurto(y.dia)}, {y.tipo==="credito"?y.descricao.toLowerCase():y.caixa}{y.juros?`, ${dinheiroBR(y.juros)} de juros`:""}{y.desconto?`, ${dinheiroBR(y.desconto)} de desconto`:""}{y.autor?`. ${y.autor}`:""}</span>
+        {valendo&&y.origem!=="agente"&&<button style={{...BOTAO_SECUNDARIO,padding:"6px 10px"}} disabled={s.ocupado} onClick={()=>window.confirm("Desfazer este pagamento? O valor volta para o caixa e a parcela fica em aberto.")&&s.rodar(async()=>{ await f.fin("/movimentos/"+y.id,"DELETE"); await f.mudou("Pagamento desfeito."); })}>Desfazer</button>}</div>)}
+      {pagando===x.id&&<FinBaixa f={f} d={d} c={c} p={x} isMobile={isMobile} pronto={()=>setPagando(null)}/>}</div>; })}
+    <div style={{color:C.sub,fontSize:12,fontWeight:600,margin:"16px 0 4px"}}>Notas e comprovantes</div>
+    {c.docs.map(x=><FinLinhaDoc key={x.id} x={x} f={f} simples/>)}
+    <label style={{...BOTAO_SECUNDARIO,marginTop:8}}><Icon n="clip" size={13}/>{s.ocupado?"Enviando…":"Anexar arquivo"}<input type="file" accept={FIN_ACEITA} disabled={s.ocupado} style={{display:"none"}} onChange={e=>{ const a=e.target.files[0]; e.target.value=""; if(a) anexar(a); }}/></label>
+    <div style={{marginTop:16}}><button style={{background:"none",border:"none",padding:0,color:C.green,fontWeight:600,fontSize:12.5,cursor:"pointer"}} aria-expanded={hist} onClick={()=>setHist(!hist)}>{hist?"Esconder histórico":"Ver histórico"}</button>
+      {hist&&<div style={{marginTop:8}}><div style={FIN_BASE}>Lançada{c.autor?` por ${c.autor}`:""} em {diaHora(c.created_at)}{c.origem==="planilha"?", por planilha":""}.</div>{c.historico.map((h,i)=><div key={i} style={FIN_BASE}>{diaHora(h.created_at)}: {h.texto}{h.autor?`, ${h.autor}`:""}.</div>)}</div>}</div>
+  </FinFolha>;
+}
+function FinBaixa({f,d,c,p,pronto,isMobile}){
+  const pagar=c.sentido==="pagar", s=usarSalvar(), [x,setX]=useState({caixa:"",dia:d.hoje,valor:valorTexto(p.falta),juros:"",desconto:"",resto:p.vencimento,credito:""}), [mais,setMais]=useState(false), m=(k)=>e=>setX({...x,[k]:e.target.value});
+  const n=(v)=>Math.round((numeroDe(v)||0)*100), resta=p.falta-(x.credito?n(x.valor):n(x.valor)-n(x.juros)+n(x.desconto)), k=c.creditos.find(y=>y.id===x.credito);
+  const salvar=()=>s.rodar(async()=>{ if(!x.caixa&&!x.credito) throw new Error(pagar?"Diga de onde saiu o dinheiro.":"Diga onde o dinheiro entrou.");
+    await f.fin(`/parcelas/${p.id}/baixa`,"POST",x.credito?{credito_conta_id:x.credito,dia:x.dia,valor:lerValor(x.valor,"o valor")}:{caixa_id:x.caixa,dia:x.dia,valor:lerValor(x.valor,"o valor"),juros:x.juros?lerValor(x.juros,"os juros"):0,desconto:x.desconto?lerValor(x.desconto,"o desconto"):0,...(resta>0&&!c.estimada?{resto_vencimento:x.resto}:{})});
+    pronto(); await f.mudou(pagar?"Pagamento registrado.":"Recebimento registrado."); });
+  return <div style={{borderTop:`1px solid ${C.line}`,marginTop:12,paddingTop:12}}><div style={FIN_GRADE(isMobile)}>
+    <FinCampo rotulo={pagar?"Saiu de onde":"Entrou onde"}><select style={MAQ_CAMPO} value={x.credito?"c:"+x.credito:x.caixa} onChange={e=>{ const v=e.target.value; if(v.startsWith("c:")){ const y=c.creditos.find(z=>"c:"+z.id===v); setX({...x,caixa:"",credito:y.id,juros:"",desconto:"",valor:valorTexto(Math.min(y.saldo,p.falta))}); } else setX({...x,credito:"",caixa:v}); }}><option value="">Escolha</option>{caixasPara(d,c.sentido).map(y=><option key={y.id} value={y.id}>{y.nome}</option>)}{c.creditos.map(y=><option key={y.id} value={"c:"+y.id}>Adiantamento {y.numero}, restam {dinheiroBR(y.saldo)}</option>)}</select></FinCampo>
+    <FinCampo rotulo="Data"><input type="date" max={d.hoje} style={MAQ_CAMPO} value={x.dia} onChange={m("dia")}/></FinCampo>
+    <FinCampo rotulo={x.credito?"Quanto abater (R$)":pagar?"Valor pago (R$)":"Valor recebido (R$)"}><input style={MAQ_CAMPO} inputMode="decimal" value={x.valor} onChange={m("valor")}/></FinCampo>
+    {resta>0&&!c.estimada&&!x.credito&&<FinCampo rotulo={`O resto (${dinheiroBR(resta)}) vence em`}><input type="date" style={MAQ_CAMPO} value={x.resto} onChange={m("resto")}/></FinCampo>}
+    {mais&&!x.credito&&<React.Fragment><FinCampo rotulo="Juros e multa dentro do valor (R$)"><input style={MAQ_CAMPO} inputMode="decimal" placeholder="0,00" value={x.juros} onChange={m("juros")}/></FinCampo><FinCampo rotulo="Desconto (R$)"><input style={MAQ_CAMPO} inputMode="decimal" placeholder="0,00" value={x.desconto} onChange={m("desconto")}/></FinCampo></React.Fragment>}</div>
+    {c.estimada&&!x.credito&&<div style={{...FIN_BASE,marginTop:8}}>O valor era estimado: o que você puser aqui vira o valor certo.</div>}
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button style={BOTAO_PRIMARIO} disabled={s.ocupado} onClick={salvar}>{s.ocupado?"Salvando…":"Confirmar"}</button>{!x.credito&&!mais&&<button style={BOTAO_SECUNDARIO} onClick={()=>setMais(true)}>Juros ou desconto</button>}</div><FinErro>{s.erro}</FinErro></div>;
+}
+
+/* ===== CAIXAS ===== */
+function FinCaixas({f,d,isMobile}){
+  const [ext,setExt]=useState(null), ativos=d.caixas.filter(c=>c.ativo), fora=d.caixas.filter(c=>!c.ativo);
+  if(ext) return <FinExtrato f={f} d={d} c={d.caixas.find(c=>c.id===ext)} voltar={()=>setExt(null)} isMobile={isMobile}/>;
+  const cart=(c)=>{ const deve=["cartao","reembolso"].includes(c.tipo), ft=(c.faturas||[])[0]; return <div key={c.id} style={{...MAQ_CARTAO,opacity:c.ativo?1:.6,display:"flex",flexDirection:"column"}}>
+    <div style={{display:"flex",gap:8,alignItems:"center"}}><div style={{flex:1,minWidth:0}}><div style={{color:C.ink,fontWeight:700,fontSize:14.5}}>{c.nome}</div><div style={{color:C.faint,fontSize:12}}>{FIN_CAIXA[c.tipo]}{c.ativo?"":", desativado"}</div></div><button aria-label={"Editar "+c.nome} style={{...BOTAO_SECUNDARIO,padding:8}} onClick={()=>f.setJanela({tipo:"caixa",caixa:c})}><Icon n="edit" size={13}/></button></div>
+    <div style={{fontFamily:DISPLAY,fontSize:23,fontWeight:800,letterSpacing:-.5,margin:"12px 0 4px",color:c.saldo<0?C.hot:C.ink}}>{dinheiroBR(deve?Math.abs(c.saldo):c.saldo)}</div>
+    <div style={{color:C.sub,fontSize:12.5,minHeight:36,flex:1}}>{c.tipo==="cartao"?(ft?`Próxima fatura: ${dinheiroBR(ft.falta)}, vence ${diaCurto(ft.vence)}`:"Sem fatura em aberto"):c.tipo==="reembolso"?(c.saldo<0?"a devolver":"Nada a devolver"):`contado em ${diaCurto(c.saldo_dia)}`}</div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}><button style={BOTAO_SECUNDARIO} onClick={()=>setExt(c.id)}>Extrato</button>{c.ativo&&deve&&c.saldo<0&&<button style={BOTAO_PRIMARIO} onClick={()=>f.setJanela({tipo:"transferir",para:c.id,valor:ft?ft.falta:-c.saldo})}>{c.tipo==="cartao"?"Pagar fatura":"Devolver"}</button>}</div></div>; };
+  return <div><div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}><button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"transferir"})}><Icon n="transfer" size={13}/>Transferir</button><button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"caixa",caixa:null})}><Icon n="plus" size={13}/>Novo caixa</button></div>
+    <div style={{display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"repeat(3,minmax(0,1fr))",gap:12}}>{ativos.map(cart)}{fora.map(cart)}</div></div>;
+}
+function FinFormCaixa({f,d,c,isMobile}){
+  const s=usarSalvar(), [x,setX]=useState(c?{nome:c.nome,tipo:c.tipo,saldo:valorTexto(["cartao","reembolso"].includes(c.tipo)?Math.abs(c.saldo_inicial):c.saldo_inicial),saldo_dia:c.saldo_dia,fecha_dia:c.fecha_dia||"",vence_dia:c.vence_dia||"",ativo:c.ativo}:{nome:"",tipo:"banco",saldo:"",saldo_dia:d.hoje,fecha_dia:"",vence_dia:"",ativo:true}), m=(k)=>e=>setX({...x,[k]:e.target.value}), deve=["cartao","reembolso"].includes(x.tipo);
+  return <FinFolha isMobile={isMobile} largura={520} titulo={c?"Editar caixa":"Novo caixa"} fechar={f.fechar} pe={<React.Fragment><button style={BOTAO_PRIMARIO} disabled={s.ocupado} onClick={()=>s.rodar(async()=>{ await f.fin("/caixas"+(c?"/"+c.id:""),c?"PUT":"POST",{...x,saldo:x.saldo===""?0:lerValor(x.saldo,"o saldo")}); f.fechar(); await f.mudou("Caixa salvo."); })}>Salvar</button>{c&&<label style={{display:"flex",gap:7,alignItems:"center",fontSize:13,color:C.ink}}><input type="checkbox" checked={x.ativo} onChange={e=>setX({...x,ativo:e.target.checked})}/>em uso</label>}<FinErro>{s.erro}</FinErro></React.Fragment>}>
+    <div style={FIN_GRADE(isMobile)}>{!c&&<FinCampo largo rotulo="Tipo"><select style={MAQ_CAMPO} value={x.tipo} onChange={m("tipo")}><option value="banco">Conta no banco</option><option value="dinheiro">Dinheiro vivo</option><option value="cartao">Cartão de crédito da empresa</option><option value="reembolso">Alguém da equipe paga e a empresa devolve</option></select></FinCampo>}
+      <FinCampo largo rotulo={x.tipo==="reembolso"?"Nome da pessoa":"Nome"}><input style={MAQ_CAMPO} maxLength={60} value={x.nome} onChange={m("nome")}/></FinCampo>
+      <FinCampo rotulo={deve?"Quanto já se deve (R$)":"Quanto havia (R$)"}><input style={MAQ_CAMPO} inputMode="decimal" placeholder="0,00" value={x.saldo} onChange={m("saldo")}/></FinCampo><FinCampo rotulo="No começo do dia"><input type="date" max={d.hoje} style={MAQ_CAMPO} value={x.saldo_dia} onChange={m("saldo_dia")}/></FinCampo>
+      {x.tipo==="cartao"&&<React.Fragment><FinCampo rotulo="A fatura fecha no dia"><input type="number" min="1" max="28" style={MAQ_CAMPO} value={x.fecha_dia} onChange={m("fecha_dia")}/></FinCampo><FinCampo rotulo="E vence no dia"><input type="number" min="1" max="28" style={MAQ_CAMPO} value={x.vence_dia} onChange={m("vence_dia")}/></FinCampo></React.Fragment>}</div>
+    <div style={{...FIN_BASE,marginTop:12}}>O saldo é contado a partir dessa data. O que for lançado com data anterior não mexe nele.</div></FinFolha>;
+}
+function FinTransferir({f,d,inicial,isMobile}){
+  const s=usarSalvar(), [x,setX]=useState({de:"",para:inicial.para||"",valor:inicial.valor?valorTexto(inicial.valor):"",dia:d.hoje}), m=(k)=>e=>setX({...x,[k]:e.target.value}), cs=d.caixas.filter(c=>c.ativo), alvo=cs.find(c=>c.id===inicial.para);
+  const sel=(k,r,l)=><FinCampo rotulo={r}><select style={MAQ_CAMPO} value={x[k]} onChange={m(k)}><option value="">Escolha</option>{l.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></FinCampo>;
+  return <FinFolha isMobile={isMobile} largura={520} titulo={alvo?(alvo.tipo==="cartao"?"Pagar fatura de ":"Devolver a ")+alvo.nome:"Transferir entre caixas"} fechar={f.fechar} pe={<React.Fragment><button style={BOTAO_PRIMARIO} disabled={s.ocupado} onClick={()=>s.rodar(async()=>{ await f.fin("/transferencias","POST",{...x,valor:lerValor(x.valor,"o valor")}); f.fechar(); await f.mudou("Registrado."); })}>Confirmar</button><FinErro>{s.erro}</FinErro></React.Fragment>}>
+    <div style={FIN_GRADE(isMobile)}>{sel("de","Sai de",cs.filter(c=>c.tipo!=="cartao"&&c.id!==x.para))}{!alvo&&sel("para","Entra em",cs.filter(c=>c.id!==x.de))}<FinCampo rotulo="Valor (R$)"><input style={MAQ_CAMPO} inputMode="decimal" placeholder="0,00" value={x.valor} onChange={m("valor")}/></FinCampo><FinCampo rotulo="Data"><input type="date" max={d.hoje} style={MAQ_CAMPO} value={x.dia} onChange={m("dia")}/></FinCampo></div></FinFolha>;
+}
+function FinExtrato({f,d,c,voltar,isMobile}){
+  const [de,setDe]=useState(primeiroDoMes(d.hoje)), [ate,setAte]=useState(d.hoje), r=usarBusca(f,`/caixas/${c.id}/extrato?de=${de}&ate=${ate}`), s=usarSalvar(), dt={...MAQ_CAMPO,width:"auto"};
+  return <div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:12}}><button style={BOTAO_SECUNDARIO} onClick={voltar}><Icon n="voltar" size={13}/>Caixas</button><b style={{color:C.ink,fontSize:15,flex:1}}>{c.nome}</b><input type="date" aria-label="De" style={dt} value={de} onChange={e=>e.target.value&&setDe(e.target.value)}/><input type="date" aria-label="Até" style={dt} value={ate} onChange={e=>e.target.value&&setAte(e.target.value)}/>
+      <button style={BOTAO_SECUNDARIO} disabled={!r||!r.movimentos.length} onClick={()=>baixarPlanilha(`extrato-${c.nome}.csv`,[["Data","O quê","De quem","Entrou","Saiu","Saldo"],...r.movimentos.map(m=>[diaCurto(m.dia),m.conta||m.descricao,m.pessoa,m.valor>0?m.valor/100:"",m.valor<0?-m.valor/100:"",m.saldo===null?"":m.saldo/100])])}><Icon n="download" size={13}/>Planilha</button></div><FinErro>{s.erro}</FinErro>
+    {r&&<div style={{...MAQ_CARTAO}}><div style={{display:"flex",justifyContent:"space-between",color:C.sub,fontSize:12.5,paddingBottom:10}}><span>Saldo no início</span><b style={{color:C.ink}}>{dinheiroBR(r.inicio)}</b></div>
+      {!r.movimentos.length&&<div style={FIN_BASE}>Nada neste período.</div>}
+      {r.movimentos.map(m=><div key={m.id} style={{display:"flex",gap:10,alignItems:"center",borderTop:`1px solid ${C.line}`,padding:"10px 0"}}><span style={{color:C.sub,fontSize:12.5,width:42,flexShrink:0}}>{m.dia.slice(8)}/{m.dia.slice(5,7)}</span>
+        <div style={{flex:1,minWidth:0}}>{m.conta_id?<button onClick={()=>f.abrir(m.conta_id)} style={{background:"none",border:"none",padding:0,color:C.ink,fontWeight:600,fontSize:13.5,cursor:"pointer",textAlign:"left"}}>{m.conta}</button>:<span style={{color:C.ink,fontWeight:600,fontSize:13.5}}>{m.descricao}</span>}<div style={{color:C.faint,fontSize:12}}>{[m.pessoa,m.saldo===null&&"antes do saldo contado"].filter(Boolean).join(" · ")}</div></div>
+        {m.tipo==="transferencia"&&<button style={{...BOTAO_SECUNDARIO,padding:"6px 10px"}} disabled={s.ocupado} onClick={()=>window.confirm("Desfazer esta transferência nos dois caixas?")&&s.rodar(async()=>{ await f.fin("/movimentos/"+m.id,"DELETE"); await f.mudou("Transferência desfeita."); })}>Desfazer</button>}
+        <div style={{textAlign:"right",flexShrink:0}}><div style={{fontWeight:700,fontSize:13.5,color:m.valor>0?C.green:C.ink,whiteSpace:"nowrap"}}>{m.valor>0?"+ ":"- "}{dinheiroBR(Math.abs(m.valor))}</div>{m.saldo!==null&&!isMobile&&<div style={{color:C.faint,fontSize:11.5}}>{dinheiroBR(m.saldo)}</div>}</div></div>)}
+      <div style={{display:"flex",justifyContent:"space-between",borderTop:`2px solid ${C.line}`,paddingTop:10,fontSize:13,color:C.sub}}><span>Saldo no fim</span><b style={{color:C.ink}}>{dinheiroBR(r.fim)}</b></div></div>}</div>;
+}
+
+/* ===== PREVISÃO E RESULTADO ===== */
+function FinFluxo({f,isMobile}){
+  const [dias,setDias]=useState("30"), r=usarBusca(f,"/fluxo?dias="+dias); if(!r) return <div style={{color:C.faint}}>Carregando…</div>;
+  return <div style={{display:"flex",flexDirection:"column",gap:12}}>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><select aria-label="Período" style={{...MAQ_CAMPO,width:"auto"}} value={dias} onChange={e=>setDias(e.target.value)}>{[["7","Próximos 7 dias"],["30","Próximos 30 dias"],["60","Próximos 60 dias"],["90","Próximos 90 dias"],["180","Próximos 6 meses"],["365","Próximos 12 meses"]].map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
+      <button style={BOTAO_SECUNDARIO} disabled={!r.dias.length} onClick={()=>baixarPlanilha("previsao.csv",[["Dia","O quê","De quem","Entra","Sai","Saldo do dia"],...r.dias.flatMap(x=>x.itens.map((i,n)=>[diaCurto(x.dia),i.texto+(i.atrasada?" (atrasada)":""),i.pessoa,i.valor>0?i.valor/100:"",i.valor<0?-i.valor/100:"",n===x.itens.length-1?x.saldo/100:""]))])}><Icon n="download" size={13}/>Planilha</button></div>
+    {r.falta_em?<FaixaAviso quente texto={`O dinheiro acaba em ${diaCurto(r.falta_em)}`} detalhe={`no pior dia, ${diaCurto(r.menor.dia)}, faltam ${dinheiroBR(-r.menor.saldo)}`}/>:r.dias.length>0&&<FaixaAviso texto="O dinheiro dá para o período" detalhe={`o menor saldo é ${dinheiroBR(r.menor.saldo)}, em ${diaCurto(r.menor.dia)}`}/>}
+    <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(2,minmax(0,1fr))":"repeat(auto-fit,minmax(165px,1fr))",gap:10}}><FinKpi isMobile={isMobile} rotulo="Tenho hoje" valor={dinheiroBR(r.inicial)}/><FinKpi isMobile={isMobile} rotulo="Deve entrar" valor={dinheiroBR(r.entra)}/><FinKpi isMobile={isMobile} rotulo="Deve sair" valor={dinheiroBR(r.sai)}/><FinKpi isMobile={isMobile} rotulo={"Sobra em "+diaCurto(r.fim)} valor={dinheiroBR(r.final)}/></div>
+    {r.reembolsos>0&&<div style={FIN_BASE}>Fora da conta: {dinheiroBR(r.reembolsos)} a devolver a pessoas da equipe, sem data marcada.</div>}
+    {!r.dias.length&&<FinVazio titulo="Nada marcado para este período" texto="A previsão se monta com as contas a pagar e a receber."/>}
+    {r.dias.map(x=><div key={x.dia} style={MAQ_CARTAO}><div style={{display:"flex",justifyContent:"space-between",gap:10,marginBottom:4}}><b style={{color:C.ink,fontSize:14}}>{x.dia===r.hoje?"Hoje":diaCurto(x.dia)}</b><span style={{fontSize:13,color:C.sub}}>fica <b style={{color:x.saldo<0?C.hot:C.ink}}>{dinheiroBR(x.saldo)}</b></span></div>
+      {x.itens.map((i,n)=><div key={n} onClick={i.conta_id?()=>f.abrir(i.conta_id):undefined} style={{display:"flex",justifyContent:"space-between",gap:10,padding:"5px 0",fontSize:13,color:C.sub,cursor:i.conta_id?"pointer":"default"}}><span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis"}}>{i.texto}{i.pessoa?`, ${i.pessoa}`:""}{i.atrasada&&<span style={{color:C.hot,fontWeight:600}}> atrasada desde {diaCurto(i.vencimento)}</span>}</span><span style={{whiteSpace:"nowrap",fontWeight:600,color:i.valor>0?C.green:C.ink}}>{i.valor>0?"+ ":"- "}{i.estimada?"~ ":""}{dinheiroBR(Math.abs(i.valor))}</span></div>)}</div>)}
+  </div>;
+}
+function FinResultado({f,d,isMobile,sel}){
+  const obraFixa=sel.cliente||sel.obra, obra=sel.obra;
+  const mes=primeiroDoMes(d.hoje), fimDe=(i)=>diaMais(primeiroDoMes(i,1),-1), ops=[...(obraFixa?[["Desde o início","2000-01-01",d.hoje]]:[]),["Este mês",mes,fimDe(mes)],["Mês passado",primeiroDoMes(d.hoje,-1),diaMais(mes,-1)],["Este ano",d.hoje.slice(0,4)+"-01-01",d.hoje.slice(0,4)+"-12-31"]];
+  const [de,setDe]=useState(ops[0][1]), [ate,setAte]=useState(ops[0][2]), [base,setBase]=useState("pago"), r=usarBusca(f,`/resultado?${new URLSearchParams({de,ate,base,...finQuery(sel)})}`), esc=(a)=>({...BOTAO_SECUNDARIO,...(a?{background:C.greenSoft,borderColor:C.green,color:C.greenDeep}:{})});
+  const entra=base==="pago"?"Entrou":"Vendido", sai=base==="pago"?"Saiu":"Comprado";
+  const tabela=(titulo,l)=><div style={{...MAQ_CARTAO,overflowX:"auto"}}><div style={{fontFamily:DISPLAY,fontWeight:700,color:C.ink,fontSize:15,marginBottom:8}}>{titulo}</div>{!l.length?<div style={FIN_BASE}>Nada no período.</div>:<table style={{width:"100%",borderCollapse:"collapse",fontSize:isMobile?12:13}}><thead><tr>{["",entra,sai,"Resultado"].map((t,i)=><th key={i} style={{textAlign:i?"right":"left",color:C.faint,fontWeight:600,fontSize:11.5,padding:"5px 4px"}}>{t}</th>)}</tr></thead>
+    <tbody>{l.map(x=><tr key={x.id} style={{borderTop:`1px solid ${C.line}`}}><td style={{padding:"8px 4px",color:C.ink,fontWeight:600}}>{x.nome}</td>{[x.entrou,x.saiu].map((v,i)=><td key={i} style={{textAlign:"right",padding:"8px 4px",color:C.sub,whiteSpace:"nowrap"}}>{v?dinheiroBR(v):""}</td>)}<td style={{textAlign:"right",padding:"8px 4px",whiteSpace:"nowrap",fontWeight:700,color:x.entrou-x.saiu<0?C.hot:C.green}}>{dinheiroBR(x.entrou-x.saiu)}</td></tr>)}</tbody></table>}</div>;
+  return <div className="folha" style={{display:"flex",flexDirection:"column",gap:12}}>
+    <div className="nao-imprimir" style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>{ops.map(([t,a,b])=><button key={t} style={esc(de===a&&ate===b)} onClick={()=>{setDe(a);setAte(b);}}>{t}</button>)}<input type="date" aria-label="De" style={{...MAQ_CAMPO,width:"auto"}} value={de} onChange={e=>e.target.value&&setDe(e.target.value)}/><input type="date" aria-label="Até" style={{...MAQ_CAMPO,width:"auto"}} value={ate} onChange={e=>e.target.value&&setAte(e.target.value)}/></div>
+    <div className="nao-imprimir" style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><button style={esc(base==="pago")} onClick={()=>setBase("pago")}>Dinheiro que se mexeu</button><button style={esc(base==="comprado")} onClick={()=>setBase("comprado")}>Compras e vendas, pagas ou não</button>
+      <button style={BOTAO_SECUNDARIO} onClick={()=>window.print()}>Imprimir ou PDF</button>{r&&<button style={BOTAO_SECUNDARIO} onClick={()=>baixarPlanilha("resultado.csv",[["Obra",entra,sai,"Resultado"],...r.obras.map(x=>[x.nome,x.entrou/100,x.saiu/100,(x.entrou-x.saiu)/100]),[],["Tipo",entra,sai,"Resultado"],...r.categorias.map(x=>[x.nome,x.entrou/100,x.saiu/100,(x.entrou-x.saiu)/100])])}><Icon n="download" size={13}/>Planilha</button>}</div>
+    {r&&<React.Fragment><div style={{color:C.sub,fontSize:13}}>{r.de==="2000-01-01"?"Desde o início":"De "+diaCurto(r.de)} a {diaCurto(r.ate)}{obraFixa?`, ${[sel.c&&sel.c.nome,sel.o&&sel.o.nome].filter(Boolean).join(", ")}`:""}. {base==="pago"?"Conta só o que já foi pago e recebido.":"Conta o que foi comprado e vendido, mesmo sem pagar."}</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:10}}><FinKpi isMobile={isMobile} rotulo={entra} valor={dinheiroBR(r.entrou)}/><FinKpi isMobile={isMobile} rotulo={sai} valor={dinheiroBR(r.saiu)}/><FinKpi isMobile={isMobile} rotulo="Resultado" valor={dinheiroBR(r.resultado)}/></div>
+      {!obra&&tabela("Por obra e setor",r.obras)}{tabela("Por tipo",r.categorias)}</React.Fragment>}</div>;
+}
+
+/* ===== CADASTROS E AJUSTES ===== */
+function FinCadastros({f,d,isMobile}){
+  const [q,setQ]=useState(""), [papel,setPapel]=useState(""), s=usarSalvar(), n=(t)=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""), ps=d.pessoas.filter(p=>(!papel||p[papel])&&n(p.nome+" "+p.documento).includes(n(q)));
+  const novoTipo=(sentido)=>{ const nome=window.prompt("Nome do tipo"); if(nome&&nome.trim()) s.rodar(async()=>{ await f.fin("/categorias","POST",{nome,sentido}); await f.mudou("Tipo criado."); }); }, c=d.config;
+  const ag=(k,r,tipos)=><FinCampo rotulo={r}><select style={MAQ_CAMPO} value={c[k]||""} onChange={e=>{ const v=e.target.value; s.rodar(async()=>{ await f.fin("/caixas-da-agente","PUT",{...c,[k]:v||null}); await f.mudou("Salvo."); }); }}><option value="">Escolher sozinho</option>{d.caixas.filter(x=>x.ativo&&tipos.includes(x.tipo)).map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</select></FinCampo>;
+  return <div style={{display:"flex",flexDirection:"column",gap:12}}><FinErro>{s.erro}</FinErro>
+    <PainelCartao isMobile={isMobile} titulo="Fornecedores, clientes e funcionários" acao={<button style={BOTAO_PRIMARIO} onClick={()=>f.setJanela({tipo:"pessoa",pessoa:null})}><Icon n="plus" size={13}/>Novo</button>}>
+      <div style={{display:"flex",gap:8,marginBottom:6,flexWrap:"wrap"}}><input type="search" aria-label="Buscar cadastro" placeholder="Buscar" style={{...MAQ_CAMPO,flex:"1 1 160px",width:"auto"}} value={q} onChange={e=>setQ(e.target.value)}/><select aria-label="Quem" style={{...MAQ_CAMPO,width:"auto"}} value={papel} onChange={e=>setPapel(e.target.value)}><option value="">Todos</option><option value="fornecedor">Fornecedores</option><option value="cliente">Clientes</option><option value="funcionario">Funcionários</option></select></div>
+      {!ps.length&&<div style={{...FIN_BASE,padding:"10px 0"}}>{d.pessoas.length?"Ninguém com esse filtro.":"O cadastro nasce sozinho quando você lança uma conta com um nome novo."}</div>}
+      {ps.slice(0,100).map(p=><button key={p.id} onClick={()=>f.setJanela({tipo:"pessoa",pessoa:p})} style={{display:"flex",width:"100%",gap:10,alignItems:"center",background:"none",border:"none",borderTop:`1px solid ${C.line}`,padding:"11px 2px",cursor:"pointer",textAlign:"left",font:"inherit",opacity:p.ativo?1:.55}}><div style={{flex:1,minWidth:0}}><div style={{color:C.ink,fontWeight:600,fontSize:13.5}}>{p.nome}</div><div style={{color:C.sub,fontSize:12}}>{[p.fornecedor&&"Fornecedor",p.cliente&&"Cliente",p.funcionario&&"Funcionário",!p.ativo&&"desativado",p.telefone].filter(Boolean).join(" · ")}</div></div><Icon n="chevron" size={13}/></button>)}
+      {ps.length>100&&<div style={{...FIN_BASE,paddingTop:8}}>Mostrando 100 de {ps.length}. Use a busca.</div>}</PainelCartao>
+    <PainelCartao isMobile={isMobile} titulo="Tipos de gasto e de entrada"><div style={FIN_GRADE(isMobile)}>{[["pagar","Gastos"],["receber","Entradas"]].map(([k,t])=><div key={k}><div style={{color:C.sub,fontSize:12,fontWeight:600,marginBottom:8}}>{t}</div><div style={{display:"flex",flexWrap:"wrap",gap:6}}>{d.categorias.filter(x=>x.sentido===k).map(x=><button key={x.id} title={x.ativa?"Tocar desativa":"Tocar reativa"} aria-pressed={x.ativa} disabled={s.ocupado} style={{...BOTAO_SECUNDARIO,padding:"7px 11px",opacity:x.ativa?1:.5,textDecoration:x.ativa?"none":"line-through"}} onClick={()=>s.rodar(async()=>{ await f.fin("/categorias/"+x.id,"PUT",{nome:x.nome,ativa:!x.ativa}); await f.mudou(x.ativa?`"${x.nome}" não aparece mais para escolher.`:`"${x.nome}" voltou.`); })}>{x.nome}</button>)}<button style={{...BOTAO_SECUNDARIO,padding:"7px 11px",color:C.green}} onClick={()=>novoTipo(k)}>+ Novo</button></div></div>)}</div></PainelCartao>
+    {d.diretoria&&<PainelCartao isMobile={isMobile} titulo="Quem vê o financeiro" sub="A diretoria sempre vê. Marque quem mais do escritório pode entrar.">{!d.equipe.length?<div style={FIN_BASE}>Ninguém mais na equipe ainda.</div>:d.equipe.map(u=><label key={u.id} style={{display:"flex",gap:9,alignItems:"center",padding:"7px 0",fontSize:13.5,color:C.ink}}><input type="checkbox" disabled={s.ocupado} checked={d.acesso.includes(u.id)} onChange={e=>{ const ids=e.target.checked?[...d.acesso,u.id]:d.acesso.filter(i=>i!==u.id); s.rodar(async()=>{ await f.fin("/acesso","PUT",{ids}); await f.mudou("Acesso salvo."); }); }} style={{width:17,height:17}}/>{u.nome}</label>)}</PainelCartao>}
+    {d.diretoria&&<PainelCartao isMobile={isMobile} titulo="Onde a agente do WhatsApp lança"><div style={{display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"repeat(3,minmax(0,1fr))",gap:12}}>{ag("caixa_dinheiro","Dinheiro",["dinheiro"])}{ag("caixa_pix","Pix",["banco"])}{ag("caixa_cartao","Cartão da empresa",["cartao","banco"])}</div></PainelCartao>}
+  </div>;
+}
+function FinFormPessoa({f,x:p,papel,isMobile}){
+  const s=usarSalvar(), [x,setX]=useState({nome:"",fornecedor:papel!=="cliente",cliente:papel==="cliente",funcionario:false,ativo:true,...(p||{})}), m=(k)=>e=>setX({...x,[k]:e.target.type==="checkbox"?e.target.checked:e.target.value}), campo=(k,r,larg)=><FinCampo rotulo={r} largo={larg}><input style={MAQ_CAMPO} value={x[k]||""} onChange={m(k)}/></FinCampo>;
+  return <FinFolha isMobile={isMobile} titulo={p?"Editar cadastro":"Novo cadastro"} fechar={f.fechar} pe={<React.Fragment><button style={BOTAO_PRIMARIO} disabled={s.ocupado} onClick={()=>s.rodar(async()=>{ await f.fin("/pessoas"+(p?"/"+p.id:""),p?"PUT":"POST",x); f.fechar(); await f.mudou("Cadastro salvo."); })}>Salvar</button>{p&&<button style={{...BOTAO_SECUNDARIO,color:C.hot}} disabled={s.ocupado} onClick={()=>window.confirm("Apagar este cadastro?")&&s.rodar(async()=>{ await f.fin("/pessoas/"+p.id,"DELETE"); f.fechar(); await f.mudou("Cadastro apagado."); })}>Apagar</button>}<FinErro>{s.erro}</FinErro></React.Fragment>}>
+    <div style={{display:"flex",gap:16,flexWrap:"wrap",marginBottom:14}}>{[["fornecedor","Fornecedor"],["cliente","Cliente"],["funcionario","Funcionário"],...(p?[["ativo","Em uso"]]:[])].map(([k,t])=><label key={k} style={{display:"flex",gap:7,alignItems:"center",fontSize:13.5,color:C.ink}}><input type="checkbox" checked={!!x[k]} onChange={m(k)} style={{width:17,height:17}}/>{t}</label>)}</div>
+    <div style={FIN_GRADE(isMobile)}>{campo("nome","Nome",true)}{campo("documento","CPF ou CNPJ")}{campo("telefone","Telefone")}{campo("pix","Chave Pix")}{campo("banco","Banco, agência e conta")}{campo("email","E-mail")}{campo("obs","Observação")}</div></FinFolha>;
+}
+function FinImportar({f,d,sentido:s0,isMobile}){
+  const s=usarSalvar(), [sentido,setSentido]=useState(s0), [b64,setB64]=useState(""), [nome,setNome]=useState(""), [r,setR]=useState(null), [caixa,setCaixa]=useState(""), C_NOME={vencimento:"Vencimento",valor:"Valor",descricao:"Descrição",pessoa:"Nome",obra:"Obra",categoria:"Tipo",documento:"Número",emissao:"Emissão",pago_em:"Pago em"};
+  const previa=(base64,se)=>s.rodar(async()=>{ setR(null); setR(await f.fin("/importar","POST",{base64,sentido:se})); });
+  return <FinFolha isMobile={isMobile} titulo="Importar contas de uma planilha" fechar={f.fechar} pe={r&&<React.Fragment><button style={{...BOTAO_PRIMARIO,opacity:r.entram&&!(r.pagas&&!caixa)?1:.5}} disabled={s.ocupado||!r.entram||(r.pagas>0&&!caixa)} onClick={()=>s.rodar(async()=>{ const x=await f.fin("/importar","POST",{base64:b64,sentido,caixa_id:caixa||null,previa:false}); f.fechar(); await f.mudou(plural(x.entram,"conta importada.","contas importadas.")); })}>{s.ocupado?"Importando…":`Importar ${plural(r.entram,"conta","contas")}`}</button><FinErro>{s.erro}</FinErro></React.Fragment>}>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}><select aria-label="O que há na planilha" style={{...MAQ_CAMPO,width:"auto"}} value={sentido} onChange={e=>{ setSentido(e.target.value); if(b64) previa(b64,e.target.value); }}><option value="pagar">Contas a pagar e pagas</option><option value="receber">Contas a receber e recebidas</option></select>
+      <label style={BOTAO_SECUNDARIO}><Icon n="upload" size={13}/>{nome||"Escolher arquivo"}<input type="file" accept=".xlsx,.xls,.csv,.xml,.txt,.tsv" style={{display:"none"}} onChange={e=>{ const a=e.target.files[0]; e.target.value=""; if(!a) return; setNome(a.name); arquivoEmBase64(a).then(b=>{ setB64(b); previa(b,sentido); }).catch(x=>s.setErro(x.message)); }}/></label></div>
+    {!r&&!s.ocupado&&<div style={FIN_BASE}>Serve o relatório que o sistema antigo exporta em Excel. Precisa ter as colunas Vencimento e Valor; nome, obra, tipo, número e data de pagamento entram se existirem. Nada é gravado antes de você conferir.</div>}{s.ocupado&&!r&&<div style={{color:C.faint}}>Lendo…</div>}{!r&&<FinErro>{s.erro}</FinErro>}
+    {r&&<React.Fragment><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr)",gap:10,marginBottom:12}}><FinKpi isMobile={isMobile} rotulo="Entram" valor={r.entram}/><FinKpi isMobile={isMobile} rotulo="Total" valor={dinheiroBR(r.total)}/><FinKpi isMobile={isMobile} rotulo="Ficam de fora" valor={r.fora}/></div>
+      <div style={FIN_BASE}>Colunas: {Object.entries(r.colunas).map(([k,v])=>`${C_NOME[k]}: ${v||"não achei"}`).join("; ")}.</div>
+      {[["novas_pessoas","nome novo no cadastro","nomes novos no cadastro"],["novas_obras","obra nova","obras novas"],["novas_categorias","tipo novo","tipos novos"]].filter(([k])=>r[k].length).map(([k,um,varios])=><div key={k} style={{...FIN_BASE,marginTop:6}}><b style={{color:C.ink}}>{plural(r[k].length,um,varios)}:</b> {r[k].slice(0,12).join(", ")}{r[k].length>12?"…":""}</div>)}
+      {r.pagas>0&&<div style={{marginTop:12}}><FinCampo rotulo={`${plural(r.pagas,"já está paga","já estão pagas")}. ${sentido==="pagar"?"Saíram":"Entraram"} de qual caixa?`} dica="O que foi pago antes da data do saldo contado não mexe nele."><select style={MAQ_CAMPO} value={caixa} onChange={e=>setCaixa(e.target.value)}><option value="">Escolha</option>{caixasPara(d,sentido).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></FinCampo></div>}
+      <div style={{marginTop:14}}>{r.amostra.map((x,i)=><div key={i} style={{display:"flex",gap:10,borderTop:`1px solid ${C.line}`,padding:"8px 0",fontSize:13,color:C.sub}}><span style={{width:76,flexShrink:0}}>{diaCurto(x.vencimento)}</span><span style={{flex:1,minWidth:0,color:C.ink}}>{x.descricao}{x.pessoa?`, ${x.pessoa}`:""}</span><b style={{color:C.ink,whiteSpace:"nowrap"}}>{dinheiroBR(x.valor)}</b></div>)}</div>
+      {r.motivos.length>0&&<div style={{marginTop:12}}><b style={{color:C.ink,fontSize:13}}>De fora</b>{r.motivos.map((x,i)=><div key={i} style={FIN_BASE}>Linha {x.linha}: {x.porque}{x.texto?` (${x.texto})`:""}</div>)}</div>}</React.Fragment>}
+  </FinFolha>;
+}
+
+/* ===== CLIENTES E OBRAS ===== */
+const OBRA_SITUACAO={orcamento:"Orçamento",andamento:"Obra iniciada",parada:"Parada",concluida:"Obra concluída",material:"Material da jazida",diversas:"Solicitações diversas"};
+function TelaObras({acoes,isMobile}){
+  const f=usarFinanceiro(acoes), [sel,setSel]=useState(null), [sit,setSit]=useState(""), l=usarBusca(f,"/obras"), s=f.d&&l?finSel(sel,f.d):null, c=s&&s.cliente&&l.clientes.find(x=>x.id===s.cliente), o=s&&s.obra&&l.obras.find(x=>x.id===s.obra);
+  const daSit=(x)=>!sit||x.situacao===sit, proprias=l?l.obras.filter(x=>x.tipo==="obra"&&!x.cliente_id&&(sit?daSit(x):x.situacao!=="concluida")):[], setores=l&&!sit?l.obras.filter(x=>x.tipo==="setor"):[], clientes=l?l.clientes.filter(x=>!sit||l.obras.some(y=>y.cliente_id===x.id&&daSit(y))):[];
+  const titulo=(t)=><div style={{fontFamily:DISPLAY,fontWeight:700,fontSize:16,color:C.ink,margin:"20px 0 10px"}}>{t}</div>, grade={display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"repeat(auto-fill,minmax(270px,1fr))",gap:12};
+  return <FinMoldura f={f} isMobile={isMobile}>{s&&<React.Fragment>
+    <FinCliente d={f.d} sel={sel} mudar={setSel} isMobile={isMobile}/>
+    {c||o?<FinPasta key={s.cliente+s.obra} f={f} d={f.d} s={s} x={o||c} obras={c&&!o?l.obras.filter(y=>y.cliente_id===c.id):[]} isMobile={isMobile} abrir={setSel}/>:<React.Fragment>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><select aria-label="Situação da obra" style={{...MAQ_CAMPO,width:"auto",flex:isMobile?"1 1 100%":undefined}} value={sit} onChange={e=>setSit(e.target.value)}><option value="">Todas as situações</option>{Object.entries(OBRA_SITUACAO).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select><span style={{flex:1}}/>
+        <button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"obra",obra:null})}><Icon n="plus" size={13}/>Nova obra</button><button style={BOTAO_PRIMARIO} onClick={()=>f.setJanela({tipo:"pessoa",pessoa:null,papel:"cliente"})}><Icon n="plus" size={13}/>Novo cliente</button></div>
+      {titulo("Clientes")}{!clientes.length?<FinVazio titulo={sit?"Nenhum cliente com obra nessa situação":"Nenhum cliente ainda"} texto={sit?"":"Cadastre o cliente e a obra dele. Toda entrada fica ligada a uma obra."}/>:<div style={{...MAQ_CARTAO,paddingTop:4}}>{clientes.map((x,i)=><button key={x.id} onClick={()=>setSel({cliente:x.id})} style={{display:"flex",width:"100%",gap:12,alignItems:"center",background:"none",border:"none",borderTop:i?`1px solid ${C.line}`:"none",padding:"13px 2px",cursor:"pointer",textAlign:"left",font:"inherit",opacity:x.ativo?1:.55}}>
+        <div style={{flex:1,minWidth:0}}><div style={{color:C.ink,fontWeight:700,fontSize:14.5}}>{x.nome}</div><div style={{color:C.sub,fontSize:12.5}}>{plural(x.obras,"obra","obras")}{x.a_receber>0?`, falta entrar ${dinheiroBR(x.a_receber)}`:""}</div></div>
+        <div style={{textAlign:"right",fontSize:12.5,color:C.sub,whiteSpace:"nowrap"}}><div style={{color:C.green,fontWeight:700}}>+ {dinheiroBR(x.recebido)}</div><div style={{color:C.ink,fontWeight:600}}>- {dinheiroBR(x.pago)}</div></div><Icon n="chevron" size={13} color={C.faint}/></button>)}</div>}
+      {proprias.length>0&&<React.Fragment>{titulo("Obras da empresa")}<div style={grade}>{proprias.map(y=><FinCartaoObra key={y.id} y={y} abrir={()=>setSel({obra:y.id})}/>)}</div></React.Fragment>}
+      {setores.length>0&&<React.Fragment>{titulo("Setores")}<div style={grade}>{setores.map(y=><FinCartaoObra key={y.id} y={y} abrir={()=>setSel({obra:y.id})}/>)}</div></React.Fragment>}</React.Fragment>}
+  </React.Fragment>}</FinMoldura>;
+}
+function FinCartaoObra({y,abrir}){ const pct=y.orcado?Math.round(y.comprado/y.orcado*100):null; return <button onClick={abrir} style={{...MAQ_CARTAO,textAlign:"left",cursor:"pointer",font:"inherit",opacity:y.situacao==="concluida"?.7:1}}>
+  <div style={{color:C.ink,fontWeight:700,fontSize:15}}>{y.nome}</div><div style={{color:C.faint,fontSize:12,minHeight:17}}>{[y.tipo==="obra"&&OBRA_SITUACAO[y.situacao],y.local].filter(Boolean).join(" · ")}</div>
+  <div style={{display:"flex",justifyContent:"space-between",marginTop:12,fontSize:12.5,color:C.sub}}><span>Entrou <b style={{color:C.green}}>{dinheiroBR(y.recebido)}</b></span><span>Saiu <b style={{color:C.ink}}>{dinheiroBR(y.pago)}</b></span></div>
+  {pct!==null&&<React.Fragment><div style={{height:7,borderRadius:9,background:C.panel,overflow:"hidden",marginTop:10}}><div style={{height:"100%",width:Math.min(100,pct)+"%",background:pct>100?C.hot:C.green}}/></div><div style={{fontSize:12,marginTop:5,color:pct>100?C.hot:C.sub}}>{pct}% de {dinheiroBR(y.orcado)}</div></React.Fragment>}</button>; }
+/* A pasta de um cliente, de uma obra ou de um setor: números, lançamentos e arquivos. */
+function FinPasta({f,d,s,x,obras,isMobile,abrir}){
+  const [aba,setAba]=useState("contas"), docs=usarBusca(f,"/documentos?"+new URLSearchParams(finQuery(s))), setor=s.o&&s.o.tipo==="setor";
+  return <div><div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>{s.o?<button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"obra",obra:s.o})}><Icon n="edit" size={13}/>Editar {setor?"setor":"obra"}</button>:<React.Fragment><button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"pessoa",pessoa:s.c})}><Icon n="edit" size={13}/>Editar cliente</button><button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"obra",obra:null,cliente:s.cliente})}><Icon n="plus" size={13}/>Nova obra</button></React.Fragment>}
+      {!isMobile&&<span style={{flex:1}}/>}{!setor&&<button style={BOTAO_SECUNDARIO} onClick={()=>f.setJanela({tipo:"nova",sentido:"receber",cliente:s.cliente,obra:s.obra})}><Icon n="plus" size={13}/>Entrada</button>}<button style={BOTAO_PRIMARIO} onClick={()=>f.setJanela({tipo:"nova",sentido:"pagar",cliente:s.cliente,obra:s.obra})}><Icon n="plus" size={13}/>Saída</button></div>
+    <FinNumeros x={x} isMobile={isMobile}/>
+    {s.cliente&&!s.obra&&!obras.length&&!x.recebido&&!x.a_receber&&<FinVazio titulo="Falta a obra deste cliente" texto="Toda entrada fica ligada a uma obra. Se ele só compra material, cadastre com a situação Material da jazida."><button style={BOTAO_PRIMARIO} onClick={()=>f.setJanela({tipo:"obra",obra:null,cliente:s.cliente})}>Cadastrar a obra</button></FinVazio>}
+    {obras.length>1&&<div style={{display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"repeat(auto-fill,minmax(270px,1fr))",gap:12,marginBottom:18}}>{obras.map(y=><FinCartaoObra key={y.id} y={y} abrir={()=>abrir({cliente:y.cliente_id,obra:y.id})}/>)}</div>}
+    <AbasLinha ativa={aba} aoMudar={setAba} abas={[["contas","Entradas e saídas"],["resumo","Resumo por tipo"],["docs","Arquivos"]]}/>
+    {aba==="contas"&&<FinLista f={f} d={d} isMobile={isMobile} sel={s}/>}{aba==="resumo"&&<FinResultado f={f} d={d} isMobile={isMobile} sel={s}/>}
+    {aba==="docs"&&<div><button style={{...BOTAO_SECUNDARIO,marginBottom:10}} onClick={()=>f.setJanela({tipo:"doc",doc:{obra_id:s.obra||(obras.length===1?obras[0].id:""),pessoa_id:s.cliente}})}><Icon n="plus" size={13}/>Guardar arquivo</button>{docs&&(docs.length?<div style={{...MAQ_CARTAO,paddingTop:4}}>{docs.map(y=><FinLinhaDoc key={y.id} x={y} f={f}/>)}</div>:<FinVazio titulo="Nenhum arquivo aqui"/>)}</div>}</div>;
+}
+function FinFormObra({f,d,o,cliente,isMobile}){
+  const s=usarSalvar(), [x,setX]=useState(o?{...o,dono:o.cliente_id||(o.tipo==="setor"?"setor":"propria"),orcado:valorTexto(o.orcado)}:{nome:"",dono:cliente||"",local:"",inicio:"",fim:"",orcado:"",situacao:"andamento"}), m=(k)=>e=>setX({...x,[k]:e.target.value}), setor=x.dono==="setor";
+  const salvar=()=>s.rodar(async()=>{ let dono=x.dono; if(dono&&dono.novo!==undefined){ if(!dono.novo.trim()) throw new Error("Escreva o nome do cliente."); dono=(await f.fin("/pessoas","POST",{nome:dono.novo,cliente:true})).feito; await f.mudou(); setX(y=>({...y,dono})); }
+    await f.fin("/obras"+(o?"/"+o.id:""),o?"PUT":"POST",{...x,tipo:setor?"setor":"obra",propria:dono==="propria",cliente_id:["propria","setor",""].includes(dono)?null:dono,orcado:x.orcado?lerValor(x.orcado,"o valor orçado"):null}); f.fechar(); await f.mudou(setor?"Setor salvo.":"Obra salva."); });
+  return <FinFolha isMobile={isMobile} titulo={o?"Editar "+o.nome:"Nova obra"} fechar={f.fechar} pe={<React.Fragment><button style={BOTAO_PRIMARIO} disabled={s.ocupado} onClick={salvar}>Salvar</button>{o&&<button style={{...BOTAO_SECUNDARIO,color:C.hot}} disabled={s.ocupado} onClick={()=>window.confirm("Apagar esta obra?")&&s.rodar(async()=>{ await f.fin("/obras/"+o.id,"DELETE"); f.fechar(); await f.mudou("Obra apagada."); })}>Apagar</button>}<FinErro>{s.erro}</FinErro></React.Fragment>}>
+    <div style={FIN_GRADE(isMobile)}><FinCampo largo rotulo="De quem é"><FinEscolha rotulo="De quem é" novo="Novo cliente" vazio="Escolha o cliente" valor={x.dono} mudar={v=>setX({...x,dono:v})} opcoes={[...d.pessoas.filter(p=>p.cliente||p.id===x.dono),{id:"propria",nome:"Da própria empresa"},{id:"setor",nome:"Não é obra, é um setor (jazida, administrativo)"}]}/></FinCampo>
+      <FinCampo largo={setor} rotulo={setor?"Nome do setor":"Nome da obra"}><input style={MAQ_CAMPO} maxLength={80} value={x.nome} onChange={m("nome")}/></FinCampo>{!setor&&<React.Fragment><FinCampo rotulo="Situação"><select style={MAQ_CAMPO} value={x.situacao} onChange={m("situacao")}>{Object.entries(OBRA_SITUACAO).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></FinCampo>
+      <FinCampo largo rotulo="Endereço"><input style={MAQ_CAMPO} maxLength={160} value={x.local||""} onChange={m("local")}/></FinCampo><FinCampo rotulo="Início"><input type="date" style={MAQ_CAMPO} value={x.inicio||""} onChange={m("inicio")}/></FinCampo><FinCampo rotulo="Previsão de término"><input type="date" style={MAQ_CAMPO} value={x.fim||""} onChange={m("fim")}/></FinCampo></React.Fragment>}<FinCampo rotulo="Quanto pode custar (R$)"><input style={MAQ_CAMPO} inputMode="decimal" placeholder="0,00" value={x.orcado} onChange={m("orcado")}/></FinCampo></div></FinFolha>;
+}
+
+/* ===== DOCUMENTOS ===== */
+function TelaDocumentos({acoes,isMobile}){
+  const f=usarFinanceiro(acoes), [q,setQ]=useState({busca:"",tipo:"",situacao:""}), [sel,setSel]=usarEscolha("financeiro.sel",null), s=f.d?finSel(sel,f.d):{}, m=(k)=>e=>setQ({...q,[k]:e.target.value}), l=usarBusca(f,"/documentos?"+new URLSearchParams(Object.entries({...q,...finQuery(s)}).filter(([,v])=>v)).toString()), est={...MAQ_CAMPO,width:"auto",flex:isMobile?"1 1 45%":undefined}, [n,setN]=useState(60);
+  return <FinMoldura f={f} isMobile={isMobile}>{f.d&&<React.Fragment><FinCliente d={f.d} sel={sel} mudar={setSel} isMobile={isMobile}/><div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}><input type="search" aria-label="Buscar arquivo" placeholder="Buscar pelo nome do arquivo" style={{...MAQ_CAMPO,flex:"1 1 200px",width:"auto"}} value={q.busca} onChange={m("busca")}/>
+      <select aria-label="Tipo" style={est} value={q.tipo} onChange={m("tipo")}><option value="">Todos os tipos</option>{Object.entries(f.d.tipos_doc).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
+      <select aria-label="Validade" style={est} value={q.situacao} onChange={m("situacao")}><option value="">Com ou sem validade</option><option value="atencao">Vencidos e vencendo</option></select>
+      <button style={BOTAO_PRIMARIO} onClick={()=>f.setJanela({tipo:"doc",doc:{obra_id:s.obra||"",pessoa_id:s.cliente||""}})}><Icon n="plus" size={13}/>Guardar arquivo</button></div>
+    {!l?<div style={{color:C.faint}}>Carregando…</div>:!l.length?<FinVazio titulo={Object.values(q).some(Boolean)?"Nada com esse filtro":"Nenhum documento ainda"} texto={Object.values(q).some(Boolean)?"":"Contratos, licenças, projetos e documentos de funcionários. O que tem validade avisa antes de vencer."}/>:<div style={{...MAQ_CARTAO,paddingTop:4}}>{l.slice(0,n).map(x=><FinLinhaDoc key={x.id} x={x} f={f}/>)}{l.length>n&&<button style={{...BOTAO_SECUNDARIO,marginTop:10}} onClick={()=>setN(n+60)}>Mostrar mais</button>}</div>}</React.Fragment>}</FinMoldura>;
+}
+function FinLinhaDoc({x,f,simples}){
+  const [o,setO]=useState(false), val=x.situacao==="vencido"?["Venceu em ",C.hot]:x.situacao==="vencendo"?["Vence em ","#8a6415"]:x.validade?["Válido até ",C.sub]:null;
+  const baixar=async()=>{ setO(true); try{ await f.acoes.baixarDocumento(x.id,x.arquivo,x.mime); }catch(e){ f.setErro(e.message); window.alert(e.message); }finally{ setO(false); } };
+  return <div style={{display:"flex",gap:10,alignItems:"center",borderTop:`1px solid ${C.line}`,padding:"11px 2px"}}><Icon n={/^image/.test(x.mime)?"grid":"form"} size={17} color={C.faint}/><div style={{flex:1,minWidth:0}}><div style={{color:C.ink,fontWeight:600,fontSize:13.5,overflowWrap:"anywhere"}}>{x.nome}</div><div style={{color:C.sub,fontSize:12}}>{[((f.d||{}).tipos_doc||{})[x.tipo],!simples&&(x.obra||(x.conta&&`conta: ${x.conta}`)),x.pessoa].filter(Boolean).join(" · ")}{val&&<span style={{color:val[1],fontWeight:600}}> · {val[0]}{diaCurto(x.validade)}</span>}</div></div>
+    <button style={{...BOTAO_SECUNDARIO,padding:9}} aria-label={"Editar "+x.nome} onClick={()=>f.setJanela({tipo:"doc",doc:x})}><Icon n="edit" size={13}/></button>{x.tem_arquivo&&<button style={{...BOTAO_SECUNDARIO,padding:9}} aria-label={"Baixar "+x.nome} disabled={o} onClick={baixar}><Icon n={o?"loader":"download"} size={13} spin={o}/></button>}</div>;
+}
+function FinFormDoc({f,d,inicial,isMobile}){
+  const s=usarSalvar(), ed=!!inicial.id, [x,setX]=useState({nome:"",tipo:"contrato",obra_id:"",pessoa_id:"",emissao:"",validade:"",avisar_dias:30,obs:"",...inicial}), [arq,setArq]=useState(null), m=(k)=>e=>setX({...x,[k]:e.target.value});
+  const salvar=()=>s.rodar(async()=>{ if(!ed&&!arq) throw new Error("Escolha o arquivo."); const c={nome:x.nome.trim()||(arq?arq.name.replace(/\.[^.]+$/,""):""),tipo:x.tipo,obra_id:x.obra_id||null,pessoa_id:x.pessoa_id||null,conta_id:x.conta_id||null,emissao:x.emissao||null,validade:x.validade||null,avisar_dias:Number(x.avisar_dias),obs:x.obs}; if(arq) c.arquivo=await arquivoParaDoc(arq);
+    await f.fin("/documentos"+(ed?"/"+x.id:""),ed?"PUT":"POST",c); f.fechar(); await f.mudou("Documento guardado."); });
+  return <FinFolha isMobile={isMobile} titulo={ed?"Editar arquivo":"Guardar arquivo"} fechar={f.fechar} pe={<React.Fragment><button style={BOTAO_PRIMARIO} disabled={s.ocupado} onClick={salvar}>{s.ocupado?"Enviando…":"Salvar"}</button>{ed&&<button style={{...BOTAO_SECUNDARIO,color:C.hot}} disabled={s.ocupado} onClick={()=>window.confirm("Apagar este documento? O arquivo não volta.")&&s.rodar(async()=>{ await f.fin("/documentos/"+x.id,"DELETE"); f.fechar(); await f.mudou("Documento apagado."); })}>Apagar</button>}<FinErro>{s.erro}</FinErro></React.Fragment>}>
+    <div style={FIN_GRADE(isMobile)}><FinCampo largo rotulo={ed?"Trocar o arquivo":"Arquivo"}><FinArquivo arq={arq} mudar={setArq}/></FinCampo><FinCampo largo rotulo="Nome"><input style={MAQ_CAMPO} maxLength={120} placeholder="Ex.: Contrato da terraplenagem" value={x.nome} onChange={m("nome")}/></FinCampo>
+      <FinCampo rotulo="Tipo"><select style={MAQ_CAMPO} value={x.tipo} onChange={m("tipo")}>{Object.entries(d.tipos_doc).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></FinCampo><FinCampo rotulo="Obra"><select style={MAQ_CAMPO} value={x.obra_id||""} onChange={m("obra_id")}><option value="">Da empresa, sem obra</option>{d.obras.map(o=><option key={o.id} value={o.id}>{nomeDaObra(o)}</option>)}</select></FinCampo>
+      <FinCampo rotulo="De quem"><select style={MAQ_CAMPO} value={x.pessoa_id||""} onChange={m("pessoa_id")}><option value="">Ninguém em especial</option>{d.pessoas.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></FinCampo><FinCampo rotulo="Data do documento"><input type="date" style={MAQ_CAMPO} value={x.emissao||""} onChange={m("emissao")}/></FinCampo>
+      <FinCampo rotulo="Vale até"><input type="date" style={MAQ_CAMPO} value={x.validade||""} onChange={m("validade")}/></FinCampo>{x.validade&&<FinCampo rotulo="Avisar antes"><select style={MAQ_CAMPO} value={x.avisar_dias} onChange={m("avisar_dias")}>{[7,15,30,60,90].map(n=><option key={n} value={n}>{n} dias</option>)}</select></FinCampo>}<FinCampo largo rotulo="Observação"><input style={MAQ_CAMPO} maxLength={400} value={x.obs||""} onChange={m("obs")}/></FinCampo></div></FinFolha>;
+}
+
+function QuadroFinanceiro({conta,acoes,aoMudar,ocupado,setOcupado}){
+  const ligado=!!conta.financeiro;
+  const definir=async()=>{ if(ligado&&!window.confirm("Retirar o financeiro desta conta? As telas somem. Nada é apagado.")) return;
+    setOcupado("financeiro"); try{ await acoes.liberarFinanceiro(conta.id,!ligado); await aoMudar(); }catch(e){ window.alert(e.message); }finally{ setOcupado(""); } };
+  return <div style={{border:`1px solid ${C.line}`,borderRadius:12,padding:12,marginTop:10}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:9}}><span style={{flex:1,color:C.ink,fontSize:13,fontWeight:700}}>Financeiro, obras e documentos</span>
+      <span style={{background:ligado?C.greenSoft:C.surface,color:ligado?C.greenDeep:C.faint,borderRadius:999,padding:"3px 9px",fontSize:10.5,fontWeight:700}}>{ligado?"liberado":"não liberado"}</span></div>
+    <button disabled={!!ocupado} onClick={definir} style={BOTAO_SECUNDARIO}>{ocupado==="financeiro"?"…":ligado?"Retirar":"Liberar"}</button></div>;
 }
 
 function QuadroMaquinas({conta,acoes,aoMudar,ocupado,setOcupado}){

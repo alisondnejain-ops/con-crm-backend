@@ -34,6 +34,8 @@ import estruturaRoutes from "./routes/estrutura.routes.js";
 import triagemRoutes from "./routes/triagem.routes.js";
 import lotesRoutes from "./routes/lotes.routes.js";
 import agenteRoutes from "./routes/agente.routes.js";
+import financeiroRoutes from "./routes/financeiro.routes.js";
+import { avisoDaManha as avisoDoFinanceiro } from "./services/financeiro.js";
 import maquinasRoutes, { paginaDoOperador } from "./routes/maquinas.routes.js";
 import { cobrarFaltas as faltasDasMaquinas, enviarAvisos as avisosDasMaquinas } from "./services/maquinas.js";
 import { retomarPendentes as retomarAgente, rodarRelatorios as relatoriosDaAgente } from "./services/agente-admin.js";
@@ -130,7 +132,7 @@ app.use(cors({
    e o resto é folga para o JSON em volta. */
 // "/marketing": a lista de contatos sobe em base64 (até 8 MB, igual à escala do plantão).
 // "/assistente": o gestor manda foto, print e PDF ao Claude (até 16 MB por mensagem, em base64).
-const CORPO_GRANDE = ["/leads", "/produtos", "/auth/me/foto", "/config/marca", "/config/mensagens", "/plantoes", "/orgs", "/marketing", "/assistente", "/redes", "/site/conteudo/atalho", "/site/capa", "/anuncios-meta/criar"];
+const CORPO_GRANDE = ["/leads", "/produtos", "/auth/me/foto", "/config/marca", "/config/mensagens", "/plantoes", "/orgs", "/marketing", "/assistente", "/redes", "/site/conteudo/atalho", "/site/capa", "/anuncios-meta/criar", "/financeiro/documentos", "/financeiro/importar"];
 const jsonGrande = express.json({ limit: "45mb" });
 // "/m/": o checklist da máquina (aberto, sem login) manda a foto do painel e as dos problemas.
 const jsonMaquina = express.json({ limit: "8mb" });
@@ -431,6 +433,7 @@ app.use("/etapa-pedidos", cobrando, etapaPedidosRoutes);
 app.use("/estrutura", cobrando, estruturaRoutes);
 app.use("/triagem", cobrando, triagemRoutes); // números novos: é lead ou é pessoal?
 app.use("/lotes", cobrando, lotesRoutes); // espelho de lotes da conta de empreendimento (services/lotes.js)
+app.use("/financeiro", cobrando, financeiroRoutes); // financeiro, obras e documentos (services/financeiro.js), só na conta liberada
 app.use("/maquinas", cobrando, maquinasRoutes); // checklist de máquinas (services/maquinas.js), só na conta liberada
 app.use("/agente", cobrando, agenteRoutes); // agente administrativa (services/agente-admin.js), só na conta liberada
 app.use("/grupos", cobrando, gruposRoutes);
@@ -643,6 +646,9 @@ app.listen(PORT, () => {
   if (process.env.MAQUINAS_AGENDADOR !== "0")
     setInterval(() => { try { faltasDasMaquinas(); } catch (e) { console.error("[maquinas] faltas:", e.message); }
       avisosDasMaquinas().catch(e => console.error("[maquinas] avisos:", e.message)); }, 60000);
+  // Financeiro: o que vence hoje, uma vez por manhã. `FINANCEIRO_AGENDADOR=0` desliga.
+  if (process.env.FINANCEIRO_AGENDADOR !== "0")
+    setInterval(() => { try { avisoDoFinanceiro(); } catch (e) { console.error("[financeiro] aviso:", e.message); } }, 60000);
   if (process.env.MARKETING_AGENDADOR !== "0")
     setInterval(() => processarDisparos().catch(e => console.error("[disparo] erro no ciclo:", e.message)), 5000);
   /* POSTS PROGRAMADOS DAS REDES SOCIAIS (20/10/2026, services/redes.js): o

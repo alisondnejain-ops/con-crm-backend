@@ -67,6 +67,7 @@ import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/
 import { ligarModo as ligarModoEmpreendimento } from "../services/lotes.js";
 import { liberarAgente } from "../services/agente-caderno.js";
 import { liberarMaquinas } from "../services/maquinas.js";
+import { liberarFinanceiro } from "../services/financeiro.js";
 import { definirObra } from "../services/kit-negocio.js";
 import { aplicarKitReserva } from "../services/kit-reserva.js";
 import { aplicarKitCca, ligarCorrespondente } from "../services/kit-cca.js";
@@ -140,7 +141,7 @@ function resumo(req, org) {
     painel_kpis: (() => { try { const v = JSON.parse(org.painel_kpis || "null"); return Array.isArray(v) ? v : null; } catch { return null; } })(),
     so_formulario: !!org.so_formulario,
     agente_admin: !!org.agente_admin,
-    maquinas: !!org.maquinas, obra: !!org.obra,
+    maquinas: !!org.maquinas, obra: !!org.obra, financeiro: !!org.financeiro,
     leitura_midia: { audio: transcricaoConfigurada(), imagem: leituraDeImagemConfigurada() },
     boleto: { liberado: !!org.boleto_liberado, liberado_em: org.boleto_liberado_em || null,
       ultimo: db.prepare("SELECT valor, vencimento, status, criado_em, pago_em FROM boletos WHERE org_id = ? ORDER BY criado_em DESC LIMIT 1").get(org.id) || null },
@@ -813,6 +814,17 @@ r.post("/:id/maquinas", (req, res) => {
   if (typeof req.body?.liberada !== "boolean") return res.status(400).json({ error: "Diga se fica liberado ou não." });
   liberarMaquinas(org.id, req.body.liberada);
   console.log(`[master] ${req.user.name} ${req.body.liberada ? "liberou" : "retirou"} o checklist de máquinas em ${org.name}`);
+  res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
+});
+
+/* FINANCEIRO, OBRAS E DOCUMENTOS (02/01/2027, services/financeiro.js): só o master libera.
+   Retirar esconde; nada é apagado. */
+r.post("/:id/financeiro", (req, res) => {
+  const org = db.prepare("SELECT * FROM orgs WHERE id = ?").get(req.params.id);
+  if (!org) return res.status(404).json({ error: "Conta não encontrada." });
+  if (typeof req.body?.liberado !== "boolean") return res.status(400).json({ error: "Diga se fica liberado ou não." });
+  liberarFinanceiro(org.id, req.body.liberado);
+  console.log(`[master] ${req.user.name} ${req.body.liberado ? "liberou" : "retirou"} o financeiro em ${org.name}`);
   res.json({ ok: true, org: resumo(req, db.prepare("SELECT * FROM orgs WHERE id = ?").get(org.id)) });
 });
 

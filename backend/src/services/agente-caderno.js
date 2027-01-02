@@ -23,6 +23,7 @@
 import { randomUUID } from "crypto";
 import db from "../db.js";
 import { normalizePhone } from "./telefone.js";
+import { caixaDeDinheiro, clientePorNome, espelhar, obrasDoCliente, saldoDo } from "./financeiro.js";
 
 export class ErroAgente extends Error { constructor(status, m) { super(m); this.status = status; } }
 
@@ -185,8 +186,11 @@ export function juntarDados(cfg, atual, novo, agora = Date.now()) {
   return d;
 }
 
+/* O que o escritório recebeu pela tela do Financeiro também abate a venda. */
 const saldoDaVenda = (v, ignorar = null) => v.valor - (db.prepare(`SELECT COALESCE(SUM(valor),0) s FROM agente_lancamentos
-  WHERE org_id = ? AND venda_id = ? AND status = 'valendo' AND id <> ?`).get(v.org_id, v.id, ignorar || "").s);
+  WHERE org_id = ? AND venda_id = ? AND status = 'valendo' AND id <> ?`).get(v.org_id, v.id, ignorar || "").s)
+  - db.prepare(`SELECT COALESCE(SUM(m.quita),0) s FROM fin_movimentos m JOIN fin_parcelas p ON p.id = m.parcela_id JOIN fin_contas c ON c.id = p.conta_id
+    WHERE c.org_id = ? AND c.origem_id = ? AND m.origem <> 'agente'`).get(v.org_id, v.id).s;
 export const lancamentoPorNumero = (orgId, numero) => db.prepare("SELECT * FROM agente_lancamentos WHERE org_id = ? AND numero = ?").get(orgId, Number(numero)) || null;
 
 /* O que falta, o que merece aviso e quanto dá. É a única conta do sistema. */
@@ -230,6 +234,8 @@ export function avaliar(orgId, cfg, dados, { lancamentoId = null, rascunhoId = n
         : `A conta não fecha: ${conta} dá ${reais(soma)}, e a nota diz ${reais(d.total_nota)}. Qual é o certo?`);
     } else if (frete && !d.km && !d.km_nao_sei) falta.push("Quantos quilômetros rodou esse frete?");
     if (!d.cliente) falta.push("Quem é o cliente?");
+    // No Financeiro toda entrada é de uma obra do cliente. Só pergunta quando há mais de uma.
+    if (d.cliente && !d.obra) { const c = clientePorNome(orgId, d.cliente), o = c ? obrasDoCliente(orgId, c.id) : []; if (o.length > 1) falta.push(`É para qual obra de ${c.nome}: ${o.map(x => x.nome).join(", ")}?`); }
     if (!d.forma) falta.push("Como foi o pagamento: dinheiro, Pix, cartão ou a prazo?");
     if (d.forma === "prazo" && !d.vencimento) falta.push("Para qual data ficou o pagamento?");
     if (d.recibo) {
@@ -346,6 +352,7 @@ export function confirmar(orgId, rascunhoId, autor, agora = Date.now()) {
       if (recebido) throw new ErroAgente(409, `A venda ${antes.numero} já teve ${reais(recebido)} recebidos. Cancele o recebimento antes.`);
       historico({ status: "cancelado", motivo: r.dados.motivo });
       db.prepare("UPDATE agente_lancamentos SET status = 'cancelado' WHERE id = ?").run(antes.id);
+      espelhar(orgId, lancamentoPorNumero(orgId, antes.numero));
       fechar();
       return { operacao: r.operacao, lancamento: lancamentoPorNumero(orgId, antes.numero) };
     }
@@ -366,6 +373,7 @@ export function confirmar(orgId, rascunhoId, autor, agora = Date.now()) {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .run(...campos, "al_" + randomUUID(), orgId, numero, d.tipo, r.midia_url, r.enviado_em, dia, autor?.nome || null, autor?.telefone || null, agora);
     }
+    espelhar(orgId, lancamentoPorNumero(orgId, numero)); // entra no Financeiro, quando a conta tem
     fechar();
     return { operacao: r.operacao, lancamento: lancamentoPorNumero(orgId, numero) };
   })();
@@ -422,6 +430,9 @@ export function totais(lista) {
 /* Dinheiro vivo que deve estar no caixa ao fim do dia: o contado + o que
    entrou - o que saiu em dinheiro, do que foi lançado DEPOIS da contagem. */
 export function dinheiroNoCaixa(orgId, ate) {
+  // Com o Financeiro ligado, o dinheiro vivo é o saldo de lá: um número só.
+  const caixa = caixaDeDinheiro(orgId);
+  if (caixa) return saldoDo(caixa, ate < diaDe() ? ate : diaDe());
   const c = configDe(orgId);
   if (!c || c.caixa_inicial === null) return null;
   const t = totais(db.prepare("SELECT * FROM agente_lancamentos WHERE org_id = ? AND status = 'valendo' AND dia <= ? AND created_at >= ?").all(orgId, ate, c.caixa_desde || 0));

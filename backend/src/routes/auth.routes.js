@@ -22,6 +22,7 @@ import { tabelaLibera, pessoasNoAlcance, alcanceDe, gerenciaDe } from "../servic
 import { codigoAtual, acessosDaConta, encerrarAcessos, contaPedeCodigo, ACESSO_HORAS, ACESSO_LIVRE_HORAS, acessoLivre, usadoHoje, implantacaoAtiva } from "../services/acesso-master.js";
 import { ligarCaptadores } from "../services/importar-tokko.js";
 import { transcricaoConfigurada, leituraDeImagemConfigurada } from "../services/leitura-midia.js";
+import { podeVer as podeVerFinanceiro } from "../services/financeiro.js";
 
 const r = Router();
 const INVITE_DAYS = 7;
@@ -88,6 +89,7 @@ function orgDoUsuario(user) {
     agente_admin: !!o.agente_admin,
     obra: !!o.obra,           // empresa de obra: menu só do escritório dela
     maquinas: !!o.maquinas,   // checklist de máquinas (services/maquinas.js)
+    financeiro: podeVerFinanceiro(user), // da PESSOA, não da conta: só a diretoria e quem ela escolheu
     // Correspondente Caixa Aqui (services/kit-cca.js): tira Imóveis e o site, "Corretor(a)" vira "Consultor(a)".
     correspondente: !!o.correspondente,
     negocio: o.negocio || null,
@@ -577,7 +579,7 @@ r.get("/me", authRequired, (req, res) => {
      do cliente, e cada tela que o usasse levaria 403 — o app ficaria
      recarregando em volta disso. */
   if (req.user.acessoVencido) return res.json({ user: publicUser(user), org: null, acesso_vencido: true, token: sign(user) });
-  res.json({ user: publicUser(user), org: orgDoUsuario({ org_id: req.user.org_id }), contas: contasDaPessoa(user) });
+  res.json({ user: publicUser(user), org: orgDoUsuario({ id: req.user.id, org_id: req.user.org_id }), contas: contasDaPessoa(user) });
 });
 
 /* TROCAR DE CONTA (11/11/2026): a mesma pessoa, já logada, passa para a linha
